@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 5;
+export const PHYSICS_VERSION = 6;
 
 export const TICK_RATE = 240;
 
@@ -77,8 +77,8 @@ export const RAD_PER_UNIT = (2 * PI) / TURN;
 
 export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);
 
-/** End stop at half a turn either way, so one swing can cover a full 360 degrees. */
-export const ROD_MAX_ANGLE = degToAngle(180);
+/** Rods may turn past the top. The stored angle is wrapped back within two turns. */
+export const ROD_MAX_ANGLE = 2 * TURN;
 /** Share of the remaining distance to the mouse target covered each tick. Smooths mouse polling. */
 export const ROD_FOLLOW = 0.4;
 /** About 144 rad/s, a 12 m/s foot. */

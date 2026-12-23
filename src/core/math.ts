@@ -7,6 +7,12 @@
 
 export const PI = 3.141592653589793;
 const HALF_PI = PI / 2;
+const TWO_PI = 2 * PI;
+
+/** Brings an angle into [-pi, pi], so a rod can turn past the top. */
+function wrapRad(x: number): number {
+  return x - Math.floor(x / TWO_PI + 0.5) * TWO_PI;
+}
 
 export function sqrt(x: number): number {
   if (!(x > 0)) return 0;
@@ -35,16 +41,16 @@ function sinCore(x: number): number {
   return x * s;
 }
 
-/** Valid for |x| <= 3/2 pi, which covers every rod angle. */
 export function sin(x: number): number {
-  if (x > HALF_PI) return sinCore(PI - x);
-  if (x < -HALF_PI) return sinCore(-PI - x);
-  return sinCore(x);
+  const a = wrapRad(x);
+  if (a > HALF_PI) return sinCore(PI - a);
+  if (a < -HALF_PI) return sinCore(-PI - a);
+  return sinCore(a);
 }
 
-/** Valid for |x| <= pi, which covers a rod turned halfway round. */
 export function cos(x: number): number {
-  return sinCore(HALF_PI - (x < 0 ? -x : x));
+  const a = wrapRad(x);
+  return sinCore(HALF_PI - (a < 0 ? -a : a));
 }
 
 export function clamp(x: number, lo: number, hi: number): number {

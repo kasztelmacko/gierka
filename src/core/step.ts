@@ -20,6 +20,7 @@ import {
   ROD_FOLLOW,
   ROD_LEVEL_SPIN,
   ROD_MAX_ANGLE,
+  TURN,
   ROD_MAX_SPIN,
   ROLL_DRAG,
   ROLL_FRICTION,
@@ -71,18 +72,25 @@ function moveRods(s: SimState, input: TickInput): void {
     if (input[c + I.hold] !== 0) {
       target += input[c + I.spin] * SPIN_INPUT_SHIFT;
     } else if (Math.abs(target - angle) <= ROD_LEVEL_SPIN) {
-      target = angle - clamp(angle, -ROD_LEVEL_SPIN, ROD_LEVEL_SPIN);
+      const nearest = round(angle / TURN) * TURN;
+      target = angle - clamp(angle - nearest, -ROD_LEVEL_SPIN, ROD_LEVEL_SPIN);
       follow = 1;
     }
     // Else the rod was let go in mid-swing and first finishes the swing.
-    target = clamp(target, -ROD_MAX_ANGLE, ROD_MAX_ANGLE);
     let spin = clamp(round((target - angle) * follow), -ROD_MAX_SPIN, ROD_MAX_SPIN);
     // Rounding would otherwise stop the rod a unit or two short.
     if (spin === 0) spin = target - angle;
+    let next = angle + spin;
+    // Keep the stored angle within two turns, without changing the pose.
+    if (next > ROD_MAX_ANGLE || next < -ROD_MAX_ANGLE) {
+      const shift = next > 0 ? -TURN : TURN;
+      next += shift;
+      target += shift;
+    }
     s[b + R.target] = target;
     poseA[rod] = angle * RAD_PER_UNIT;
     moveA[rod] = spin * RAD_PER_UNIT;
-    s[b + R.angle] = angle + spin;
+    s[b + R.angle] = next;
     s[b + R.spin] = spin;
 
     const wanted =
@@ -102,7 +110,7 @@ function moveRods(s: SimState, input: TickInput): void {
 /** Stops a rod at the pose it has at time t of this tick. */
 function blockSpin(s: SimState, rod: number, t: number): void {
   const a = poseA[rod] + moveA[rod] * t;
-  const units = clamp(round(a / RAD_PER_UNIT), -ROD_MAX_ANGLE, ROD_MAX_ANGLE);
+  const units = round(a / RAD_PER_UNIT);
   poseA[rod] = a;
   moveA[rod] = 0;
   const b = rodBase(rod);

@@ -29,7 +29,7 @@ describe('determinism', () => {
 
   test('a fixed run gives a known hash', () => {
     // A change here means old replays no longer hold: bump PHYSICS_VERSION.
-    expect(wildRun(7, 20000)).toBe('83f3d0f5827d5044');
+    expect(wildRun(7, 20000)).toBe('d774e7cae49cdde0');
   });
 
   test('interleaving two simulations leaks nothing between them', () => {
@@ -84,7 +84,7 @@ describe('determinism', () => {
   test('rebuilt maths is accurate', () => {
     const next = random(1);
     for (let i = 0; i < 20000; i++) {
-      const a = (next() * 2 - 1) * Math.PI;
+      const a = (next() * 8 - 4) * Math.PI;
       expect(Math.abs(sin(a) - Math.sin(a))).toBeLessThan(1e-9);
       expect(Math.abs(cos(a) - Math.cos(a))).toBeLessThan(1e-9);
       const v = 10 ** (next() * 16 - 8);

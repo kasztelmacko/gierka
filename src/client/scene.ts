@@ -22,6 +22,7 @@ import {
   type Team,
   TEAM_RODS,
   toMm,
+  TURN,
 } from '../core/index.ts';
 import type { HeldRod } from './input/rod-controls.ts';
 
@@ -393,7 +394,10 @@ export class TableScene {
     for (let rod = 0; rod < this.rods.length; rod++) {
       const b = rodBase(rod);
       this.rods[rod].root.position.z = toMm(mix(b + R.y));
-      this.rods[rod].spinner.rotation.z = mix(b + R.angle) * RAD_PER_UNIT;
+      let turn = after[b + R.angle] - before[b + R.angle];
+      if (turn > TURN / 2) turn -= TURN;
+      if (turn < -TURN / 2) turn += TURN;
+      this.rods[rod].spinner.rotation.z = (before[b + R.angle] + turn * alpha) * RAD_PER_UNIT;
     }
 
     const x = toMm(mix(S.ballX));

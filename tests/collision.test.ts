@@ -14,7 +14,6 @@ import {
   RODS,
   rodBase,
   S,
-  ROD_MAX_ANGLE,
   SLIDE_MAX,
   SITUATIONS,
   step,
@@ -154,15 +153,15 @@ describe('ball and figures', () => {
     expect(dead).toEqual([]);
   });
 
-  test('a rod can turn a full half circle either way', () => {
+  test('a rod keeps turning past the top instead of stopping there', () => {
     const s = createState({ ball: [0, 300] });
-    for (let i = 0; i < 80; i++) step(s, holdRod(5, -4000));
-    expect(s[rodBase(5) + R.angle]).toBe(-ROD_MAX_ANGLE);
-    const pulled = s[rodBase(5) + R.angle];
-    for (let i = 0; i < 80; i++) step(s, holdRod(5, 4000));
-    expect(s[rodBase(5) + R.angle]).toBe(ROD_MAX_ANGLE);
-    const turned = ((s[rodBase(5) + R.angle] - pulled) / 2 ** 24) * 360;
-    expect(turned).toBeGreaterThan(350);
+    const start = s[rodBase(5) + R.angle];
+    for (let i = 0; i < 40; i++) step(s, holdRod(5, 4000));
+    const mid = s[rodBase(5) + R.angle];
+    expect(mid).toBeGreaterThan(start + 2 ** 23);
+    for (let i = 0; i < 40; i++) step(s, holdRod(5, 4000));
+    expect(s[rodBase(5) + R.angle]).toBeGreaterThan(mid);
+    expect(s[rodBase(5) + R.angle] - start).toBeGreaterThan(2 ** 24);
   });
 
   test('a harder flick shoots harder', () => {
