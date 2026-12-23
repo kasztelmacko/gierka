@@ -24,7 +24,7 @@ const DEFAULTS: Settings = {
   opponent: 'still',
   situation: 0,
   sensitivity: 0.18,
-  replaySpeed: 0.1,
+  replaySpeed: 0.25,
   graphics: 'full',
   help: true,
 };

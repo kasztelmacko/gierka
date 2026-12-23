@@ -15,10 +15,11 @@ export interface Recording {
   readonly finalHash: string;
 }
 
-const KEYFRAME_TICKS = TICK_RATE / 2;
+const KEYFRAME_TICKS = TICK_RATE / 4;
 const MAX_TICKS = TICK_RATE * 60;
-const LEAD_TICKS = TICK_RATE / 2;
-const TAIL_TICKS = TICK_RATE * 2;
+/** Enough for the wind-up before a shot and the ball's way to the goal after it. */
+const LEAD_TICKS = TICK_RATE * 0.4;
+const TAIL_TICKS = TICK_RATE * 1.2;
 
 export function packInput(input: TickInput): number[] {
   const packed: number[] = [];
