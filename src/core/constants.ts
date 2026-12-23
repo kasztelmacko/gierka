@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 11;
+export const PHYSICS_VERSION = 12;
 
 export const TICK_RATE = 240;
 
@@ -113,6 +113,8 @@ export const FOOT_FRICTION = 0.3;
 export const PIN_NORMAL = 0.45;
 
 export const SHOT_MIN_SPEED = perTick(1500);
+/** Below this foot speed, a ball already on the figure stays with the body. */
+export const CARRY_SPEED = perTick(1000);
 export const SHOT_MERGE_TICKS = 30;
 
 /** Time from a goal to the ball's return to its spot. */

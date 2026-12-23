@@ -220,6 +220,68 @@ describe('ball and figures', () => {
     expect(peakVx).toBeLessThan(peakVy);
   });
 
+  test('sliding a tilted figure carries a ball on the leg without launching it', () => {
+    const s = createState({ ball: [233.5, 20], rods: { 5: 0 } });
+    for (let i = 0; i < 200; i++) {
+      const now = (s[rodBase(5) + R.angle] / 2 ** 24) * 360;
+      step(s, holdRod(5, now < 27.6 ? 40 : 0));
+    }
+    const startX = ballX(s);
+    const startY = ballY(s);
+    const slide = Math.round(0.2 * SLIDE_INPUT_ONE);
+    const slideSpeed = 0.2 * SLIDE_MAX;
+    let peak = 0;
+    let open = 0;
+    for (let i = 0; i < 6; i++) {
+      step(s, holdRod(5, 0, slide));
+      peak = Math.max(peak, Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])));
+      open = Math.max(open, figureGap(s));
+    }
+    expect(open).toBeLessThan(1);
+    expect(ballX(s) - startX).toBeLessThan(6);
+    expect(ballY(s) - startY).toBeGreaterThan(slideSpeed * 4);
+    expect(peak).toBeLessThan(slideSpeed * 1.15);
+
+    const fast = createState({ ball: [233.5, 20], rods: { 5: 0 } });
+    for (let i = 0; i < 200; i++) {
+      const now = (fast[rodBase(5) + R.angle] / 2 ** 24) * 360;
+      step(fast, holdRod(5, now < 27.6 ? 40 : 0));
+    }
+    const fastX = ballX(fast);
+    const half = Math.round(0.5 * SLIDE_INPUT_ONE);
+    for (let i = 0; i < 2; i++) step(fast, holdRod(5, 0, half));
+    expect(figureGap(fast)).toBeLessThan(1);
+    expect(ballX(fast) - fastX).toBeLessThan(6);
+    expect(speed(fast)).toBeLessThan(0.5 * SLIDE_MAX * TICK_RATE * 1.15);
+  });
+
+  test('a pixel-slow turn keeps contact with a figure tilted to 30 degrees', () => {
+    const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    for (let i = 0; i < 200; i++) {
+      const now = (s[rodBase(5) + R.angle] / 2 ** 24) * 360;
+      step(s, holdRod(5, now < 29.6 ? 40 : 0));
+    }
+    const start = ballX(s);
+    for (let i = 0; i < 8; i++) step(s, holdRod(5, 80));
+    expect(figureGap(s)).toBeLessThan(0.1);
+    expect(ballX(s) - start).toBeGreaterThan(2);
+    expect(ballX(s) - start).toBeLessThan(8);
+  });
+
+  test('a small turn keeps a ball that is already on a tilted leg', () => {
+    const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    for (let i = 0; i < 200; i++) {
+      const now = (s[rodBase(5) + R.angle] / 2 ** 24) * 360;
+      step(s, holdRod(5, now < 27.6 ? 40 : 0));
+    }
+    const start = ballX(s);
+    for (let i = 0; i < 4; i++) step(s, holdRod(5, 200));
+    for (let i = 0; i < 20; i++) step(s, holdRod(5, 0));
+    expect(ballX(s) - start).toBeLessThan(12);
+    expect(figureGap(s)).toBeLessThan(1);
+    expect(speed(s)).toBeLessThan(40);
+  });
+
   test('a corner hit sends the ball toward that corner', () => {
     const s = createState({ ball: [233, 16], rods: { 5: 0 } });
     for (let i = 0; i < 6; i++) step(s, holdRod(5, -200));
