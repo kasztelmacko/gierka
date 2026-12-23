@@ -204,16 +204,12 @@ describe('ball and figures', () => {
     expect(ballX(s)).toBeGreaterThan(180);
   });
 
-  test('a fast ball leaves a free figure slowly, and a held figure sends it back', () => {
-    const free = createState({ ball: [490 - 40, 0], rods: { 7: 0 } });
-    const held = createState({ ball: [490 - 40, 0], rods: { 7: 0 } });
-    shoot(free, 3500 / TICK_RATE, 0);
-    shoot(held, 3500 / TICK_RATE, 0);
-    for (let i = 0; i < 8; i++) step(free, createInput());
-    for (let i = 0; i < 8; i++) step(held, holdRod(7));
-    expect(ballX(free)).toBeLessThan(490 - 20);
-    expect(toMm(held[S.ballVX])).toBeLessThan(0);
-    expect(Math.abs(toMm(free[S.ballVX]))).toBeLessThan(Math.abs(toMm(held[S.ballVX])));
+  test('a fast ball bounces off a still figure instead of sticking to it', () => {
+    const s = createState({ ball: [490 - 40, 0], rods: { 7: 0 } });
+    shoot(s, 3500 / TICK_RATE, 0);
+    for (let i = 0; i < 8; i++) step(s, createInput());
+    expect(ballX(s)).toBeLessThan(490 - 40);
+    expect(toMm(s[S.ballVX])).toBeLessThan(0);
   });
 
   test('a foot pressed on the ball pins it and drags it along', () => {

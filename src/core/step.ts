@@ -120,23 +120,6 @@ function blockSlide(s: SimState, rod: number, t: number): void {
   s[b + R.vy] = 0;
 }
 
-/** A fast ball kicks a held figure up. dir is the way the feet are pushed. */
-function liftRod(s: SimState, rod: number, dir: number, amount: number): void {
-  if (dir === 0 || amount === 0) return;
-  const b = rodBase(rod);
-  let angle = s[b + R.angle] + dir * amount;
-  let target = s[b + R.target] + dir * amount;
-  if (angle > ROD_MAX_ANGLE || angle < -ROD_MAX_ANGLE) {
-    const shift = angle > 0 ? -TURN : TURN;
-    angle += shift;
-    target += shift;
-  }
-  s[b + R.angle] = angle;
-  s[b + R.target] = target;
-  poseA[rod] = angle * RAD_PER_UNIT;
-  moveA[rod] = 0;
-}
-
 function recordShot(s: SimState, rod: number, speed: number, spin: number): void {
   if (speed < SHOT_MIN_SPEED) return;
   const units = toUnits(speed);
@@ -197,20 +180,13 @@ function resolveFigure(
   const uy = flat > 0 ? ny / flat : 0;
   const slide = moveY[rod] * tune.mouseBall;
   const approach = ball.vx * nx + (ball.vy - slide) * ny - spinN;
-  const held = input[rod * I.size + I.hold] !== 0;
-  const trapSpeed = tune.trapRatio * tune.ballMaxSpeed;
-  const incomingVx = ball.vx;
   if (approach < 0) {
     // A foot that is only sliding carries the ball at the slide speed. A bounce
-    // would send a slow pass off faster than the mouse that made it. A held row
-    // rebounds a fast ball. A free row takes most of the speed off.
+    // would send a slow pass off faster than the mouse that made it. A ball that
+    // flies into a still or sliding foot faster than trap speed still rebounds.
     const ballN = ball.vx * nx + ball.vy * ny;
     const bounce =
-      -approach > trapSpeed && (spinN > 0 || ballN < -trapSpeed)
-        ? held
-          ? tune.heldBounce
-          : tune.freeBounce
-        : 0;
+      -approach > tune.trapSpeed && (spinN > 0 || ballN < -tune.trapSpeed) ? tune.footBounce : 0;
     const push = (-(1 + bounce) * approach) / h;
     ball.vx += push * ux;
     ball.vy += push * uy;
@@ -221,26 +197,22 @@ function resolveFigure(
     ball.vy += grip * ux;
     if (spinN <= 0) {
       const footN = slide * ny;
-      const afterN = ball.vx * nx + ball.vy * ny;
-      if (footN > afterN) {
-        ball.vx += (footN - afterN) * nx;
-        ball.vy += (footN - afterN) * ny;
+      const ballN = ball.vx * nx + ball.vy * ny;
+      if (footN > ballN) {
+        ball.vx += (footN - ballN) * nx;
+        ball.vy += (footN - ballN) * ny;
       }
     }
-    // A forward swing is the shot itself. Speed loss belongs to a block or a free row.
-    if (spinN <= 0) {
-      const keep = held ? tune.heldSpeedKeep : tune.freeSpeedKeep;
-      ball.vx *= keep;
-      ball.vy *= keep;
-    }
+    ball.vx *= tune.hitSpeedKeep;
+    ball.vy *= tune.hitSpeedKeep;
     if (spinN > 0) {
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
     }
-    if (held && spinN <= 0 && -ballN > tune.liftRatio * tune.ballMaxSpeed) {
-      const amount = round((tune.lift * -ballN) / (RAD_PER_UNIT * LEG_LENGTH));
-      const dir = incomingVx === 0 ? (nx < 0 ? 1 : -1) : incomingVx > 0 ? 1 : -1;
-      liftRod(s, rod, dir, amount);
-    }
+  }
+  if (tune.stickiness > 0 && input[rod * I.size + I.hold] !== 0) {
+    const footVx = contact.spinX * moveA[rod] * tune.mouseBall;
+    ball.vx += (footVx - ball.vx) * tune.stickiness;
+    ball.vy += (slide - ball.vy) * tune.stickiness;
   }
   if (contact.gap < 0) {
     ball.x -= (contact.gap / h) * ux;
@@ -263,8 +235,8 @@ function resolveWall(wall: number): void {
     ball.vx -= (1 + bounce) * speedN * nx;
     ball.vy -= (1 + bounce) * speedN * ny;
     if (wall < FIRST_GOAL_BACK) {
-      ball.vx *= tune.wallSpeedKeep;
-      ball.vy *= tune.wallSpeedKeep;
+      ball.vx *= tune.wallSpeedKeep * tune.hitSpeedKeep;
+      ball.vy *= tune.wallSpeedKeep * tune.hitSpeedKeep;
     }
   }
 }

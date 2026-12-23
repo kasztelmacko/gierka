@@ -5,20 +5,16 @@ const perTick2 = (a: number) => a / (TICK_RATE * TICK_RATE);
 
 /** Values the simulation reads. Speeds are stored per tick, as the rest of the core uses. */
 export interface Tune {
+  /** 0 lets the ball leave the foot, 1 holds it to the foot's speed. */
+  stickiness: number;
+  ballMaxSpeed: number;
+  /** Speed kept when the ball hits a foot or a wall. 1 keeps the current bounce only. */
+  hitSpeedKeep: number;
   /** Ball speed taken from the rod, divided by the rod speed. 1 is even. */
   mouseBall: number;
-  ballMaxSpeed: number;
-  /** Trap speed as a share of ball pace. Below this a foot catches the ball. */
-  trapRatio: number;
-  /** Closing speed, as a share of ball pace, that lifts a held rod. */
-  liftRatio: number;
-  /** How hard a fast block kicks the held rod up. */
-  lift: number;
-  heldBounce: number;
-  freeBounce: number;
-  heldSpeedKeep: number;
-  freeSpeedKeep: number;
+  footBounce: number;
   footGrip: number;
+  trapSpeed: number;
   rollFriction: number;
   rollDrag: number;
   wallBounce: number;
@@ -29,16 +25,13 @@ export interface Tune {
 }
 
 export const DEFAULT_TUNE: Tune = {
-  mouseBall: 1,
+  stickiness: 0,
   ballMaxSpeed: perTick(20000),
-  trapRatio: 0.01,
-  liftRatio: 0.08,
-  lift: 1.2,
-  heldBounce: 0.45,
-  freeBounce: 0.12,
-  heldSpeedKeep: 0.9,
-  freeSpeedKeep: 0.28,
+  hitSpeedKeep: 1,
+  mouseBall: 1,
+  footBounce: 0.35,
   footGrip: 0.4,
+  trapSpeed: perTick(200),
   rollFriction: perTick2(130),
   rollDrag: 0.25 / TICK_RATE,
   wallBounce: 0.7,

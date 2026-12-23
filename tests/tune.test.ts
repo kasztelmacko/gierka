@@ -1,50 +1,35 @@
 import { afterEach, expect, test } from 'bun:test';
 import {
-  createInput,
   createState,
   getTune,
   resetTune,
   PHYSICS_VERSION,
-  R,
-  rodBase,
   runReplay,
   S,
   setTune,
   step,
-  TICK_RATE,
   toMm,
-  toUnits,
 } from '../src/core/index.ts';
 import { holdRod } from './helpers.ts';
 
 afterEach(() => resetTune());
 
-test('a free row takes more speed off a shot than a held row', () => {
-  const shot = () => {
-    const s = createState({ ball: [490 - 40, 0], rods: { 7: 0 } });
-    s[S.ballVX] = toUnits(3500 / TICK_RATE);
-    return s;
-  };
-  const free = shot();
-  const held = shot();
-  for (let i = 0; i < 8; i++) step(free, createInput());
-  for (let i = 0; i < 8; i++) step(held, holdRod(7));
-  expect(Math.abs(toMm(free[S.ballVX]))).toBeLessThan(Math.abs(toMm(held[S.ballVX])) - 1);
+test('stickiness stops a carried ball when the rod stops', () => {
+  const loose = createState({ ball: [210, 85], rods: { 5: 55 } });
+  for (let i = 0; i < 12; i++) step(loose, holdRod(5, 0, 20));
+  for (let i = 0; i < 8; i++) step(loose, holdRod(5, 0, 0));
+  setTune({ stickiness: 1 });
+  const held = createState({ ball: [210, 85], rods: { 5: 55 } });
+  for (let i = 0; i < 12; i++) step(held, holdRod(5, 0, 20));
+  for (let i = 0; i < 8; i++) step(held, holdRod(5, 0, 0));
+  expect(Math.abs(toMm(held[S.ballVY]))).toBeLessThan(Math.abs(toMm(loose[S.ballVY])) - 0.2);
 });
 
-test('a fast ball lifts a held blocking row', () => {
-  const s = createState({ ball: [490 - 40, 0], rods: { 7: 0 } });
-  s[S.ballVX] = toUnits(8000 / TICK_RATE);
-  const before = s[rodBase(7) + R.angle];
-  for (let i = 0; i < 8; i++) step(s, holdRod(7));
-  expect(Math.abs(s[rodBase(7) + R.angle] - before)).toBeGreaterThan(1000);
-});
-
-test('a lower wall speed keeps less speed after a wall', () => {
+test('a lower hit speed keeps less speed after a wall', () => {
   const lively = createState({ ball: [0, 300] });
   lively[S.ballVY] = Math.round(8 * 65536);
   for (let i = 0; i < 8; i++) step(lively, holdRod(0));
-  setTune({ wallSpeedKeep: 0.5 });
+  setTune({ hitSpeedKeep: 0.5 });
   const dull = createState({ ball: [0, 300] });
   dull[S.ballVY] = Math.round(8 * 65536);
   for (let i = 0; i < 8; i++) step(dull, holdRod(0));
@@ -52,7 +37,7 @@ test('a lower wall speed keeps less speed after a wall', () => {
 });
 
 test('a recorded tune replays to the same hash', () => {
-  setTune({ mouseBall: 1.5, freeSpeedKeep: 0.2 });
+  setTune({ mouseBall: 1.5, stickiness: 0.4 });
   const s = createState({ ball: [210, 85], rods: { 5: 55 } });
   const inputs = [];
   for (let i = 0; i < 30; i++) {
