@@ -1,0 +1,117 @@
+import { PI } from './math.ts';
+
+/** Bump whenever a change alters simulation results; old replays are then refused. */
+export const PHYSICS_VERSION = 1;
+
+export const TICK_RATE = 240;
+
+/** Converts mm/s to mm/tick. */
+const perTick = (v: number) => v / TICK_RATE;
+/** Converts mm/s^2 to mm/tick^2. */
+const perTick2 = (a: number) => a / (TICK_RATE * TICK_RATE);
+
+// Lengths are millimetres. x runs from the black goal (-) to the green goal (+),
+// y across the table, z up from the pitch.
+export const FIELD_HALF_X = 560;
+export const FIELD_HALF_Y = 340;
+export const GOAL_HALF_Y = 100;
+export const GOAL_DEPTH = 90;
+
+export const BALL_R = 17.5;
+export const BALL_MAX_SPEED = perTick(20000);
+
+export const ROD_HEIGHT = 88;
+/** Rod axis to the sole of the foot. */
+export const LEG_LENGTH = 84;
+export const FOOT_HALF_WIDTH = 11;
+export const FOOT_HALF_THICKNESS = 6;
+
+export type Team = 0 | 1;
+export const BLACK: Team = 0;
+export const GREEN: Team = 1;
+
+export interface RodSpec {
+  readonly team: Team;
+  readonly x: number;
+  readonly count: number;
+  readonly spacing: number;
+  /** Maximum slide away from the centre, either way. */
+  readonly travel: number;
+}
+
+const goalkeeper = { count: 1, spacing: 0, travel: 120 };
+const defence = { count: 2, spacing: 240, travel: 200 };
+const midfield = { count: 5, spacing: 120, travel: 80 };
+const attack = { count: 3, spacing: 190, travel: 130 };
+
+export const RODS: readonly RodSpec[] = [
+  { team: BLACK, x: -490, ...goalkeeper },
+  { team: BLACK, x: -350, ...defence },
+  { team: GREEN, x: -210, ...attack },
+  { team: BLACK, x: -70, ...midfield },
+  { team: GREEN, x: 70, ...midfield },
+  { team: BLACK, x: 210, ...attack },
+  { team: GREEN, x: 350, ...defence },
+  { team: GREEN, x: 490, ...goalkeeper },
+];
+export const ROD_COUNT = RODS.length;
+
+/** Each team's rods in key order: goalkeeper, defence, midfield, attack. */
+export const TEAM_RODS: readonly (readonly number[])[] = [
+  [0, 1, 3, 5],
+  [7, 6, 4, 2],
+];
+
+/** Direction of the goal a team attacks: +1 is +x. */
+export const attackSign = (team: Team): 1 | -1 => (team === BLACK ? 1 : -1);
+
+// Fixed-point scales of the stored state.
+/** Units per mm (positions) and per mm/tick (velocities). */
+export const POS_ONE = 65536;
+/** Units per full turn of a rod. */
+export const TURN = 1 << 24;
+/** Spin inputs are coarser than the state so that they fit in 16 bits. */
+export const SPIN_INPUT_SHIFT = 256;
+export const SPIN_INPUT_TURN = TURN / SPIN_INPUT_SHIFT;
+export const RAD_PER_UNIT = (2 * PI) / TURN;
+
+export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);
+
+/** End stop. A full spin is illegal, and a stop keeps the mouse and the rod in step. */
+export const ROD_MAX_ANGLE = degToAngle(120);
+/** Share of the remaining distance to the mouse target covered each tick. Smooths mouse polling. */
+export const ROD_FOLLOW = 0.4;
+/** About 144 rad/s, a 12 m/s foot. */
+export const ROD_MAX_SPIN = Math.floor((0.6 / (2 * PI)) * TURN);
+/** How fast a rod nobody holds swings back to vertical, about 12 rad/s. */
+export const ROD_LEVEL_SPIN = Math.floor((0.05 / (2 * PI)) * TURN);
+
+export const SLIDE_INPUT_ONE = 100;
+export const SLIDE_MAX = perTick(1000);
+export const SLIDE_ACCEL = perTick2(10000);
+export const SLIDE_BRAKE = perTick2(20000);
+
+export const ROLL_FRICTION = perTick2(130);
+export const ROLL_DRAG = 0.25 / TICK_RATE;
+export const GOAL_DRAG = 12 / TICK_RATE;
+
+/** The corners are raised, as on real one-goalkeeper tables, so the ball never dies there. */
+export const CORNER_X = 415;
+export const CORNER_Y = 115;
+export const CORNER_ACCEL = perTick2(500);
+
+export const WALL_BOUNCE = 0.7;
+export const FOOT_BOUNCE = 0.35;
+/** Below this approach speed a foot traps the ball instead of bouncing it. */
+export const TRAP_SPEED = perTick(200);
+/** Share of the foot's sideways speed the ball picks up, and its friction limit. */
+export const FOOT_GRIP = 0.4;
+export const FOOT_FRICTION = 0.3;
+/** Contacts steeper than this (horizontal part of the normal) pin the ball. */
+export const PIN_NORMAL = 0.45;
+
+export const SHOT_MIN_SPEED = perTick(1500);
+export const SHOT_MERGE_TICKS = 30;
+
+/** Time from a goal to the ball's return to its spot. */
+export const GOAL_PAUSE_TICKS = 360;

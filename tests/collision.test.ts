@@ -1,0 +1,210 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  BALL_MAX_SPEED,
+  BALL_R,
+  createInput,
+  createState,
+  FIELD_HALF_X,
+  FIELD_HALF_Y,
+  figureGap,
+  GOAL_DEPTH,
+  GOAL_HALF_Y,
+  I,
+  R,
+  RODS,
+  rodBase,
+  S,
+  SITUATIONS,
+  step,
+  type SimState,
+  TICK_RATE,
+  toMm,
+  toUnits,
+} from '../src/core/index.ts';
+import { ballX, ballY, holdRod, random, wildInputs } from './helpers.ts';
+
+function shoot(s: SimState, vx: number, vy: number): void {
+  s[S.ballVX] = toUnits(vx);
+  s[S.ballVY] = toUnits(vy);
+}
+
+const speed = (s: SimState) => Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])) * TICK_RATE;
+
+/** Distance of the ball centre outside the playable area, goals included. */
+function outside(s: SimState): number {
+  const x = Math.abs(ballX(s));
+  const y = Math.abs(ballY(s));
+  if (x <= FIELD_HALF_X) return Math.max(y - (FIELD_HALF_Y - BALL_R), 0);
+  return Math.max(y - (GOAL_HALF_Y - BALL_R), x - (FIELD_HALF_X + GOAL_DEPTH - BALL_R), 0);
+}
+
+describe('ball and walls', () => {
+  test('a full-speed ball never leaves the table, whatever its path', () => {
+    const next = random(11);
+    for (let run = 0; run < 400; run++) {
+      const s = createState({ ball: [next() * 80 - 40, (next() * 2 - 1) * 320] });
+      const a = next() * 2 * Math.PI;
+      shoot(s, BALL_MAX_SPEED * Math.cos(a), BALL_MAX_SPEED * Math.sin(a));
+      for (let i = 0; i < 120; i++) {
+        step(s, createInput());
+        expect(outside(s)).toBeLessThan(0.05);
+      }
+    }
+  });
+
+  test('a ball at the goal mouth scores for the attacking team', () => {
+    for (const [dir, score, other] of [
+      [1, S.scoreBlack, S.scoreGreen],
+      [-1, S.scoreGreen, S.scoreBlack],
+    ]) {
+      const s = createState({ ball: [dir * 530, 60] });
+      shoot(s, dir * BALL_MAX_SPEED, 0);
+      for (let i = 0; i < 5; i++) step(s, createInput());
+      expect(s[score]).toBe(1);
+      expect(s[other]).toBe(0);
+    }
+  });
+
+  test('a ball wide of the goal bounces back', () => {
+    const s = createState({ ball: [530, 105] });
+    shoot(s, BALL_MAX_SPEED, 0);
+    step(s, createInput());
+    expect(s[S.scoreBlack]).toBe(0);
+    expect(s[S.ballVX]).toBeLessThan(0);
+  });
+
+  test('a ball on the post is deflected', () => {
+    const s = createState({ ball: [500, 88] });
+    shoot(s, 20, 0);
+    for (let i = 0; i < 4; i++) step(s, createInput());
+    expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(1);
+  });
+
+  test('after a goal the ball comes back to its spot at rest', () => {
+    const s = createState({ ball: [530, 60] });
+    shoot(s, 40, 0);
+    for (let i = 0; i < 400; i++) step(s, createInput());
+    expect(s[S.scoreBlack]).toBe(1);
+    expect(s[S.goalTimer]).toBe(0);
+    expect(ballX(s)).toBeCloseTo(530, 0);
+    expect(speed(s)).toBe(0);
+  });
+
+  test('the raised corners bring the ball back into reach', () => {
+    const s = createState({ ball: [540, 320] });
+    for (let i = 0; i < 3 * TICK_RATE; i++) step(s, createInput());
+    expect(Math.abs(ballX(s)) < 424 || Math.abs(ballY(s)) < 130).toBe(true);
+  });
+});
+
+describe('ball and figures', () => {
+  test('a still figure stops a full-speed ball from either side at every sub-tick offset', () => {
+    for (const dir of [1, -1]) {
+      for (let offset = 0; offset < 90; offset++) {
+        const s = createState({ ball: [210 - dir * (60 + offset), 0] });
+        // Leaves out the midfield rod, which is in the way on one side.
+        s[rodBase(4) + R.y] = toUnits(60);
+        shoot(s, dir * BALL_MAX_SPEED, 0);
+        for (let i = 0; i < 4; i++) step(s, createInput());
+        expect(dir * (ballX(s) - 210)).toBeLessThan(0);
+      }
+    }
+  });
+
+  test('the fastest flick never passes through the ball', () => {
+    for (let mm = 24; mm <= 60; mm++) {
+      const s = createState({ ball: [210 + mm, 0] });
+      for (let i = 0; i < 40; i++) step(s, holdRod(5, -300));
+      for (let i = 0; i < 8; i++) step(s, holdRod(5, 30000));
+      expect(ballX(s) - 210).toBeGreaterThan(mm);
+      expect(s[S.shotCount]).toBe(1);
+    }
+  });
+
+  test('a harder flick shoots harder', () => {
+    let last = 0;
+    for (const spin of [800, 1200, 1800, 2700, 4000]) {
+      const s = createState(SITUATIONS[0].layout(0));
+      for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
+      for (let i = 0; i < 100; i++) step(s, holdRod(5, spin));
+      expect(s[S.shotSpeed]).toBeGreaterThan(last);
+      last = s[S.shotSpeed];
+    }
+  });
+
+  test('sliding while shooting gives the ball sideways speed', () => {
+    const s = createState(SITUATIONS[0].layout(0));
+    for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, 100));
+    for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, 100));
+    expect(toMm(s[S.ballVY])).toBeGreaterThan(0.3);
+  });
+
+  test('a slow ball is trapped, not bounced away', () => {
+    const s = createState({ ball: [210 - 40, 0] });
+    shoot(s, 0.8, 0);
+    for (let i = 0; i < 200; i++) step(s, createInput());
+    expect(speed(s)).toBeLessThan(20);
+    expect(ballX(s)).toBeGreaterThan(180);
+  });
+
+  test('a foot pressed on the ball pins it and drags it along', () => {
+    const s = createState({ ball: [210 + 62, 0] });
+    s[rodBase(5) + R.angle] = s[rodBase(5) + R.target] = Math.floor((2 ** 24 * 80) / 360);
+    for (let i = 0; i < 120; i++) step(s, holdRod(5, -100));
+    const angle = s[rodBase(5) + R.angle] / 2 ** 24;
+    expect(angle).toBeGreaterThan(40 / 360);
+    expect(ballX(s)).toBeCloseTo(272, 0);
+    for (let i = 0; i < 60; i++) step(s, holdRod(5, -100, 60));
+    expect(ballY(s)).toBeGreaterThan(50);
+    expect(ballX(s)).toBeCloseTo(272, 0);
+  });
+
+  test('a ball jammed against the side wall stops the rod', () => {
+    // The outer attacker slides the ball into the wall and cannot go through it.
+    const s = createState({ ball: [210, 300], rods: { 5: 60 } });
+    for (let i = 0; i < 240; i++) step(s, holdRod(5, 0, 100));
+    expect(figureGap(s)).toBeGreaterThan(-1);
+    expect(toMm(s[rodBase(5) + R.y])).toBeLessThan(RODS[5].travel);
+  });
+
+  test('wild play keeps the ball on the table and out of the figures', () => {
+    let shots = 0;
+    let ticks = 0;
+    let squeezed = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = createState(SITUATIONS[seed % SITUATIONS.length].layout((seed % 2) as 0 | 1));
+      const inputs = wildInputs(seed);
+      const respawn = random(seed);
+      for (let i = 0; i < 5000; i++) {
+        if (i % 200 === 199) {
+          const a = respawn() * 2 * Math.PI;
+          shoot(s, BALL_MAX_SPEED * respawn() * Math.cos(a), BALL_MAX_SPEED * respawn() * Math.sin(a));
+        }
+        const waiting = s[S.goalTimer] > 0;
+        step(s, inputs());
+        expect(outside(s)).toBeLessThan(0.05);
+        // The ball may be put back on its spot inside a figure; it is pushed out at once.
+        if (waiting) continue;
+        ticks++;
+        const gap = figureGap(s);
+        // Two feet from opposite sides can squeeze the ball for a moment.
+        expect(gap).toBeGreaterThan(-BALL_R / 2);
+        if (gap < -0.3) squeezed++;
+      }
+      shots += s[S.shotCount];
+    }
+    expect(shots).toBeGreaterThan(100);
+    expect(squeezed / ticks).toBeLessThan(0.001);
+  });
+});
+
+test('input flags address one rod only', () => {
+  const s = createState({ ball: [0, 0] });
+  const input = createInput();
+  input[3 * I.size + I.hold] = 1;
+  input[3 * I.size + I.spin] = 500;
+  for (let i = 0; i < 10; i++) step(s, input);
+  RODS.forEach((_, rod) => {
+    expect(s[rodBase(rod) + R.angle] !== 0).toBe(rod === 3);
+  });
+});
