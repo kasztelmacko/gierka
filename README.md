@@ -34,7 +34,8 @@ The rod picked before keeps its place, so you can lift attack, pick midfield and
 shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
 for, so it follows the mouse closely. A foot that is only sliding carries the ball
 at that same speed, so a slow pass stays slow. Row sliding speed in the menu sets
-how far a rod slides per mouse count.
+how far a rod slides per mouse count. A rod can turn a full 360 degrees in one
+swing. A wall takes a little speed off the ball.
 
 The other keys are listed in the game's key help.
 

@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 4;
+export const PHYSICS_VERSION = 5;
 
 export const TICK_RATE = 240;
 
@@ -77,8 +77,8 @@ export const RAD_PER_UNIT = (2 * PI) / TURN;
 
 export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);
 
-/** End stop. A full spin is illegal, and a stop keeps the mouse and the rod in step. */
-export const ROD_MAX_ANGLE = degToAngle(120);
+/** End stop at half a turn either way, so one swing can cover a full 360 degrees. */
+export const ROD_MAX_ANGLE = degToAngle(180);
 /** Share of the remaining distance to the mouse target covered each tick. Smooths mouse polling. */
 export const ROD_FOLLOW = 0.4;
 /** About 144 rad/s, a 12 m/s foot. */
@@ -99,6 +99,8 @@ export const CORNER_Y = 115;
 export const CORNER_ACCEL = perTick2(500);
 
 export const WALL_BOUNCE = 0.7;
+/** Speed kept after a wall hit, on top of the bounce. A small loss. */
+export const WALL_SPEED_KEEP = 0.94;
 /** The back of the goal catches the ball, so a goal does not roll out again. */
 export const GOAL_BACK_BOUNCE = 0.05;
 export const FOOT_BOUNCE = 0.35;

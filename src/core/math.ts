@@ -42,7 +42,7 @@ export function sin(x: number): number {
   return sinCore(x);
 }
 
-/** Valid for |x| <= pi. */
+/** Valid for |x| <= pi, which covers a rod turned halfway round. */
 export function cos(x: number): number {
   return sinCore(HALF_PI - (x < 0 ? -x : x));
 }

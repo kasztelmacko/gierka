@@ -30,6 +30,7 @@ import {
   SPIN_INPUT_SHIFT,
   TRAP_SPEED,
   WALL_BOUNCE,
+  WALL_SPEED_KEEP,
 } from './constants.ts';
 import { createContact, figureContact, FIRST_GOAL_BACK, WALL_COUNT, wallContact } from './collision.ts';
 import { I, type TickInput } from './input.ts';
@@ -213,6 +214,10 @@ function resolveWall(wall: number): void {
     const bounce = wall >= FIRST_GOAL_BACK ? GOAL_BACK_BOUNCE : WALL_BOUNCE;
     ball.vx -= (1 + bounce) * speedN * nx;
     ball.vy -= (1 + bounce) * speedN * ny;
+    if (wall < FIRST_GOAL_BACK) {
+      ball.vx *= WALL_SPEED_KEEP;
+      ball.vy *= WALL_SPEED_KEEP;
+    }
   }
 }
 

@@ -14,6 +14,7 @@ import {
   RODS,
   rodBase,
   S,
+  ROD_MAX_ANGLE,
   SLIDE_MAX,
   SITUATIONS,
   step,
@@ -64,6 +65,18 @@ describe('ball and walls', () => {
       expect(s[score]).toBe(1);
       expect(s[other]).toBe(0);
     }
+  });
+
+  test('a wall hit takes a little speed off the ball', () => {
+    const s = createState({ ball: [0, FIELD_HALF_Y - BALL_R - 1] });
+    shoot(s, 0, 8);
+    const before = speed(s);
+    step(s, createInput());
+    expect(ballY(s)).toBeLessThan(FIELD_HALF_Y - BALL_R);
+    expect(toMm(s[S.ballVY])).toBeLessThan(0);
+    const after = speed(s);
+    expect(after).toBeLessThan(before * 0.72);
+    expect(after).toBeGreaterThan(before * 0.6);
   });
 
   test('a ball wide of the goal bounces back', () => {
@@ -139,6 +152,17 @@ describe('ball and figures', () => {
       if (!moved) dead.push(x);
     }
     expect(dead).toEqual([]);
+  });
+
+  test('a rod can turn a full half circle either way', () => {
+    const s = createState({ ball: [0, 300] });
+    for (let i = 0; i < 80; i++) step(s, holdRod(5, -4000));
+    expect(s[rodBase(5) + R.angle]).toBe(-ROD_MAX_ANGLE);
+    const pulled = s[rodBase(5) + R.angle];
+    for (let i = 0; i < 80; i++) step(s, holdRod(5, 4000));
+    expect(s[rodBase(5) + R.angle]).toBe(ROD_MAX_ANGLE);
+    const turned = ((s[rodBase(5) + R.angle] - pulled) / 2 ** 24) * 360;
+    expect(turned).toBeGreaterThan(350);
   });
 
   test('a harder flick shoots harder', () => {
