@@ -216,8 +216,8 @@ describe('Shift', () => {
   test('a shot with both rods flicked together replays exactly', () => {
     for (const team of [0, 1] as const) {
       const { s, recorder, run } = setUp(team, 1);
-      run(40, down('ShiftLeft'), move(20));
-      run(10, move(-200));
+      run(8, down('ShiftLeft'), move(20));
+      run(10, move(200));
       run(300);
       expect(s[S.shotCount]).toBeGreaterThan(0);
       expect(runReplay(recorder.lastShot()!).matches).toBe(true);

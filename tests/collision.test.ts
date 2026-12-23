@@ -220,6 +220,26 @@ describe('ball and figures', () => {
     expect(peakVx).toBeLessThan(peakVy);
   });
 
+  test('at the end of the body range the ball stays in reach and is not kicked', () => {
+    for (const [rod, start, sign, spin] of [
+      [5, 233.5, 1, 120],
+      [2, -233.5, -1, -120],
+    ] as const) {
+      const s = createState({ ball: [start, 0], rods: { [rod]: 0 } });
+      for (let i = 0; i < 300; i++) {
+        const deg = (s[rodBase(rod) + R.angle] / 2 ** 24) * 360;
+        if (Math.abs(deg) > 70) break;
+        step(s, holdRod(rod, spin));
+      }
+      for (let i = 0; i < 40; i++) step(s, holdRod(rod, 0));
+      const reach = sign * (ballX(s) - RODS[rod].x);
+      expect(reach).toBeGreaterThan(60);
+      expect(reach).toBeLessThan(74);
+      expect(speed(s)).toBeLessThan(20);
+      expect(figureGap(s)).toBeGreaterThan(1);
+    }
+  });
+
   test('a small tilt transfers the touching speed instead of kicking', () => {
     const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
     for (let i = 0; i < 200; i++) {

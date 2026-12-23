@@ -252,6 +252,91 @@ function resolveFigure(
   }
 }
 
+/** Gap from the ball to one figure at a pose. Overwrites the shared contact. */
+function gapAt(rod: number, angle: number, figY: number, bx: number, by: number): number {
+  figureContact(bx - RODS[rod].x, by - figY, sin(angle), cos(angle), contact);
+  return contact.gap;
+}
+
+function figureY(rod: number, i: number): number {
+  const { count, spacing } = RODS[rod];
+  return poseY[rod] + moveY[rod] + (i - (count - 1) / 2) * spacing;
+}
+
+/** Furthest the ball centre can sit from the rod and still touch this pose, in mm. */
+function poseReach(rod: number, angle: number, figY: number, sign: number): number {
+  let lo = 0;
+  let hi = REACH + BALL_R;
+  for (let n = 0; n < 20; n++) {
+    const mid = (lo + hi) / 2;
+    if (gapAt(rod, angle, figY, RODS[rod].x + sign * mid, ball.y) <= TOUCH) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** True when turning on from this angle still meets the ball. */
+function touchesAhead(rod: number, angle: number, dir: number, figY: number): boolean {
+  const stepA = PI / 360;
+  for (let k = 1; k <= 160; k++) {
+    if (gapAt(rod, angle + dir * k * stepA, figY, ball.x, ball.y) <= TOUCH) return true;
+  }
+  return false;
+}
+
+/**
+ * A gentle turn controls the ball only while the figure can still touch it.
+ * The loss angle is where that contact ends. Past it the ball is left at the
+ * last place the body could reach, and it is not kicked further out.
+ */
+function releaseLostRange(): void {
+  const ratio = getTune().mouseBall;
+  const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+  if (speed >= SHOT_MIN_SPEED) return;
+
+  for (let rod = 0; rod < ROD_COUNT; rod++) {
+    if (moveA[rod] === 0) continue;
+    const footSpeed = Math.abs(moveA[rod]) * LEG_LENGTH * ratio;
+    if (footSpeed >= SHOT_MIN_SPEED) continue;
+    if (!canReach(rod, 4)) continue;
+    const angle = poseA[rod] + moveA[rod];
+    const dir = moveA[rod] > 0 ? 1 : -1;
+    const sign = ball.x >= RODS[rod].x ? 1 : -1;
+    if (sign * ball.vx <= 0) continue;
+
+    for (let i = 0; i < RODS[rod].count; i++) {
+      const figY = figureY(rod, i);
+      const gap = gapAt(rod, angle, figY, ball.x, ball.y);
+      if (gap <= TOUCH || gap >= 3) continue;
+
+      if (touchesAhead(rod, angle, dir, figY)) {
+        // The ball slipped off this pose, but a further turn can still touch it.
+        const reach = poseReach(rod, angle, figY, sign);
+        if (reach <= 0) continue;
+        // Stay a hair inside the pose, so the next tick still counts as a touch.
+        ball.x = RODS[rod].x + sign * Math.max(0, reach - TOUCH);
+        touchFigure(rod, i, 1);
+        ball.vx = contact.spinX * moveA[rod] * ratio;
+        return;
+      }
+
+      // This turn has passed every pose that can touch the ball.
+      let far = 0;
+      const stepA = PI / 180;
+      for (let k = -30; k <= 80; k++) {
+        const reach = poseReach(rod, k * stepA, figY, sign);
+        if (reach > far) far = reach;
+      }
+      const out = sign * (ball.x - RODS[rod].x);
+      // Leave the ball inside the range, so a later swing can still meet it.
+      const kept = Math.max(0, far - TOUCH);
+      if (out > kept) ball.x = RODS[rod].x + sign * kept;
+      ball.vx = 0;
+      return;
+    }
+  }
+}
+
 function resolveWall(wall: number): void {
   wallContact(wall, ball.x, ball.y, contact);
   if (contact.gap >= TOUCH) return;
@@ -350,6 +435,8 @@ function moveBall(s: SimState): void {
     ball.vx -= ball.x > 0 ? CORNER_ACCEL : -CORNER_ACCEL;
     ball.vy -= ball.y > 0 ? CORNER_ACCEL : -CORNER_ACCEL;
   }
+  releaseLostRange();
+
   const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
   if (speed > 0) {
     const drag = inGoal ? GOAL_DRAG : ROLL_DRAG;
