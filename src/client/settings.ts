@@ -1,7 +1,10 @@
 import type { Team } from '../core/index.ts';
 
+export type MatchMode = '1v1' | '2v2';
+
 export interface Settings {
   team: Team;
+  match: MatchMode;
   situation: number;
   /** Rod rotation in degrees per mouse count. */
   sensitivity: number;
@@ -24,6 +27,7 @@ const KEY = 'pilkarzyk-settings';
 
 const DEFAULTS: Settings = {
   team: 0,
+  match: '1v1',
   situation: 0,
   sensitivity: 0.18,
   graphics: 'full',

@@ -1,6 +1,7 @@
 import {
   createInput,
   createState,
+  I,
   S,
   SITUATIONS,
   type SimState,
@@ -8,6 +9,7 @@ import {
   step,
   TICK_RATE,
 } from '../core/index.ts';
+import { rowHolds } from './holds.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import type { Settings } from './settings.ts';
@@ -121,5 +123,9 @@ export class Game {
       },
       this.input,
     );
+    const holds = rowHolds(this.settings.team, this.settings.match, this.controls, this.state);
+    for (let rod = 0; rod < holds.length; rod++) {
+      if (holds[rod] !== 'free') this.input[rod * I.size + I.hold] = 1;
+    }
   }
 }
