@@ -182,8 +182,11 @@ function resolveFigure(
   const approach = ball.vx * nx + (ball.vy - slide) * ny - spinN;
   if (approach < 0) {
     // A foot that is only sliding carries the ball at the slide speed. A bounce
-    // would send a slow pass off faster than the mouse that made it.
-    const bounce = spinN > 0 && -approach > tune.trapSpeed ? tune.footBounce : 0;
+    // would send a slow pass off faster than the mouse that made it. A ball that
+    // flies into a still or sliding foot faster than trap speed still rebounds.
+    const ballN = ball.vx * nx + ball.vy * ny;
+    const bounce =
+      -approach > tune.trapSpeed && (spinN > 0 || ballN < -tune.trapSpeed) ? tune.footBounce : 0;
     const push = (-(1 + bounce) * approach) / h;
     ball.vx += push * ux;
     ball.vy += push * uy;
