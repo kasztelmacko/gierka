@@ -121,6 +121,25 @@ describe('ball and figures', () => {
     }
   });
 
+  test('a ball at rest anywhere along the table can be played by some rod', () => {
+    const dead: number[] = [];
+    for (let x = -540; x <= 540; x += 2) {
+      let moved = false;
+      for (let rod = 0; rod < RODS.length; rod++) {
+        for (const spin of [1500, -1500]) {
+          const s = createState({ ball: [x, 0] });
+          // Every other rod has a figure on the centre line already.
+          if (RODS[rod].count === 2) s[rodBase(rod) + R.y] = toUnits(120);
+          for (let i = 0; i < 60; i++) step(s, holdRod(rod, spin));
+          for (let i = 0; i < 60; i++) step(s, holdRod(rod, -spin));
+          if (Math.abs(ballX(s) - x) > 5) moved = true;
+        }
+      }
+      if (!moved) dead.push(x);
+    }
+    expect(dead).toEqual([]);
+  });
+
   test('a harder flick shoots harder', () => {
     let last = 0;
     for (const spin of [800, 1200, 1800, 2700, 4000]) {
