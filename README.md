@@ -35,11 +35,9 @@ shoot under it. Any other rod swings upright. A rod slides at the speed it is as
 for, so it follows the mouse closely. A foot that is only sliding carries the ball
 at that same speed, so a slow pass stays slow. One mouse count moves the ball the
 same distance up, down, left or right. A pixel-slow turn keeps the ball with the
-figure instead of kicking it away, including when the figure is already tilted.
-A small turn does the same while the ball is still on the body. Sliding with the
-ball on the leg carries it along the rod and adds only a little speed the other
-way, even if the figure is tilted. A hit on the corner of the leg sends the ball
-toward that corner. A rod can turn a full 360 degrees in one
+figure instead of kicking it away. Sliding with the ball on the leg carries it
+along the rod and adds only a little speed the other way. A hit on the corner of
+the leg sends the ball toward that corner. A rod can turn a full 360 degrees in one
 swing, including past the top. A wall takes a little speed off the ball.
 
 The other keys are listed in the game's key help. `D` opens the dev center, where

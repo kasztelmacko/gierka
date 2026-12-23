@@ -24,7 +24,6 @@ import {
   ROLL_FRICTION,
   TURN,
   SHOT_MERGE_TICKS,
-  CARRY_SPEED,
   SHOT_MIN_SPEED,
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
@@ -191,17 +190,12 @@ function resolveFigure(
   const approach = ball.vx * nx + (ball.vy - slide) * ny - spinN;
   const footSpeed = Math.abs(moveA[rod]) * LEG_LENGTH * ratio;
   const ballN = ball.vx * nx + ball.vy * ny;
-  // A ball already on the figure is not flying in. A gentle turn or a slide
-  // then keeps it with the body, including when the rod has just stopped.
-  const flyingIn = ballN < -TRAP_SPEED;
-  const gentle = footSpeed < CARRY_SPEED;
-  let held = false;
-  if (gentle && !flyingIn) {
-    // Close a hair of gap as well as any overlap, so a tilted contact does not
-    // drift off during a pixel-slow turn.
+  const slowDrive = footSpeed < TRAP_SPEED && Math.abs(slide) < TRAP_SPEED;
+  if (slowDrive && Math.abs(ballN) <= TRAP_SPEED) {
+    // A pixel-slow turn, or a figure that has just stopped, keeps the ball with
+    // the body instead of letting it roll away.
     ball.vx = contact.spinX * moveA[rod] * ratio;
     ball.vy = slide;
-    held = true;
   } else if (approach < 0) {
     if (spinN > 0 && footSpeed >= TRAP_SPEED) {
       // The shot leaves along the contact, so a corner sends the ball that way
@@ -225,11 +219,11 @@ function resolveFigure(
       const grip = clamp(slip * FOOT_GRIP, -FOOT_FRICTION * push, FOOT_FRICTION * push);
       ball.vx -= grip * uy;
       ball.vy += grip * ux;
-      const slideN = slide * ny;
+      const footN = slide * ny;
       const afterN = ball.vx * nx + ball.vy * ny;
-      if (slideN > afterN) {
-        ball.vx += (slideN - afterN) * nx;
-        ball.vy += (slideN - afterN) * ny;
+      if (footN > afterN) {
+        ball.vx += (footN - afterN) * nx;
+        ball.vy += (footN - afterN) * ny;
       }
       // Sliding into a ball on the leg carries it along the rod. The corner may
       // add a little speed across the table, but not a shot's worth.
@@ -242,7 +236,7 @@ function resolveFigure(
       }
     }
   }
-  if (held ? contact.gap < TOUCH : contact.gap < 0) {
+  if (contact.gap < 0) {
     ball.x -= (contact.gap / h) * ux;
     ball.y -= (contact.gap / h) * uy;
   }
@@ -340,6 +334,7 @@ function moveBall(s: SimState): void {
     // Land on 1 exactly instead of leaving a rounding remainder.
     t = advance === 1 - t ? 1 : t + advance;
   }
+
   const inGoal = Math.abs(ball.x) > FIELD_HALF_X;
   if (!inGoal && Math.abs(ball.x) > CORNER_X && Math.abs(ball.y) > CORNER_Y) {
     ball.vx -= ball.x > 0 ? CORNER_ACCEL : -CORNER_ACCEL;
