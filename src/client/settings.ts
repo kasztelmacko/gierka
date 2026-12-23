@@ -1,12 +1,10 @@
-import type { OpponentMode, Team } from '../core/index.ts';
+import type { Team } from '../core/index.ts';
 
 export interface Settings {
   team: Team;
-  opponent: OpponentMode;
   situation: number;
   /** Rod rotation in degrees per mouse count. */
   sensitivity: number;
-  replaySpeed: number;
   /** Fast drops shadows and extra resolution, for a higher frame rate on weak GPUs. */
   graphics: 'full' | 'fast';
   help: boolean;
@@ -26,10 +24,8 @@ const KEY = 'pilkarzyk-settings';
 
 const DEFAULTS: Settings = {
   team: 0,
-  opponent: 'still',
   situation: 0,
   sensitivity: 0.18,
-  replaySpeed: 0.25,
   graphics: 'full',
   help: true,
   slideSpeed: 0.25,

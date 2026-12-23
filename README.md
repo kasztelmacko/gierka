@@ -66,8 +66,7 @@ to, so a flick is the same on a 60 Hz and a 240 Hz display. A rod follows the mo
 with a lag of about two ticks, which evens out the mouse's polling.
 
 **Replays.** A recording is a start state, the inputs of each tick and the final state's
-hash. After a replay (`P`) the page compares the hash, then asks Bun for its own.
-Shots can be downloaded from the menu and checked with `bun run replay <file>`.
+hash. A saved shot can be checked with `bun run replay <file>`.
 Raise `PHYSICS_VERSION` when a change alters results.
 
 ## Room for online play

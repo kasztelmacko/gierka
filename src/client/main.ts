@@ -3,7 +3,6 @@ import {
   LEG_LENGTH,
   R,
   RAD_PER_UNIT,
-  type Recording,
   rodBase,
   S,
   SITUATIONS,
@@ -42,6 +41,8 @@ const game = new Game(queue, settings, controls);
 
 let playing = false;
 let devOpen = false;
+/** Esc that just left play must not start play again on the same press. */
+let ignoreMenuEsc = false;
 const TUNE_KEY = 'pilkarzyk-tune';
 
 const metres = (perTick: number) => (perTick * TICK_RATE) / 1000;
@@ -226,7 +227,6 @@ function saveTune(): void {
 function applyTune(next: Partial<Tune>): void {
   setTune(next);
   saveTune();
-  game.noteTuneChange();
   refreshDev();
 }
 
@@ -262,7 +262,6 @@ function buildDev(): void {
   $('dev-reset').addEventListener('click', () => {
     resetTune();
     saveTune();
-    game.noteTuneChange();
     refreshDev();
   });
 }
@@ -317,54 +316,8 @@ function updateReadout(): void {
   $('score-black').textContent = String(s[S.scoreBlack]);
   $('score-green').textContent = String(s[S.scoreGreen]);
   const score = `${s[S.scoreBlack]}:${s[S.scoreGreen]}`;
-  if (score !== shownScore && s[S.goalTimer] > 0 && !game.replaying) toast('Goal!');
+  if (score !== shownScore && s[S.goalTimer] > 0) toast('Goal!');
   shownScore = score;
-}
-
-// ---------------------------------------------------------------- replay
-
-async function askBun(recording: Recording): Promise<string> {
-  const response = await fetch('/api/verify', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(recording),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
-  return result.finalHash;
-}
-
-game.onReplayEnd = async ({ recording, finalHash }) => {
-  const same = finalHash === recording.finalHash;
-  const local = same ? `Replay matches ${finalHash}` : `REPLAY DIFFERS: ${finalHash}`;
-  toast(local, 5000);
-  try {
-    const bun = await askBun(recording);
-    toast(`${local} · Bun ${bun === finalHash ? 'agrees' : `DIFFERS: ${bun}`}`, 5000);
-  } catch {
-    toast(`${local} · no answer from Bun`, 5000);
-  }
-};
-
-function replay(): void {
-  if (game.replaying) {
-    game.stopReplay();
-  } else if (!game.replayLastShot()) {
-    toast('No shot to replay yet');
-  }
-}
-
-function download(): void {
-  const recording = game.lastShot();
-  if (!recording) return;
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(recording)], { type: 'application/json' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `pilkarzyk-shot-${recording.finalHash.slice(0, 8)}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 // ---------------------------------------------------------------- actions
@@ -390,16 +343,6 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
       toast(SITUATIONS[settings.situation].name);
     },
   },
-  KeyG: {
-    key: 'G',
-    text: 'next situation',
-    run: () => {
-      settings.situation = (settings.situation + 1) % SITUATIONS.length;
-      game.resetSituation();
-      toast(SITUATIONS[settings.situation].name);
-      refresh();
-    },
-  },
   KeyF: {
     key: 'F',
     text: 'save for R',
@@ -408,18 +351,6 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
       toast('Saved. R returns here');
     },
   },
-  KeyP: { key: 'P', text: 'replay last shot', run: replay },
-  KeyO: {
-    key: 'O',
-    text: 'opponent moves',
-    run: () => {
-      settings.opponent = settings.opponent === 'still' ? 'pattern' : 'still';
-      toast(settings.opponent === 'still' ? 'Opponent stands still' : 'Opponent moves');
-      refresh();
-    },
-  },
-  BracketLeft: { key: '[', text: '', run: () => nudgeSensitivity(-0.01) },
-  BracketRight: { key: '[ ]', text: 'sensitivity', run: () => nudgeSensitivity(0.01) },
   KeyH: {
     key: 'H',
     text: 'hide help',
@@ -437,11 +368,6 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
     },
   },
 };
-
-function nudgeSensitivity(by: number): void {
-  setSensitivity(settings.sensitivity + by);
-  toast(`Sensitivity ${settings.sensitivity.toFixed(2)}° per count`);
-}
 
 // ---------------------------------------------------------------- menu
 
@@ -480,29 +406,6 @@ const refreshChoices = [
       if (team === settings.team) return;
       settings.team = team;
       game.clearScore();
-    },
-  ),
-  choices(
-    'choose-opponent',
-    [
-      ['still', 'Stands still'],
-      ['pattern', 'Moves'],
-    ] as const,
-    () => settings.opponent,
-    (mode) => {
-      settings.opponent = mode;
-    },
-  ),
-  choices(
-    'choose-replay',
-    [
-      [1, '1×'],
-      [0.25, '¼'],
-      [0.1, '⅒'],
-    ] as const,
-    () => settings.replaySpeed,
-    (speed) => {
-      settings.replaySpeed = speed;
     },
   ),
   choices(
@@ -567,13 +470,12 @@ function refresh(): void {
         .filter((a) => a.text)
         .map((a) => [a.key, a.text] as const),
     ),
-    ...rows([['Esc', 'menu']]),
+    ...rows([['Esc', 'menu / play']]),
   );
   $('name-black').textContent = settings.team === 0 ? 'Black (you)' : 'Black';
   $('name-green').textContent = settings.team === 1 ? 'Green (you)' : 'Green';
   $('name-black').classList.toggle('me', settings.team === 0);
   $('name-green').classList.toggle('me', settings.team === 1);
-  $<HTMLButtonElement>('download').disabled = game.lastShot() === null;
   scene.setTeam(settings.team);
   saveSettings(settings);
 }
@@ -589,7 +491,6 @@ slideSlider.addEventListener('input', () => {
   settings.slideSpeed = Math.round(Number(slideSlider.value) * 100) / 100;
   refresh();
 });
-$('download').addEventListener('click', download);
 $('open-dev').addEventListener('click', () => {
   devOpen = !devOpen;
   refreshDev();
@@ -622,10 +523,12 @@ async function captureMouse(): Promise<void> {
   $('r-mouse').textContent = known ? 'raw' : 'system acceleration';
 }
 
-$('play').addEventListener('click', () => {
+function startPlay(): void {
   // Browsers refuse a new capture for about a second after Esc.
-  captureMouse().catch(() => toast('The browser is not ready, click Play again'));
-});
+  captureMouse().catch(() => toast('The browser is not ready, press Esc or Play again'));
+}
+
+$('play').addEventListener('click', startPlay);
 
 document.addEventListener('pointerlockchange', () => {
   playing = document.pointerLockElement === canvas;
@@ -634,6 +537,7 @@ document.addEventListener('pointerlockchange', () => {
     (document.activeElement as HTMLElement | null)?.blur();
     game.start(performance.now());
   } else {
+    ignoreMenuEsc = true;
     game.pause();
     $('r-mouse').textContent = 'not captured';
     refresh();
@@ -656,6 +560,15 @@ for (const type of ['mousedown', 'mouseup'] as const) {
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 
 document.addEventListener('keydown', (event) => {
+  if (!playing && event.code === 'Escape' && !event.repeat) {
+    event.preventDefault();
+    if (ignoreMenuEsc) {
+      ignoreMenuEsc = false;
+      return;
+    }
+    startPlay();
+    return;
+  }
   if (!playing && event.code === 'KeyD' && !event.repeat) {
     devOpen = !devOpen;
     refreshDev();
@@ -664,11 +577,16 @@ document.addEventListener('keydown', (event) => {
   if (!playing || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
   if (event.repeat) return;
+  if (event.code === 'Escape') {
+    document.exitPointerLock();
+    return;
+  }
   const action = ACTIONS[event.code];
   if (action) action.run();
   else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
 });
 document.addEventListener('keyup', (event) => {
+  if (event.code === 'Escape') ignoreMenuEsc = false;
   if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
 });
 window.addEventListener('blur', () => {
@@ -679,12 +597,9 @@ window.addEventListener('blur', () => {
 
 function frame(): void {
   const alpha = game.advance(performance.now());
-  scene.setHeld(game.replaying ? [] : controls.held());
+  scene.setHeld(controls.held());
   scene.render(game.before, game.state, alpha);
   updateReadout();
-  const banner = $('replay-banner');
-  banner.hidden = !game.replaying;
-  if (game.replaying) banner.textContent = `REPLAY ${settings.replaySpeed}×`;
   requestAnimationFrame(frame);
 }
 

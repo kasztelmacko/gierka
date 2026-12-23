@@ -168,17 +168,6 @@ body {
   opacity: 1;
 }
 
-#replay-banner {
-  position: fixed;
-  top: 10px;
-  right: 10px;
-  padding: 6px 16px;
-  border-radius: 8px;
-  background: #d3392f;
-  font-weight: 700;
-  pointer-events: none;
-}
-
 #menu {
   position: fixed;
   inset: 0;

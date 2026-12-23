@@ -32,13 +32,12 @@
 
     <aside id="dev" class="panel" hidden>
       <h2>Dev center</h2>
-      <p class="note">D shows or hides this. A change applies at once. Esc opens the menu so you can drag a slider, then Play again.</p>
+      <p class="note">D shows or hides this. A change applies at once. Esc opens the menu so you can drag a slider, then Esc again to play.</p>
       <div id="dev-sliders"></div>
       <button id="dev-reset" type="button" class="quiet">Reset defaults</button>
     </aside>
 
     <div id="toast" role="status"></div>
-    <div id="replay-banner" hidden></div>
 
     <main id="menu">
       <div class="card">
@@ -56,14 +55,6 @@
           <fieldset>
             <legend>Your team</legend>
             <div class="choices" id="choose-team"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Opponent</legend>
-            <div class="choices" id="choose-opponent"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Replay speed</legend>
-            <div class="choices" id="choose-replay"></div>
           </fieldset>
           <fieldset>
             <legend>Graphics</legend>
@@ -93,7 +84,6 @@
             <output id="slide-speed-value"></output>
           </label>
         </fieldset>
-        <button id="download" type="button" class="quiet">Download last shot</button>
         <button id="open-dev" type="button" class="quiet">Dev center</button>
       </div>
     </main>
