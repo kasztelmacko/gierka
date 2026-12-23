@@ -89,6 +89,7 @@ export function figureContact(
  * (their corners are the posts), 6-7 the backs of the goals.
  */
 export const WALL_COUNT = 8;
+export const FIRST_GOAL_BACK = 6;
 
 export function wallContact(wall: number, x: number, y: number, out: Contact): void {
   out.nz = 0;
@@ -101,7 +102,7 @@ export function wallContact(wall: number, x: number, y: number, out: Contact): v
     out.ny = -sign;
     return;
   }
-  if (wall >= 6) {
+  if (wall >= FIRST_GOAL_BACK) {
     out.gap = FIELD_HALF_X + GOAL_DEPTH - sign * x - BALL_R;
     out.nx = -sign;
     out.ny = 0;

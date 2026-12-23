@@ -101,6 +101,8 @@ export const CORNER_Y = 115;
 export const CORNER_ACCEL = perTick2(500);
 
 export const WALL_BOUNCE = 0.7;
+/** The back of the goal catches the ball, so a goal does not roll out again. */
+export const GOAL_BACK_BOUNCE = 0.05;
 export const FOOT_BOUNCE = 0.35;
 /** Below this approach speed a foot traps the ball instead of bouncing it. */
 export const TRAP_SPEED = perTick(200);

@@ -9,6 +9,7 @@ import {
   FOOT_FRICTION,
   FOOT_GRIP,
   FOOT_HALF_THICKNESS,
+  GOAL_BACK_BOUNCE,
   GOAL_DRAG,
   GOAL_PAUSE_TICKS,
   LEG_LENGTH,
@@ -32,7 +33,7 @@ import {
   TRAP_SPEED,
   WALL_BOUNCE,
 } from './constants.ts';
-import { createContact, figureContact, WALL_COUNT, wallContact } from './collision.ts';
+import { createContact, figureContact, FIRST_GOAL_BACK, WALL_COUNT, wallContact } from './collision.ts';
 import { I, type TickInput } from './input.ts';
 import { clamp, cos, round, sin, sqrt } from './math.ts';
 import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
@@ -65,16 +66,17 @@ function moveRods(s: SimState, input: TickInput): void {
     const b = rodBase(rod);
     const c = rod * I.size;
 
+    const angle = s[b + R.angle];
     let target = s[b + R.target];
+    let follow = ROD_FOLLOW;
     if (input[c + I.hold] !== 0) {
       target += input[c + I.spin] * SPIN_INPUT_SHIFT;
-    } else {
-      target = s[b + R.angle];
-      target -= clamp(target, -ROD_LEVEL_SPIN, ROD_LEVEL_SPIN);
+    } else if (Math.abs(target - angle) <= ROD_LEVEL_SPIN) {
+      target = angle - clamp(angle, -ROD_LEVEL_SPIN, ROD_LEVEL_SPIN);
+      follow = 1;
     }
+    // Else the rod was let go in mid-swing and first finishes the swing.
     target = clamp(target, -ROD_MAX_ANGLE, ROD_MAX_ANGLE);
-    const angle = s[b + R.angle];
-    const follow = input[c + I.hold] !== 0 ? ROD_FOLLOW : 1;
     let spin = clamp(round((target - angle) * follow), -ROD_MAX_SPIN, ROD_MAX_SPIN);
     // Rounding would otherwise stop the rod a unit or two short.
     if (spin === 0) spin = target - angle;
@@ -203,8 +205,9 @@ function resolveWall(wall: number): void {
   }
   const speedN = ball.vx * nx + ball.vy * ny;
   if (speedN < 0) {
-    ball.vx -= (1 + WALL_BOUNCE) * speedN * nx;
-    ball.vy -= (1 + WALL_BOUNCE) * speedN * ny;
+    const bounce = wall >= FIRST_GOAL_BACK ? GOAL_BACK_BOUNCE : WALL_BOUNCE;
+    ball.vx -= (1 + bounce) * speedN * nx;
+    ball.vy -= (1 + bounce) * speedN * ny;
   }
 }
 

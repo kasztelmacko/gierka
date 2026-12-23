@@ -198,6 +198,19 @@ describe('ball and figures', () => {
   });
 });
 
+test('a rod let go in mid-flick finishes the swing, then hangs upright again', () => {
+  const s = createState({ ball: [0, 0] });
+  for (let i = 0; i < 4; i++) step(s, holdRod(5, 5000));
+  const released = s[rodBase(5) + R.angle];
+  let furthest = 0;
+  for (let i = 0; i < TICK_RATE; i++) {
+    step(s, createInput());
+    furthest = Math.max(furthest, s[rodBase(5) + R.angle]);
+  }
+  expect(furthest).toBeGreaterThan(released * 1.3);
+  expect(s[rodBase(5) + R.angle]).toBe(0);
+});
+
 test('input flags address one rod only', () => {
   const s = createState({ ball: [0, 0] });
   const input = createInput();

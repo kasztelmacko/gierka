@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pilkarzyk</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="table"></canvas>
+
+    <div id="score" aria-label="Score">
+      <span class="team black" id="name-black">Black</span>
+      <strong><span id="score-black">0</span> : <span id="score-green">0</span></strong>
+      <span class="team green" id="name-green">Green</span>
+    </div>
+
+    <dl id="readout" class="panel">
+      <div><dt>Tick</dt><dd id="r-tick">0</dd></div>
+      <div><dt>Ball</dt><dd id="r-ball">0.0 m/s</dd></div>
+      <div><dt>Flick</dt><dd id="r-flick">0.0 m/s</dd></div>
+      <div><dt>Last shot</dt><dd id="r-shot">none yet</dd></div>
+      <div><dt>Mouse</dt><dd id="r-mouse">not captured</dd></div>
+    </dl>
+
+    <section id="help" class="panel">
+      <h2 id="help-title"></h2>
+      <dl id="help-scheme"></dl>
+      <dl id="help-common"></dl>
+    </section>
+
+    <div id="toast" role="status"></div>
+    <div id="replay-banner" hidden></div>
+
+    <main id="menu">
+      <div class="card">
+        <h1>pilkarzyk</h1>
+        <p class="lead">Table football practice. The enemy goal is on your right.</p>
+        <button id="play" type="button">Play</button>
+        <fieldset>
+          <legend>Controls</legend>
+          <div class="choices" id="choose-scheme"></div>
+          <p class="note" id="scheme-summary"></p>
+        </fieldset>
+        <div class="row">
+          <fieldset>
+            <legend>Your team</legend>
+            <div class="choices" id="choose-team"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Opponent</legend>
+            <div class="choices" id="choose-opponent"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Replay speed</legend>
+            <div class="choices" id="choose-replay"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Graphics</legend>
+            <div class="choices" id="choose-graphics"></div>
+          </fieldset>
+        </div>
+        <fieldset>
+          <legend>Situation</legend>
+          <div class="choices" id="choose-situation"></div>
+          <p class="note" id="situation-hint"></p>
+        </fieldset>
+        <fieldset>
+          <legend>Mouse sensitivity</legend>
+          <label class="slider">
+            <input id="sensitivity" type="range" step="0.01" />
+            <output id="sensitivity-value"></output>
+          </label>
+        </fieldset>
+        <button id="download" type="button" class="quiet">Download last shot</button>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

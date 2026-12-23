@@ -98,11 +98,13 @@ export class Recorder {
 
 /** Steps through a recording one tick at a time. */
 export class Playback {
+  readonly recording: Recording;
   readonly state: SimState;
   private readonly input = createInput();
   private at = 0;
 
-  constructor(readonly recording: Recording) {
+  constructor(recording: Recording) {
+    this.recording = recording;
     this.state = Int32Array.from(recording.start);
   }
 
