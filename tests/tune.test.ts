@@ -2,11 +2,14 @@ import { afterEach, expect, test } from 'bun:test';
 import {
   createState,
   getTune,
+  LEG_LENGTH,
+  RAD_PER_UNIT,
   resetTune,
   PHYSICS_VERSION,
   runReplay,
   S,
   setTune,
+  SITUATIONS,
   step,
   toMm,
 } from '../src/core/index.ts';
@@ -14,34 +17,27 @@ import { holdRod } from './helpers.ts';
 
 afterEach(() => resetTune());
 
-test('stickiness stops a carried ball when the rod stops', () => {
-  const loose = createState({ ball: [210, 85], rods: { 5: 55 } });
-  for (let i = 0; i < 12; i++) step(loose, holdRod(5, 0, 20));
-  for (let i = 0; i < 8; i++) step(loose, holdRod(5, 0, 0));
-  setTune({ stickiness: 1 });
-  const held = createState({ ball: [210, 85], rods: { 5: 55 } });
-  for (let i = 0; i < 12; i++) step(held, holdRod(5, 0, 20));
-  for (let i = 0; i < 8; i++) step(held, holdRod(5, 0, 0));
-  expect(Math.abs(toMm(held[S.ballVY]))).toBeLessThan(Math.abs(toMm(loose[S.ballVY])) - 0.2);
-});
-
-test('a lower hit speed keeps less speed after a wall', () => {
-  const lively = createState({ ball: [0, 300] });
-  lively[S.ballVY] = Math.round(8 * 65536);
-  for (let i = 0; i < 8; i++) step(lively, holdRod(0));
-  setTune({ hitSpeedKeep: 0.5 });
-  const dull = createState({ ball: [0, 300] });
-  dull[S.ballVY] = Math.round(8 * 65536);
-  for (let i = 0; i < 8; i++) step(dull, holdRod(0));
-  expect(Math.abs(toMm(dull[S.ballVY]))).toBeLessThan(Math.abs(toMm(lively[S.ballVY])));
+test('a higher mouse-ball ratio sends the ball faster than the foot', () => {
+  const shot = () => {
+    const s = createState(SITUATIONS[0].layout(0));
+    for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
+    for (let i = 0; i < 100; i++) step(s, holdRod(5, 1800));
+    return s;
+  };
+  const even = shot();
+  setTune({ mouseBall: 2 });
+  const faster = shot();
+  const foot = Math.abs(even[S.shotSpin]) * RAD_PER_UNIT * LEG_LENGTH;
+  expect(toMm(even[S.shotSpeed])).toBeGreaterThan(foot * 0.95);
+  expect(toMm(faster[S.shotSpeed])).toBeGreaterThan(toMm(even[S.shotSpeed]) * 1.5);
 });
 
 test('a recorded tune replays to the same hash', () => {
-  setTune({ mouseBall: 1.5, stickiness: 0.4 });
+  setTune({ mouseBall: 1.5 });
   const s = createState({ ball: [210, 85], rods: { 5: 55 } });
   const inputs = [];
   for (let i = 0; i < 30; i++) {
-    const input = holdRod(5, 0, 30);
+    const input = holdRod(5, 0, 3000);
     step(s, input);
     inputs.push(input);
   }

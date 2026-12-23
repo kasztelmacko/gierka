@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 7;
+export const PHYSICS_VERSION = 9;
 
 export const TICK_RATE = 240;
 
@@ -79,15 +79,15 @@ export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);
 
 /** Rods may turn past the top. The stored angle is wrapped back within two turns. */
 export const ROD_MAX_ANGLE = 2 * TURN;
-/** Share of the remaining distance to the mouse target covered each tick. Smooths mouse polling. */
-export const ROD_FOLLOW = 0.4;
-/** About 144 rad/s, a 12 m/s foot. */
-export const ROD_MAX_SPIN = Math.floor((0.6 / (2 * PI)) * TURN);
+/** Foot speed at the ball's top speed, so a flick is not cut short of it. */
+export const ROD_MAX_SPIN = Math.floor((BALL_MAX_SPEED / LEG_LENGTH / (2 * PI)) * TURN);
 /** How fast a rod nobody holds swings back to vertical, about 12 rad/s. */
 export const ROD_LEVEL_SPIN = Math.floor((0.05 / (2 * PI)) * TURN);
 
-export const SLIDE_INPUT_ONE = 100;
-export const SLIDE_MAX = perTick(1000);
+/** Slide commands are this many steps up to full speed, so a slow pass stays precise. */
+export const SLIDE_INPUT_ONE = 10000;
+/** A row can slide as fast as the ball is allowed to go. */
+export const SLIDE_MAX = BALL_MAX_SPEED;
 
 export const ROLL_FRICTION = perTick2(130);
 export const ROLL_DRAG = 0.25 / TICK_RATE;

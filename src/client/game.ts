@@ -1,10 +1,12 @@
 import {
   createInput,
   createState,
+  LEG_LENGTH,
+  RAD_PER_UNIT,
   S,
   SITUATIONS,
   type SimState,
-  SPIN_INPUT_TURN,
+  SPIN_INPUT_SHIFT,
   step,
   TICK_RATE,
 } from '../core/index.ts';
@@ -115,8 +117,9 @@ export class Game {
     this.controls.sample(
       {
         team: this.settings.team,
-        unitsPerCount: (this.settings.sensitivity / 360) * SPIN_INPUT_TURN,
-        mmPerCount: this.settings.slideSpeed,
+        unitsPerCount:
+          this.settings.mouseMm / (SPIN_INPUT_SHIFT * RAD_PER_UNIT * LEG_LENGTH),
+        mmPerCount: this.settings.mouseMm,
         state: this.state,
       },
       this.input,

@@ -33,12 +33,12 @@ moving it left and right turns it: pull left, flick right. No mouse button is ne
 The rod picked before keeps its place, so you can lift attack, pick midfield and
 shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
 for, so it follows the mouse closely. A foot that is only sliding carries the ball
-at that same speed, so a slow pass stays slow. Row sliding speed in the menu sets
-how far a rod slides per mouse count. A rod can turn a full 360 degrees in one
+at that same speed, so a slow pass stays slow. One mouse count moves the ball the
+same distance up, down, left or right. A rod can turn a full 360 degrees in one
 swing, including past the top. A wall takes a little speed off the ball.
 
 The other keys are listed in the game's key help. `D` opens the dev center, where
-physics values can be changed and tried at once.
+the mouse-to-ball distance can be changed and tried at once.
 
 ## How it works
 
@@ -62,8 +62,8 @@ needs no fixed-point multiplication. A test rejects any other `Math` function in
 further than the distance at which the ball could touch a moving foot, a wall or a post.
 
 **Mouse.** Each mouse sample carries its own time and is put into the tick it belongs
-to, so a flick is the same on a 60 Hz and a 240 Hz display. A rod follows the mouse
-with a lag of about two ticks, which evens out the mouse's polling.
+to, so a flick is the same on a 60 Hz and a 240 Hz display. A held rod turns as far
+as the mouse asked in that tick, so the foot keeps up with the mouse.
 
 **Replays.** A recording is a start state, the inputs of each tick and the final state's
 hash. A saved shot can be checked with `bun run replay <file>`.
