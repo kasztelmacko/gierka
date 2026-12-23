@@ -171,7 +171,9 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number, prevT: nu
   const uy = flat > 0 ? ny / flat : 0;
   const approach = ball.vx * nx + (ball.vy - moveY[rod]) * ny - spinN;
   if (approach < 0) {
-    const bounce = -approach > TRAP_SPEED ? FOOT_BOUNCE : 0;
+    // A foot that is only sliding carries the ball at the slide speed. A bounce
+    // would send a slow pass off faster than the mouse that made it.
+    const bounce = spinN > 0 && -approach > TRAP_SPEED ? FOOT_BOUNCE : 0;
     const push = (-(1 + bounce) * approach) / h;
     ball.vx += push * ux;
     ball.vy += push * uy;
@@ -180,6 +182,14 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number, prevT: nu
     const grip = clamp(slip * FOOT_GRIP, -FOOT_FRICTION * push, FOOT_FRICTION * push);
     ball.vx -= grip * uy;
     ball.vy += grip * ux;
+    if (spinN <= 0) {
+      const footN = moveY[rod] * ny;
+      const ballN = ball.vx * nx + ball.vy * ny;
+      if (footN > ballN) {
+        ball.vx += (footN - ballN) * nx;
+        ball.vy += (footN - ballN) * ny;
+      }
+    }
     if (spinN > 0) {
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
     }

@@ -14,8 +14,9 @@ bun dev        # http://localhost:3000, set PORT to change it
 
 `bun run start` serves the optimised build. `bun test` and `bun run typecheck` check the code.
 
-Mouse movement without system acceleration needs Chrome or Edge on Windows or
-macOS. Elsewhere the game uses normal mouse movement, and the readout says so.
+Mouse acceleration is off by default, which needs Chrome or Edge on Windows or
+macOS. Turn it on in the menu to use the system's mouse acceleration. The readout
+says which one the game got.
 
 ## Controls
 
@@ -31,8 +32,9 @@ moving it left and right turns it: pull left, flick right. No mouse button is ne
 
 The rod picked before keeps its place, so you can lift attack, pick midfield and
 shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
-for, so it follows the mouse closely. Row sliding speed in the menu sets how far a
-rod slides per mouse count.
+for, so it follows the mouse closely. A foot that is only sliding carries the ball
+at that same speed, so a slow pass stays slow. Row sliding speed in the menu sets
+how far a rod slides per mouse count.
 
 The other keys are listed in the game's key help.
 

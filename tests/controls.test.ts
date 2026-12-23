@@ -231,7 +231,12 @@ describe('saved settings', () => {
       );
       expect(settings).not.toHaveProperty('scheme');
       expect(settings).not.toHaveProperty('rowAcceleration');
-      expect(settings).toMatchObject({ team: 1, sensitivity: 0.3, slideSpeed: 0.25 });
+      expect(settings).toMatchObject({
+        team: 1,
+        sensitivity: 0.3,
+        slideSpeed: 0.25,
+        mouseRaw: true,
+      });
     }
   });
 

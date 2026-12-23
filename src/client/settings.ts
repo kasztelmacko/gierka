@@ -12,6 +12,8 @@ export interface Settings {
   help: boolean;
   /** Rod slide in mm per mouse count. */
   slideSpeed: number;
+  /** Raw mouse movement, without the system's acceleration. */
+  mouseRaw: boolean;
 }
 
 export const SLIDE_SPEED_MIN = 0.05;
@@ -31,6 +33,7 @@ const DEFAULTS: Settings = {
   graphics: 'full',
   help: true,
   slideSpeed: 0.25,
+  mouseRaw: true,
 };
 
 /** Reads saved settings, leaving out what this version does not know or cannot use. */

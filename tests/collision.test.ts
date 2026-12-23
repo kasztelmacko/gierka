@@ -152,6 +152,20 @@ describe('ball and figures', () => {
     }
   });
 
+  test('a sliding foot carries the ball at the speed of the slide', () => {
+    for (const slide of [8, 20, 40, 100]) {
+      const s = createState({ ball: [210, 85], rods: { 5: 55 } });
+      let peak = 0;
+      for (let i = 0; i < 24; i++) {
+        step(s, holdRod(5, 0, slide));
+        peak = Math.max(peak, Math.abs(toMm(s[S.ballVY])));
+      }
+      const rodSpeed = (slide / 100) * SLIDE_MAX;
+      expect(peak).toBeGreaterThan(rodSpeed * 0.8);
+      expect(peak).toBeLessThan(rodSpeed * 1.05);
+    }
+  });
+
   test('sliding while shooting gives the ball sideways speed', () => {
     const s = createState(SITUATIONS[0].layout(0));
     for (let i = 0; i < 2; i++) step(s, holdRod(5, 0, 100));

@@ -284,6 +284,17 @@ const refreshChoices = [
     },
   ),
   choices(
+    'choose-mouse',
+    [
+      [true, 'Off'],
+      [false, 'On'],
+    ] as const,
+    () => settings.mouseRaw,
+    (raw) => {
+      settings.mouseRaw = raw;
+    },
+  ),
+  choices(
     'choose-situation',
     SITUATIONS.map((s, i) => [i, s.name] as const),
     () => settings.situation,
@@ -349,6 +360,11 @@ $('download').addEventListener('click', download);
 
 /** Asks for movement without the system's acceleration, and settles for normal movement. */
 async function captureMouse(): Promise<void> {
+  if (!settings.mouseRaw) {
+    await canvas.requestPointerLock();
+    $('r-mouse').textContent = 'system acceleration';
+    return;
+  }
   // A browser that does not know the option ignores it silently, but then never reads it.
   let known = false;
   const options = {
