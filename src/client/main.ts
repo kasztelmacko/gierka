@@ -16,7 +16,6 @@ import {
   toMm,
 } from '../core/index.ts';
 import { Game } from './game.ts';
-import { rowHolds } from './holds.ts';
 import { InputQueue } from './input/queue.ts';
 import { KEY_HELP, RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
@@ -440,17 +439,6 @@ const refreshChoices = [
     },
   ),
   choices(
-    'choose-match',
-    [
-      ['1v1', '1v1'],
-      ['2v2', '2v2'],
-    ] as const,
-    () => settings.match,
-    (match) => {
-      settings.match = match;
-    },
-  ),
-  choices(
     'choose-graphics',
     [
       ['full', 'Full'],
@@ -639,7 +627,7 @@ window.addEventListener('blur', () => {
 
 function frame(): void {
   const alpha = game.advance(performance.now());
-  scene.setHeld(rowHolds(settings.team, settings.match, controls, game.state));
+  scene.setHeld(controls.held());
   scene.render(game.before, game.state, alpha);
   updateReadout();
   requestAnimationFrame(frame);

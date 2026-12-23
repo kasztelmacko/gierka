@@ -24,7 +24,7 @@ import {
   toMm,
   TURN,
 } from '../core/index.ts';
-import type { HoldMark } from './holds.ts';
+import type { HeldRod } from './input/rod-controls.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so black stands at +z and green at -z, each with the enemy goal on the right.
@@ -33,7 +33,6 @@ const RAIL = 58;
 const RAIL_TOP = 104;
 const PICKED_COLOR = 0xffa526;
 const PREVIOUS_COLOR = 0x35c6ff;
-const HELD_COLOR = 0xf2f4f6;
 const BAR_COLOR = 0xc9ced4;
 const TRAIL_POINTS = 40;
 
@@ -360,29 +359,32 @@ export class TableScene {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Marks held rods. The picked rod glows, and a free rod stays dull. */
-  setHeld(holds: readonly HoldMark[]): void {
+  /** Marks the picked rod, which glows along its length, and the rod picked before it. */
+  setHeld(held: readonly HeldRod[]): void {
     this.rods.forEach((view, index) => {
-      const team = RODS[index].team;
-      const slot = TEAM_RODS[team].indexOf(index);
-      const mark = holds[index] ?? 'free';
-      const selected = mark === 'selected';
-      const held = mark !== 'free';
-      const color = selected ? PICKED_COLOR : team === this.team ? PREVIOUS_COLOR : HELD_COLOR;
-      view.label.visible = true;
+      const slot = TEAM_RODS[this.team].indexOf(index);
+      const mine = held.find((h) => h.slot === slot);
+      view.label.visible = slot >= 0;
+      if (slot < 0) {
+        view.bar.emissive.setHex(0);
+        view.grip.emissive.setHex(0);
+        return;
+      }
+      const color = mine ? (mine.selected ? PICKED_COLOR : PREVIOUS_COLOR) : 0x8d949c;
       const material = view.label.material;
-      const texture = this.label(String(slot + 1), held ? color : 0x8d949c, selected);
+      const selected = mine?.selected ?? false;
+      const texture = this.label(String(slot + 1), color, selected);
       if (material.map !== texture) {
         material.map = texture;
         material.needsUpdate = true;
       }
-      view.label.scale.setScalar(selected ? 68 : held ? 52 : 40);
-      view.bar.color.setHex(held ? color : BAR_COLOR);
-      view.bar.emissive.setHex(held ? color : 0);
-      view.bar.emissiveIntensity = selected ? 0.9 : held ? 0.7 : 0;
-      view.grip.emissive.setHex(held ? color : 0);
-      view.grip.emissiveIntensity = selected ? 0.9 : held ? 0.7 : 0;
-      material.opacity = held ? 1 : 0.22;
+      material.opacity = mine ? 1 : 0.55;
+      view.label.scale.setScalar(selected ? 68 : 46);
+      view.bar.color.setHex(selected ? color : BAR_COLOR);
+      view.bar.emissive.setHex(selected ? color : 0);
+      view.bar.emissiveIntensity = 0.8;
+      view.grip.emissive.setHex(mine ? color : 0);
+      view.grip.emissiveIntensity = selected ? 0.9 : 0.3;
     });
   }
 
