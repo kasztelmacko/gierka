@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { InputEvent } from '../src/client/input/queue.ts';
-import { TwoHands } from '../src/client/input/two-hands.ts';
+import { RodControls } from '../src/client/input/rod-controls.ts';
 import { parseSettings } from '../src/client/settings.ts';
 import {
   createInput,
@@ -29,15 +29,15 @@ const move = (dx: number): InputEvent => ({ t: 0, type: 'move', dx });
 
 /** The controls wired to a simulation, one call of tick() per simulated tick. */
 function setUp(team: Team = 0, situation = 3) {
-  const hands = new TwoHands();
+  const controls = new RodControls();
   const s: SimState = createState(SITUATIONS[situation].layout(team));
   const input = createInput();
   const recorder = new Recorder();
   recorder.begin(s);
   const tick = (...events: InputEvent[]) => {
-    for (const event of events) hands.handle(event);
+    for (const event of events) controls.handle(event);
     input.fill(0);
-    hands.sample({ team, unitsPerCount: (0.18 / 360) * SPIN_INPUT_TURN }, input);
+    controls.sample({ team, unitsPerCount: (0.18 / 360) * SPIN_INPUT_TURN }, input);
     step(s, input);
     recorder.push(input, s);
   };
@@ -46,57 +46,42 @@ function setUp(team: Team = 0, situation = 3) {
   };
   const command = (slot: number, field: number) => input[TEAM_RODS[team][slot] * I.size + field];
   const rod = (slot: number, field: number) => s[rodBase(TEAM_RODS[team][slot]) + field];
-  const selected = () => hands.held().filter((h) => h.selected);
-  return { hands, s, recorder, tick, run, command, rod, selected };
+  return { controls, s, recorder, tick, run, command, rod };
 }
 
-describe('selected rod', () => {
-  test('mouse movement alone turns it, and only it', () => {
-    const { tick, command } = setUp();
-    tick(move(50));
-    expect(command(ATTACK, I.spin)).toBeGreaterThan(0);
-    for (const slot of [0, DEFENCE, MIDFIELD]) expect(command(slot, I.spin)).toBe(0);
-  });
-
-  test('is always exactly one: the rod whose key was pressed last, with either hand', () => {
-    const { tick, selected } = setUp();
-    for (const [code, slot, hand] of [
-      ['Digit2', DEFENCE, 'left'],
-      ['KeyC', MIDFIELD, 'right'],
-      ['Digit1', 0, 'left'],
-      ['KeyV', ATTACK, 'right'],
-    ] as const) {
-      tick(down(code));
-      expect(selected()).toEqual([expect.objectContaining({ slot, hand })]);
-    }
-    tick(down('Digit3'), down('KeyV'));
-    expect(selected()).toEqual([expect.objectContaining({ slot: ATTACK, hand: 'right' })]);
-  });
-
-  test('pressing the key of a rod already held selects it without moving any rod', () => {
-    const { hands, s, tick, run, selected } = setUp();
-    run(20, move(-30));
-    run(60);
-    const before = s.slice(S.rods);
-    const slots = hands.held().map((h) => h.slot);
-    tick(down('Digit3'), up('Digit3'));
-    run(30);
-    expect(selected()[0].slot).toBe(MIDFIELD);
-    expect(hands.held().map((h) => h.slot)).toEqual(slots);
-    expect(s.slice(S.rods)).toEqual(before);
-  });
-
-  test('taking the rod of the other hand swaps the hands and keeps both rods still', () => {
-    const { hands, s, run, tick } = setUp();
-    run(20, move(-30));
-    run(60);
-    const before = s.slice(S.rods);
-    tick(down('Digit4'));
-    run(30);
-    expect(hands.held()).toEqual([
-      expect.objectContaining({ hand: 'left', slot: ATTACK, selected: true }),
-      expect.objectContaining({ hand: 'right', slot: MIDFIELD, selected: false }),
+describe('picked rod', () => {
+  test('starts on attack, with midfield as the previous rod', () => {
+    const { controls } = setUp();
+    expect(controls.held()).toEqual([
+      { slot: ATTACK, selected: true, previous: false },
+      { slot: MIDFIELD, selected: false, previous: true },
     ]);
+  });
+
+  test('W, S and the mouse move only the rod picked last, whichever it is', () => {
+    const { tick, run, command } = setUp();
+    for (const [code, slot] of [['Digit2', DEFENCE], ['Digit4', ATTACK], ['Digit1', 0]] as const) {
+      run(30, up(code));
+      tick(down(code), down('KeyW'), move(50));
+      for (let other = 0; other < 4; other++) {
+        expect(command(other, I.slide)).toBe(other === slot ? -100 : 0);
+        expect(Math.sign(command(other, I.spin))).toBe(other === slot ? 1 : 0);
+      }
+      tick(up('KeyW'), down('KeyS'));
+      expect(command(slot, I.slide)).toBe(100);
+      tick(up('KeyS'));
+    }
+  });
+
+  test('pressing the key of the picked rod again moves nothing', () => {
+    const { controls, s, run, tick } = setUp();
+    run(20, move(-30));
+    run(60);
+    const before = s.slice(S.rods);
+    const held = controls.held();
+    tick(down('Digit4'), up('Digit4'));
+    run(30);
+    expect(controls.held()).toEqual(held);
     expect(s.slice(S.rods)).toEqual(before);
   });
 
@@ -109,8 +94,8 @@ describe('selected rod', () => {
   });
 });
 
-describe('changing the selection', () => {
-  test('the previous rod holds its angle and takes no more of the mouse', () => {
+describe('changing the pick', () => {
+  test('the previous rod holds its angle and takes no more of W, S or the mouse', () => {
     const { tick, run, command, rod } = setUp();
     run(20, move(-20));
     run(60);
@@ -118,8 +103,9 @@ describe('changing the selection', () => {
     expect(angle).toBeLessThan(0);
     tick(down('Digit3'));
     for (let i = 0; i < 240; i++) {
-      tick(move(3));
+      tick(move(3), down('KeyW'));
       expect(command(ATTACK, I.spin)).toBe(0);
+      expect(command(ATTACK, I.slide)).toBe(0);
       expect(rod(ATTACK, R.angle)).toBe(angle);
     }
     expect(rod(MIDFIELD, R.angle)).toBeGreaterThan(0);
@@ -138,7 +124,7 @@ describe('changing the selection', () => {
     }
   });
 
-  test('movement within one tick is split at the key press', () => {
+  test('movement within one tick is split at the pick', () => {
     const { tick, command } = setUp();
     tick(move(40), down('Digit3'), move(-10));
     expect(command(ATTACK, I.spin)).toBeGreaterThan(0);
@@ -148,67 +134,76 @@ describe('changing the selection', () => {
     expect(command(MIDFIELD, I.spin)).toBe(0);
   });
 
-  test('a rod that leaves the hand swings upright', () => {
+  test('a rod that is no longer picked or previous swings upright', () => {
     const { tick, run, rod } = setUp();
     run(20, move(-20));
-    tick(down('KeyX'));
+    tick(down('Digit2'));
     run(240);
-    expect(rod(ATTACK, R.angle)).toBe(0);
+    expect(rod(MIDFIELD, R.angle)).toBe(0);
+    expect(rod(ATTACK, R.angle)).not.toBe(0);
   });
 });
 
-describe('hands', () => {
-  test('each slides its own rod, whichever rod is selected', () => {
+describe('Shift', () => {
+  test('while held, the previous rod slides and turns exactly like the picked one', () => {
     const { tick, command } = setUp();
-    for (const code of ['Digit3', 'KeyV']) {
-      tick(down(code), down('KeyW'), down('KeyD'));
-      expect(command(MIDFIELD, I.slide)).toBe(-100);
-      expect(command(ATTACK, I.slide)).toBe(100);
-      tick(up('KeyW'), up('KeyD'));
+    for (const shift of ['ShiftLeft', 'ShiftRight']) {
+      tick(down(shift), down('KeyW'), move(40));
+      for (const field of [I.slide, I.spin]) {
+        expect(command(MIDFIELD, field)).toBe(command(ATTACK, field));
+        expect(command(MIDFIELD, field)).not.toBe(0);
+      }
+      expect(command(DEFENCE, I.slide)).toBe(0);
+      tick(up(shift), up('KeyW'));
       expect(command(MIDFIELD, I.slide)).toBe(0);
-      expect(command(ATTACK, I.slide)).toBe(0);
+      expect(command(MIDFIELD, I.spin)).toBe(0);
     }
   });
 
-  test('release() forgets keys and movement but keeps the rods and the selection', () => {
-    const { hands, tick, command } = setUp();
-    tick(down('Digit2'));
-    const held = hands.held();
-    hands.handle(down('KeyW'));
-    hands.handle(move(50));
-    hands.release();
-    tick();
-    expect(command(DEFENCE, I.slide)).toBe(0);
-    expect(command(DEFENCE, I.spin)).toBe(0);
-    expect(hands.held()).toEqual(held);
+  test('movement within one tick is split where Shift goes down and up', () => {
+    const { tick, command } = setUp();
+    tick(move(10), down('ShiftLeft'), move(20), up('ShiftLeft'), move(5));
+    expect(command(MIDFIELD, I.spin)).toBeGreaterThan(0);
+    expect(command(ATTACK, I.spin)).toBeGreaterThan(command(MIDFIELD, I.spin));
   });
 
-  test('attack can be lifted out of the way of a midfield shot, which then replays exactly', () => {
+  test('a shot with both rods flicked together replays exactly', () => {
     for (const team of [0, 1] as const) {
-      const { s, recorder, tick, run } = setUp(team, 1);
-      run(50, move(10));
-      run(20);
-      tick(down('Digit3'));
-      run(40, move(-5));
-      run(10, move(60));
+      const { s, recorder, run } = setUp(team, 1);
+      run(40, down('ShiftLeft'), move(20));
+      run(10, move(-200));
       run(300);
-      expect(s[team === 0 ? S.scoreBlack : S.scoreGreen]).toBe(1);
+      expect(s[S.shotCount]).toBeGreaterThan(0);
       expect(runReplay(recorder.lastShot()!).matches).toBe(true);
     }
   });
 });
 
+test('release() forgets keys and movement but keeps the picked rods', () => {
+  const { controls, tick, command } = setUp();
+  tick(down('Digit2'));
+  const held = controls.held();
+  controls.handle(down('KeyW'));
+  controls.handle(move(50));
+  controls.release();
+  tick();
+  expect(command(DEFENCE, I.slide)).toBe(0);
+  expect(command(DEFENCE, I.spin)).toBe(0);
+  expect(controls.held()).toEqual(held);
+});
+
 describe('saved settings', () => {
-  test('of the version with two schemes still load, without the scheme', () => {
+  test('of earlier versions still load, without what this version dropped', () => {
     for (const scheme of ['selected', 'hands', 42]) {
       const settings = parseSettings(JSON.stringify({ scheme, team: 1, sensitivity: 0.3 }));
       expect(settings).not.toHaveProperty('scheme');
-      expect(settings).toMatchObject({ team: 1, sensitivity: 0.3, opponent: 'still' });
+      expect(settings).toMatchObject({ team: 1, sensitivity: 0.3, rowAcceleration: false });
     }
   });
 
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
+    expect(defaults.rowAcceleration).toBe(false);
     for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }

@@ -14,7 +14,7 @@ import {
   TICK_RATE,
 } from '../core/index.ts';
 import type { InputQueue } from './input/queue.ts';
-import type { TwoHands } from './input/two-hands.ts';
+import type { RodControls } from './input/rod-controls.ts';
 import type { Settings } from './settings.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -52,7 +52,7 @@ export class Game {
   constructor(
     private readonly queue: InputQueue,
     private readonly settings: Settings,
-    private readonly hands: TwoHands,
+    private readonly controls: RodControls,
   ) {
     this.situation = this.freshSituation();
     this.state = this.situation.slice();
@@ -65,7 +65,19 @@ export class Game {
   }
 
   private freshSituation(): SimState {
-    return createState(SITUATIONS[this.settings.situation].layout(this.settings.team));
+    const layout = SITUATIONS[this.settings.situation].layout(this.settings.team);
+    return createState({ ...layout, slideAccel: this.settings.rowAcceleration });
+  }
+
+  /**
+   * Takes the row acceleration setting into the running game. A change starts the
+   * recording afresh, because a recording keeps the setting of its start state.
+   */
+  applySettings(): void {
+    const slideAccel = this.settings.rowAcceleration ? 1 : 0;
+    if (this.state[S.slideAccel] === slideAccel) return;
+    this.state[S.slideAccel] = slideAccel;
+    this.recorder.begin(this.state);
   }
 
   private place(from: SimState): void {
@@ -74,6 +86,7 @@ export class Game {
     this.state = from.slice();
     this.state[scoreBlack] = score[0];
     this.state[scoreGreen] = score[1];
+    this.state[S.slideAccel] = this.settings.rowAcceleration ? 1 : 0;
     this.before = this.state.slice();
     this.recorder.begin(this.state);
     this.onPlaced(this.state);
@@ -83,14 +96,15 @@ export class Game {
     this.running = true;
     this.clock = now;
     this.queue.clear();
-    this.hands.release();
+    this.controls.release();
+    this.applySettings();
   }
 
   pause(): void {
     this.running = false;
     this.stopReplay();
     this.queue.clear();
-    this.hands.release();
+    this.controls.release();
   }
 
   /** Puts everything back to the start of the chosen situation. */
@@ -157,7 +171,7 @@ export class Game {
 
   private liveTick(): void {
     this.input.fill(0);
-    this.sampleHands(this.clock);
+    this.sampleControls(this.clock);
     if (this.settings.opponent === 'pattern') {
       patternOpponent(this.state, this.settings.team === 0 ? 1 : 0, this.input);
     }
@@ -167,9 +181,9 @@ export class Game {
     this.onTick(this.state);
   }
 
-  private sampleHands(until: number): void {
-    for (const event of this.queue.take(until)) this.hands.handle(event);
-    this.hands.sample(
+  private sampleControls(until: number): void {
+    for (const event of this.queue.take(until)) this.controls.handle(event);
+    this.controls.sample(
       {
         team: this.settings.team,
         unitsPerCount: (this.settings.sensitivity / 360) * SPIN_INPUT_TURN,
@@ -180,7 +194,7 @@ export class Game {
 
   private advanceReplay(playback: Playback, now: number): number {
     // Keeps track of held keys, and throws away movement made during the replay.
-    this.sampleHands(now);
+    this.sampleControls(now);
     const tickMs = TICK_MS / this.settings.replaySpeed;
     while (this.clock + tickMs <= now && !playback.done) {
       this.clock += tickMs;

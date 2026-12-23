@@ -2,7 +2,7 @@ import { ROD_COUNT, SLIDE_INPUT_ONE } from './constants.ts';
 
 /**
  * One tick of input: three 16-bit integers per rod. Commands address rods, not
- * keys, so the simulation knows nothing about control schemes, and with several
+ * keys, so the simulation knows nothing about the controls, and with several
  * players each one simply sends the commands of the rods they own.
  */
 export type TickInput = Int16Array;
@@ -12,7 +12,7 @@ export const I = {
   slide: 0,
   /** Rod rotation this tick, 1/65536 turn. Positive swings the feet towards +x. */
   spin: 1,
-  /** 1 while a hand holds the rod. A free rod swings back to vertical. */
+  /** 1 while the rod is held. A free rod swings back to vertical. */
   hold: 2,
   size: 3,
 } as const;

@@ -15,8 +15,8 @@ import {
 import { cos, sin, sqrt } from '../src/core/math.ts';
 import { holdRod, random, wildInputs } from './helpers.ts';
 
-function wildRun(seed: number, ticks: number): string {
-  const s = createState(SITUATIONS[seed % SITUATIONS.length].layout(0));
+function wildRun(seed: number, ticks: number, slideAccel = false): string {
+  const s = createState({ ...SITUATIONS[seed % SITUATIONS.length].layout(0), slideAccel });
   const inputs = wildInputs(seed);
   for (let i = 0; i < ticks; i++) step(s, inputs());
   return hashState(s);
@@ -29,7 +29,8 @@ describe('determinism', () => {
 
   test('a fixed run gives a known hash', () => {
     // A change here means old replays no longer hold: bump PHYSICS_VERSION.
-    expect(wildRun(7, 20000)).toBe('e3e5c2f9af8c2bec');
+    expect(wildRun(7, 20000)).toBe('8bbd64b71ed95f29');
+    expect(wildRun(7, 20000, true)).toBe('40e19ae8dbba0fc1');
   });
 
   test('interleaving two simulations leaks nothing between them', () => {
@@ -156,6 +157,7 @@ describe('recordings', () => {
       { ...clip, physics: -1 },
       { ...clip, start: [1, 2, 3] },
       { ...clip, start: clip.start.map(() => 0.5) },
+      { ...clip, start: clip.start.map((v: number, i: number) => (i === S.slideAccel ? 2 : v)) },
       { ...clip, inputs: [[999, 1]] },
       { ...clip, inputs: [[0, 1e9]] },
       { ...clip, inputs: [] },

@@ -10,6 +10,8 @@ export interface Settings {
   /** Fast drops shadows and extra resolution, for a higher frame rate on weak GPUs. */
   graphics: 'full' | 'fast';
   help: boolean;
+  /** Rods speed up and slow down when sliding. Off, they slide at full speed at once. */
+  rowAcceleration: boolean;
 }
 
 export const SENSITIVITY_MIN = 0.02;
@@ -25,6 +27,7 @@ const DEFAULTS: Settings = {
   replaySpeed: 0.25,
   graphics: 'full',
   help: true,
+  rowAcceleration: false,
 };
 
 /** Reads saved settings, leaving out what this version does not know or cannot use. */

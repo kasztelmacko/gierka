@@ -14,6 +14,7 @@ import {
   RODS,
   rodBase,
   S,
+  SLIDE_MAX,
   SITUATIONS,
   step,
   type SimState,
@@ -152,10 +153,14 @@ describe('ball and figures', () => {
   });
 
   test('sliding while shooting gives the ball sideways speed', () => {
-    const s = createState(SITUATIONS[0].layout(0));
-    for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, 100));
-    for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, 100));
-    expect(toMm(s[S.ballVY])).toBeGreaterThan(0.3);
+    for (const slideAccel of [false, true]) {
+      const s = createState({ ...SITUATIONS[0].layout(0), slideAccel });
+      // Without acceleration the rod covers the same ground in fewer ticks.
+      const ticks = slideAccel ? 6 : 2;
+      for (let i = 0; i < ticks; i++) step(s, holdRod(5, 0, 100));
+      for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, 100));
+      expect(toMm(s[S.ballVY])).toBeGreaterThan(0.3);
+    }
   });
 
   test('a slow ball is trapped, not bounced away', () => {
@@ -180,10 +185,32 @@ describe('ball and figures', () => {
 
   test('a ball jammed against the side wall stops the rod', () => {
     // The outer attacker slides the ball into the wall and cannot go through it.
-    const s = createState({ ball: [210, 300], rods: { 5: 60 } });
-    for (let i = 0; i < 240; i++) step(s, holdRod(5, 0, 100));
-    expect(figureGap(s)).toBeGreaterThan(-1);
-    expect(toMm(s[rodBase(5) + R.y])).toBeLessThan(RODS[5].travel);
+    for (const slideAccel of [false, true]) {
+      const s = createState({ ball: [210, 300], rods: { 5: 60 }, slideAccel });
+      for (let i = 0; i < 240; i++) step(s, holdRod(5, 0, 100));
+      expect(figureGap(s)).toBeGreaterThan(-1);
+      expect(toMm(s[rodBase(5) + R.y])).toBeLessThan(RODS[5].travel);
+    }
+  });
+
+  test('without acceleration a rod slides at full speed at once and stops at once', () => {
+    const s = createState({ ball: [0, 300] });
+    step(s, holdRod(5, 0, 100));
+    expect(toMm(s[rodBase(5) + R.vy])).toBeCloseTo(SLIDE_MAX, 4);
+    step(s, holdRod(5));
+    expect(s[rodBase(5) + R.vy]).toBe(0);
+  });
+
+  test('with acceleration a rod builds up to full sliding speed and slows down', () => {
+    const s = createState({ ball: [0, 300], slideAccel: true });
+    step(s, holdRod(5, 0, 100));
+    const first = toMm(s[rodBase(5) + R.vy]);
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(SLIDE_MAX / 2);
+    for (let i = 0; i < 30; i++) step(s, holdRod(5, 0, 100));
+    expect(toMm(s[rodBase(5) + R.vy])).toBeCloseTo(SLIDE_MAX, 4);
+    step(s, holdRod(5));
+    expect(toMm(s[rodBase(5) + R.vy])).toBeGreaterThan(0);
   });
 
   test('wild play keeps the ball on the table and out of the figures', () => {

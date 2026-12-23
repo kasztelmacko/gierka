@@ -90,9 +90,13 @@ function moveRods(s: SimState, input: TickInput): void {
       (clamp(input[c + I.slide], -SLIDE_INPUT_ONE, SLIDE_INPUT_ONE) / SLIDE_INPUT_ONE) * SLIDE_MAX;
     const y = toMm(s[b + R.y]);
     let vy = toMm(s[b + R.vy]);
-    const speedingUp = wanted * vy >= 0 && Math.abs(wanted) > Math.abs(vy);
-    const limit = speedingUp ? SLIDE_ACCEL : SLIDE_BRAKE;
-    vy += clamp(wanted - vy, -limit, limit);
+    if (s[S.slideAccel] !== 0) {
+      const speedingUp = wanted * vy >= 0 && Math.abs(wanted) > Math.abs(vy);
+      const limit = speedingUp ? SLIDE_ACCEL : SLIDE_BRAKE;
+      vy += clamp(wanted - vy, -limit, limit);
+    } else {
+      vy = wanted;
+    }
     const { travel } = RODS[rod];
     const nextY = clamp(y + vy, -travel, travel);
     vy = nextY - y;

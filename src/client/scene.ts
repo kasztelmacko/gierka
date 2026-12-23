@@ -23,14 +23,15 @@ import {
   TEAM_RODS,
   toMm,
 } from '../core/index.ts';
-import type { HeldRod } from './input/two-hands.ts';
+import type { HeldRod } from './input/rod-controls.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so black stands at +z and green at -z, each with the enemy goal on the right.
 
 const RAIL = 58;
 const RAIL_TOP = 104;
-const HAND_COLORS = { left: 0x35c6ff, right: 0xffa526 };
+const PICKED_COLOR = 0xffa526;
+const PREVIOUS_COLOR = 0x35c6ff;
 const BAR_COLOR = 0xc9ced4;
 const TRAIL_POINTS = 40;
 
@@ -357,7 +358,7 @@ export class TableScene {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Marks the rods in the player's hands: only the selected one glows along its length. */
+  /** Marks the picked rod, which glows along its length, and the rod picked before it. */
   setHeld(held: readonly HeldRod[]): void {
     this.rods.forEach((view, index) => {
       const slot = TEAM_RODS[this.team].indexOf(index);
@@ -368,10 +369,10 @@ export class TableScene {
         view.grip.emissive.setHex(0);
         return;
       }
-      const color = mine ? HAND_COLORS[mine.hand] : 0x8d949c;
+      const color = mine ? (mine.selected ? PICKED_COLOR : PREVIOUS_COLOR) : 0x8d949c;
       const material = view.label.material;
       const selected = mine?.selected ?? false;
-      const texture = this.label(mine ? mine.label : String(slot + 1), color, selected);
+      const texture = this.label(String(slot + 1), color, selected);
       if (material.map !== texture) {
         material.map = texture;
         material.needsUpdate = true;

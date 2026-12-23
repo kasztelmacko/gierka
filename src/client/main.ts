@@ -13,7 +13,7 @@ import {
 } from '../core/index.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
-import { KEY_HELP, TwoHands } from './input/two-hands.ts';
+import { KEY_HELP, RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
 import { loadSettings, saveSettings, SENSITIVITY_MAX, SENSITIVITY_MIN } from './settings.ts';
 
@@ -25,8 +25,8 @@ if (!SITUATIONS[settings.situation]) settings.situation = 0;
 const canvas = $<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
 const queue = new InputQueue();
-const hands = new TwoHands();
-const game = new Game(queue, settings, hands);
+const controls = new RodControls();
+const game = new Game(queue, settings, controls);
 
 let playing = false;
 
@@ -277,6 +277,18 @@ const refreshChoices = [
     },
   ),
   choices(
+    'choose-acceleration',
+    [
+      [false, 'Off'],
+      [true, 'On'],
+    ] as const,
+    () => settings.rowAcceleration,
+    (on) => {
+      settings.rowAcceleration = on;
+      game.applySettings();
+    },
+  ),
+  choices(
     'choose-situation',
     SITUATIONS.map((s, i) => [i, s.name] as const),
     () => settings.situation,
@@ -401,7 +413,7 @@ window.addEventListener('blur', () => {
 
 function frame(): void {
   const alpha = game.advance(performance.now());
-  scene.setHeld(game.replaying ? [] : hands.held());
+  scene.setHeld(game.replaying ? [] : controls.held());
   scene.render(game.before, game.state, alpha);
   updateReadout();
   const banner = $('replay-banner');
