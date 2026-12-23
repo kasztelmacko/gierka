@@ -35,7 +35,7 @@ import {
 import { getTune } from './tune.ts';
 import { createContact, figureContact, FIRST_GOAL_BACK, WALL_COUNT, wallContact } from './collision.ts';
 import { I, type TickInput } from './input.ts';
-import { clamp, cos, round, sin, sqrt } from './math.ts';
+import { clamp, cos, PI, round, sin, sqrt } from './math.ts';
 import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
 /** Gaps below this count as touching, in mm. */
@@ -51,6 +51,8 @@ const MIN_ADVANCE = 1 / 64;
 const REACH = LEG_LENGTH + FOOT_HALF_THICKNESS;
 /** After this many jams in one tick the leftover overlap waits for the next tick. */
 const MAX_JAMS = 4;
+/** A figure tilted less than this still meets the ball with a speed transfer. */
+const SMALL_TILT = (35 * PI) / 180;
 
 // Scratch storage. Every value is written before it is read within one step, so
 // none of it is hidden state.
@@ -198,13 +200,21 @@ function resolveFigure(
     ball.vy = slide;
   } else if (approach < 0) {
     if (spinN > 0 && footSpeed >= TRAP_SPEED) {
-      // The shot leaves along the contact, so a corner sends the ball that way
-      // and a flat foot sends it straight on. Speed follows the foot.
-      const footVx = moveA[rod] >= 0 ? footSpeed : -footSpeed;
-      let out = footVx * nx + slide * ny;
-      if (out < 0) out = 0;
-      ball.vx = out * nx;
-      ball.vy = out * ny + slide;
+      const angle = poseA[rod] + moveA[rod] * t;
+      if (cos(angle) > cos(SMALL_TILT) && footSpeed < SHOT_MIN_SPEED) {
+        // A small tilt and a slight touch transfer the speed of the point that
+        // meets the ball. A faster swing still shoots.
+        ball.vx = contact.spinX * moveA[rod] * ratio;
+        ball.vy = slide;
+      } else {
+        // A harder swing leaves along the contact, so a corner sends the ball
+        // that way and a flat foot sends it straight on. Speed follows the foot.
+        const footVx = moveA[rod] >= 0 ? footSpeed : -footSpeed;
+        let out = footVx * nx + slide * ny;
+        if (out < 0) out = 0;
+        ball.vx = out * nx;
+        ball.vy = out * ny + slide;
+      }
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
     } else {
       // A foot that is only sliding carries the ball at the slide speed. A bounce

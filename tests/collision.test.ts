@@ -220,6 +220,21 @@ describe('ball and figures', () => {
     expect(peakVx).toBeLessThan(peakVy);
   });
 
+  test('a small tilt transfers the touching speed instead of kicking', () => {
+    const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    for (let i = 0; i < 200; i++) {
+      const now = (s[rodBase(5) + R.angle] / 2 ** 24) * 360;
+      step(s, holdRod(5, now < 27.6 ? 40 : 0));
+    }
+    const spin = 120;
+    const omega = spin * 256 * RAD_PER_UNIT;
+    step(s, holdRod(5, spin));
+    const ball = Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY]));
+    const sole = LEG_LENGTH * omega;
+    expect(ball).toBeLessThan(sole * 0.98);
+    expect(ball).toBeGreaterThan(sole * 0.7);
+  });
+
   test('a corner hit sends the ball toward that corner', () => {
     const s = createState({ ball: [233, 16], rods: { 5: 0 } });
     for (let i = 0; i < 6; i++) step(s, holdRod(5, -200));
