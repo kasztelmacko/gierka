@@ -1,3 +1,81 @@
-# New repo
+# pilkarzyk
 
-This repo was created by a Cursor cloud agent.
+A competitive table football game for the browser. This is the first playable
+prototype: one player with practice features.
+
+## Run it
+
+Needs [Bun](https://bun.sh) 1.3 or newer and a desktop browser with a mouse.
+
+```bash
+bun install
+bun dev        # http://localhost:3000, set PORT to change it
+```
+
+`bun run start` serves the optimised build. `bun test` and `bun run typecheck` check the code.
+
+Mouse acceleration is off by default, which needs Chrome or Edge on Windows or
+macOS. Turn it on in the menu to use the system's mouse acceleration. The readout
+says which one the game got.
+
+## Controls
+
+`1` to `4` pick a rod, which glows. Moving the mouse up and down slides it, and
+moving it left and right turns it: pull left, flick right. No mouse button is needed.
+
+| Input | What it does |
+| --- | --- |
+| `1` `2` `3` `4` | Pick keeper, defence, midfield, attack |
+| Mouse up / down | Slide the picked rod |
+| Mouse left / right | Turn the picked rod |
+| `Shift` | Hold: the rod picked before slides and turns along with the picked one |
+
+The rod picked before keeps its place, so you can lift attack, pick midfield and
+shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
+for, so it follows the mouse closely. A foot that is only sliding carries the ball
+at that same speed, so a slow pass stays slow. Row sliding speed in the menu sets
+how far a rod slides per mouse count. A rod can turn a full 360 degrees in one
+swing, including past the top. A wall takes a little speed off the ball.
+
+The other keys are listed in the game's key help.
+
+## How it works
+
+| Folder | What it holds |
+| --- | --- |
+| `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and in Bun |
+| `src/client` | three.js view, input, controls, practice features |
+| `src/server` | Bun server: serves the page and re-runs recorded shots at `/api/verify` |
+
+**Ticks.** The simulation advances at 240 Hz from the previous state and one
+`TickInput`: slide, spin and hold for each of the 8 rods, as 16-bit integers. The
+display interpolates between the last two ticks.
+
+**Exact repeatability.** The state is one `Int32Array` in fixed point. Within a tick
+the solver uses ordinary Numbers, but only `+ - * /`, which ECMAScript defines
+exactly. `sin`, `cos` and `sqrt` are built from those in `core/math.ts`, because the
+built-in ones may differ between engines. This keeps the collision code readable and
+needs no fixed-point multiplication. A test rejects any other `Math` function in the core.
+
+**Collisions.** The ball is swept through each tick: the solver never advances
+further than the distance at which the ball could touch a moving foot, a wall or a post.
+
+**Mouse.** Each mouse sample carries its own time and is put into the tick it belongs
+to, so a flick is the same on a 60 Hz and a 240 Hz display. A rod follows the mouse
+with a lag of about two ticks, which evens out the mouse's polling.
+
+**Replays.** A recording is a start state, the inputs of each tick and the final state's
+hash. After a replay (`P`) the page compares the hash, then asks Bun for its own.
+Shots can be downloaded from the menu and checked with `bun run replay <file>`.
+Raise `PHYSICS_VERSION` when a change alters results.
+
+## Room for online play
+
+The controls (`src/client/input/rod-controls.ts`) turn keys and mouse movement into a
+slide, spin and hold for each rod. The simulation takes a separate slide and spin for
+every rod in the same tick, so holding Shift can move two rods together.
+
+Input addresses rods rather than players, so up to four players can each send the
+commands of the rods they own. The state is small (55 integers), cheap to copy and
+hashable, which is what a server-authoritative game with rollback needs. The server
+already runs the same core. None of the networking exists yet.

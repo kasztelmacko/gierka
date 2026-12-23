@@ -1,0 +1,128 @@
+import {
+  BALL_R,
+  FIELD_HALF_X,
+  FIELD_HALF_Y,
+  FOOT_HALF_THICKNESS,
+  FOOT_HALF_WIDTH,
+  GOAL_DEPTH,
+  GOAL_HALF_Y,
+  LEG_LENGTH,
+  ROD_HEIGHT,
+} from './constants.ts';
+import { sqrt } from './math.ts';
+
+/** Distance from the ball to a shape. The normal points from the shape to the ball. */
+export interface Contact {
+  /** Gap in mm, negative when overlapping. */
+  gap: number;
+  nx: number;
+  ny: number;
+  /** Vertical part of the normal. The ball itself only moves in the plane. */
+  nz: number;
+  /** Velocity of the touching point per radian of rod rotation. */
+  spinX: number;
+  spinZ: number;
+}
+
+export const createContact = (): Contact => ({ gap: 0, nx: 0, ny: 0, nz: 0, spinX: 0, spinZ: 0 });
+
+/** Ball centre height relative to the rod axis. */
+const BALL_Z = BALL_R - ROD_HEIGHT;
+
+/**
+ * Ball against one figure: a box hanging from the rod, LEG_LENGTH long, rotated
+ * about the rod axis. (dx, dy) is the ball centre relative to the figure.
+ */
+export function figureContact(
+  dx: number,
+  dy: number,
+  sinA: number,
+  cosA: number,
+  out: Contact,
+): void {
+  const along = dx * sinA - BALL_Z * cosA;
+  const across = dx * cosA + BALL_Z * sinA;
+  const qa = along < 0 ? 0 : along > LEG_LENGTH ? LEG_LENGTH : along;
+  const qc =
+    across < -FOOT_HALF_THICKNESS
+      ? -FOOT_HALF_THICKNESS
+      : across > FOOT_HALF_THICKNESS
+        ? FOOT_HALF_THICKNESS
+        : across;
+  const qy = dy < -FOOT_HALF_WIDTH ? -FOOT_HALF_WIDTH : dy > FOOT_HALF_WIDTH ? FOOT_HALF_WIDTH : dy;
+  let na = along - qa;
+  let nc = across - qc;
+  let ny = dy - qy;
+  const dist = sqrt(na * na + nc * nc + ny * ny);
+  let gap: number;
+  if (dist > 1e-9) {
+    na /= dist;
+    nc /= dist;
+    ny /= dist;
+    gap = dist - BALL_R;
+  } else {
+    // Ball centre inside the box: leave through the nearest side.
+    const exitC = FOOT_HALF_THICKNESS - (across < 0 ? -across : across);
+    const exitY = FOOT_HALF_WIDTH - (dy < 0 ? -dy : dy);
+    na = 0;
+    if (exitC <= exitY) {
+      nc = across < 0 ? -1 : 1;
+      ny = 0;
+      gap = -exitC - BALL_R;
+    } else {
+      nc = 0;
+      ny = dy < 0 ? -1 : 1;
+      gap = -exitY - BALL_R;
+    }
+  }
+  out.gap = gap;
+  out.nx = na * sinA + nc * cosA;
+  out.ny = ny;
+  out.nz = nc * sinA - na * cosA;
+  out.spinX = qa * cosA - qc * sinA;
+  out.spinZ = qa * sinA + qc * cosA;
+}
+
+/**
+ * Walls, each a convex shape so that a straight ball path has a simple lower
+ * bound on the gap: 0-1 the sides, 2-5 the end walls either side of each goal
+ * (their corners are the posts), 6-7 the backs of the goals.
+ */
+export const WALL_COUNT = 8;
+export const FIRST_GOAL_BACK = 6;
+
+export function wallContact(wall: number, x: number, y: number, out: Contact): void {
+  out.nz = 0;
+  out.spinX = 0;
+  out.spinZ = 0;
+  const sign = (wall & 1) === 0 ? 1 : -1;
+  if (wall < 2) {
+    out.gap = FIELD_HALF_Y - sign * y - BALL_R;
+    out.nx = 0;
+    out.ny = -sign;
+    return;
+  }
+  if (wall >= FIRST_GOAL_BACK) {
+    out.gap = FIELD_HALF_X + GOAL_DEPTH - sign * x - BALL_R;
+    out.nx = -sign;
+    out.ny = 0;
+    return;
+  }
+  const side = wall < 4 ? 1 : -1;
+  const px = FIELD_HALF_X - sign * x;
+  const py = GOAL_HALF_Y - side * y;
+  if (px > 0 && py > 0) {
+    const d = sqrt(px * px + py * py);
+    out.gap = d - BALL_R;
+    out.nx = (-sign * px) / d;
+    out.ny = (-side * py) / d;
+  } else if (px > py) {
+    out.gap = px - BALL_R;
+    out.nx = -sign;
+    out.ny = 0;
+  } else {
+    out.gap = py - BALL_R;
+    out.nx = 0;
+    out.ny = -side;
+  }
+}
