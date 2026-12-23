@@ -41,8 +41,8 @@
         <fieldset>
           <legend>Controls</legend>
           <p class="note">
-            1 to 4 pick a rod. W and S slide it, and the mouse turns it. Hold Shift to move the
-            rod you picked before along with it. No mouse button is needed.
+            1 to 4 pick a rod. Move the mouse up and down to slide it, and left and right to turn
+            it. Hold Shift to move the rod you picked before along with it. No mouse button is needed.
           </p>
         </fieldset>
         <div class="row">
@@ -62,10 +62,6 @@
             <legend>Graphics</legend>
             <div class="choices" id="choose-graphics"></div>
           </fieldset>
-          <fieldset>
-            <legend>Row acceleration</legend>
-            <div class="choices" id="choose-acceleration"></div>
-          </fieldset>
         </div>
         <fieldset>
           <legend>Situation</legend>
@@ -77,6 +73,13 @@
           <label class="slider">
             <input id="sensitivity" type="range" step="0.01" />
             <output id="sensitivity-value"></output>
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Row sliding speed</legend>
+          <label class="slider">
+            <input id="slide-speed" type="range" step="0.01" />
+            <output id="slide-speed-value"></output>
           </label>
         </fieldset>
         <button id="download" type="button" class="quiet">Download last shot</button>

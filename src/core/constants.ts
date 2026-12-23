@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 2;
+export const PHYSICS_VERSION = 3;
 
 export const TICK_RATE = 240;
 
@@ -88,8 +88,6 @@ export const ROD_LEVEL_SPIN = Math.floor((0.05 / (2 * PI)) * TURN);
 
 export const SLIDE_INPUT_ONE = 100;
 export const SLIDE_MAX = perTick(1000);
-export const SLIDE_ACCEL = perTick2(10000);
-export const SLIDE_BRAKE = perTick2(20000);
 
 export const ROLL_FRICTION = perTick2(130);
 export const ROLL_DRAG = 0.25 / TICK_RATE;

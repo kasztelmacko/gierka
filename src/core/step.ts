@@ -25,8 +25,6 @@ import {
   ROLL_FRICTION,
   SHOT_MERGE_TICKS,
   SHOT_MIN_SPEED,
-  SLIDE_ACCEL,
-  SLIDE_BRAKE,
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
   SPIN_INPUT_SHIFT,
@@ -89,17 +87,10 @@ function moveRods(s: SimState, input: TickInput): void {
     const wanted =
       (clamp(input[c + I.slide], -SLIDE_INPUT_ONE, SLIDE_INPUT_ONE) / SLIDE_INPUT_ONE) * SLIDE_MAX;
     const y = toMm(s[b + R.y]);
-    let vy = toMm(s[b + R.vy]);
-    if (s[S.slideAccel] !== 0) {
-      const speedingUp = wanted * vy >= 0 && Math.abs(wanted) > Math.abs(vy);
-      const limit = speedingUp ? SLIDE_ACCEL : SLIDE_BRAKE;
-      vy += clamp(wanted - vy, -limit, limit);
-    } else {
-      vy = wanted;
-    }
+    // A rod slides at the speed it is asked for, so it follows the mouse closely.
     const { travel } = RODS[rod];
-    const nextY = clamp(y + vy, -travel, travel);
-    vy = nextY - y;
+    const nextY = clamp(y + wanted, -travel, travel);
+    const vy = nextY - y;
     poseY[rod] = y;
     moveY[rod] = vy;
     s[b + R.y] = toUnits(nextY);

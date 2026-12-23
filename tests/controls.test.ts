@@ -12,20 +12,23 @@ import {
   runReplay,
   S,
   SITUATIONS,
+  SLIDE_MAX,
   type SimState,
   SPIN_INPUT_TURN,
   step,
   type Team,
   TEAM_RODS,
+  toMm,
 } from '../src/core/index.ts';
 
 const DEFENCE = 1;
 const MIDFIELD = 2;
 const ATTACK = 3;
+const SLIDE_MM = 0.25;
 
 const down = (code: string): InputEvent => ({ t: 0, type: 'key', code, down: true });
 const up = (code: string): InputEvent => ({ t: 0, type: 'key', code, down: false });
-const move = (dx: number): InputEvent => ({ t: 0, type: 'move', dx });
+const move = (dx: number, dy = 0): InputEvent => ({ t: 0, type: 'move', dx, dy });
 
 /** The controls wired to a simulation, one call of tick() per simulated tick. */
 function setUp(team: Team = 0, situation = 3) {
@@ -37,7 +40,15 @@ function setUp(team: Team = 0, situation = 3) {
   const tick = (...events: InputEvent[]) => {
     for (const event of events) controls.handle(event);
     input.fill(0);
-    controls.sample({ team, unitsPerCount: (0.18 / 360) * SPIN_INPUT_TURN }, input);
+    controls.sample(
+      {
+        team,
+        unitsPerCount: (0.18 / 360) * SPIN_INPUT_TURN,
+        mmPerCount: SLIDE_MM,
+        state: s,
+      },
+      input,
+    );
     step(s, input);
     recorder.push(input, s);
   };
@@ -58,19 +69,35 @@ describe('picked rod', () => {
     ]);
   });
 
-  test('W, S and the mouse move only the rod picked last, whichever it is', () => {
+  test('the mouse moves only the rod picked last, whichever it is', () => {
     const { tick, run, command } = setUp();
     for (const [code, slot] of [['Digit2', DEFENCE], ['Digit4', ATTACK], ['Digit1', 0]] as const) {
       run(30, up(code));
-      tick(down(code), down('KeyW'), move(50));
+      tick(down(code), move(50, -20));
       for (let other = 0; other < 4; other++) {
         expect(command(other, I.slide)).toBe(other === slot ? -100 : 0);
         expect(Math.sign(command(other, I.spin))).toBe(other === slot ? 1 : 0);
       }
-      tick(up('KeyW'), down('KeyS'));
+      tick(move(0, 20));
       expect(command(slot, I.slide)).toBe(100);
-      tick(up('KeyS'));
     }
+  });
+
+  test('a small mouse move slides the rod a small distance', () => {
+    const { tick, rod } = setUp();
+    const before = toMm(rod(ATTACK, R.y));
+    tick(move(0, -1));
+    expect(before - toMm(rod(ATTACK, R.y))).toBeCloseTo(SLIDE_MM, 3);
+    expect(SLIDE_MM).toBeLessThan(SLIDE_MAX);
+  });
+
+  test('a fast mouse move keeps sliding until the rod has covered that distance', () => {
+    const { tick, rod } = setUp();
+    const before = toMm(rod(ATTACK, R.y));
+    tick(move(0, -20));
+    expect(before - toMm(rod(ATTACK, R.y))).toBeCloseTo(SLIDE_MAX, 3);
+    tick();
+    expect(before - toMm(rod(ATTACK, R.y))).toBeCloseTo(20 * SLIDE_MM, 3);
   });
 
   test('pressing the key of the picked rod again moves nothing', () => {
@@ -85,28 +112,31 @@ describe('picked rod', () => {
     expect(s.slice(S.rods)).toEqual(before);
   });
 
-  test('turns the same way from the player’s side for both teams', () => {
+  test('turns and slides the same way from the player’s side for both teams', () => {
     for (const team of [0, 1] as const) {
       const { run, rod } = setUp(team);
-      run(20, move(20));
+      run(20, move(20, -8));
       expect(Math.sign(rod(ATTACK, R.angle))).toBe(team === 0 ? 1 : -1);
+      expect(Math.sign(rod(ATTACK, R.y))).toBe(team === 0 ? -1 : 1);
     }
   });
 });
 
 describe('changing the pick', () => {
-  test('the previous rod holds its angle and takes no more of W, S or the mouse', () => {
+  test('the previous rod holds its place and takes no more of the mouse', () => {
     const { tick, run, command, rod } = setUp();
-    run(20, move(-20));
+    run(20, move(-20, -8));
     run(60);
     const angle = rod(ATTACK, R.angle);
+    const y = rod(ATTACK, R.y);
     expect(angle).toBeLessThan(0);
     tick(down('Digit3'));
     for (let i = 0; i < 240; i++) {
-      tick(move(3), down('KeyW'));
+      tick(move(3, -2));
       expect(command(ATTACK, I.spin)).toBe(0);
       expect(command(ATTACK, I.slide)).toBe(0);
       expect(rod(ATTACK, R.angle)).toBe(angle);
+      expect(rod(ATTACK, R.y)).toBe(y);
     }
     expect(rod(MIDFIELD, R.angle)).toBeGreaterThan(0);
   });
@@ -126,9 +156,11 @@ describe('changing the pick', () => {
 
   test('movement within one tick is split at the pick', () => {
     const { tick, command } = setUp();
-    tick(move(40), down('Digit3'), move(-10));
+    tick(move(40, -8), down('Digit3'), move(-10, 8));
     expect(command(ATTACK, I.spin)).toBeGreaterThan(0);
+    expect(command(ATTACK, I.slide)).toBeLessThan(0);
     expect(command(MIDFIELD, I.spin)).toBeLessThan(0);
+    expect(command(MIDFIELD, I.slide)).toBeGreaterThan(0);
     tick();
     expect(command(ATTACK, I.spin)).toBe(0);
     expect(command(MIDFIELD, I.spin)).toBe(0);
@@ -148,13 +180,13 @@ describe('Shift', () => {
   test('while held, the previous rod slides and turns exactly like the picked one', () => {
     const { tick, command } = setUp();
     for (const shift of ['ShiftLeft', 'ShiftRight']) {
-      tick(down(shift), down('KeyW'), move(40));
+      tick(down(shift), move(40, -8));
       for (const field of [I.slide, I.spin]) {
         expect(command(MIDFIELD, field)).toBe(command(ATTACK, field));
         expect(command(MIDFIELD, field)).not.toBe(0);
       }
       expect(command(DEFENCE, I.slide)).toBe(0);
-      tick(up(shift), up('KeyW'));
+      tick(up(shift));
       expect(command(MIDFIELD, I.slide)).toBe(0);
       expect(command(MIDFIELD, I.spin)).toBe(0);
     }
@@ -183,8 +215,7 @@ test('release() forgets keys and movement but keeps the picked rods', () => {
   const { controls, tick, command } = setUp();
   tick(down('Digit2'));
   const held = controls.held();
-  controls.handle(down('KeyW'));
-  controls.handle(move(50));
+  controls.handle(move(50, -20));
   controls.release();
   tick();
   expect(command(DEFENCE, I.slide)).toBe(0);
@@ -195,15 +226,18 @@ test('release() forgets keys and movement but keeps the picked rods', () => {
 describe('saved settings', () => {
   test('of earlier versions still load, without what this version dropped', () => {
     for (const scheme of ['selected', 'hands', 42]) {
-      const settings = parseSettings(JSON.stringify({ scheme, team: 1, sensitivity: 0.3 }));
+      const settings = parseSettings(
+        JSON.stringify({ scheme, team: 1, sensitivity: 0.3, rowAcceleration: true }),
+      );
       expect(settings).not.toHaveProperty('scheme');
-      expect(settings).toMatchObject({ team: 1, sensitivity: 0.3, rowAcceleration: false });
+      expect(settings).not.toHaveProperty('rowAcceleration');
+      expect(settings).toMatchObject({ team: 1, sensitivity: 0.3, slideSpeed: 0.25 });
     }
   });
 
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
-    expect(defaults.rowAcceleration).toBe(false);
+    expect(defaults.slideSpeed).toBe(0.25);
     for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }

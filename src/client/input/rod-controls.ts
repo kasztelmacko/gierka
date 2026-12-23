@@ -1,10 +1,23 @@
-import { attackSign, I, type Team, TEAM_RODS, type TickInput } from '../../core/index.ts';
+import {
+  attackSign,
+  I,
+  R,
+  RODS,
+  rodBase,
+  SLIDE_INPUT_ONE,
+  SLIDE_MAX,
+  type SimState,
+  type Team,
+  TEAM_RODS,
+  type TickInput,
+  toMm,
+} from '../../core/index.ts';
 import type { InputEvent } from './queue.ts';
 
 export interface HeldRod {
   /** 0 goalkeeper, 1 defence, 2 midfield, 3 attack. */
   readonly slot: number;
-  /** Whether the mouse turns this rod. */
+  /** Whether the mouse moves this rod. */
   readonly selected: boolean;
   /** The rod picked before, which moves along only while Shift is held. */
   readonly previous: boolean;
@@ -14,6 +27,10 @@ export interface SampleContext {
   readonly team: Team;
   /** Rod rotation per mouse count, in spin input units. */
   readonly unitsPerCount: number;
+  /** Rod slide per mouse count, in mm. */
+  readonly mmPerCount: number;
+  /** Current rod positions, so a slide into the end stop is not stored up. */
+  readonly state: SimState;
 }
 
 const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -21,13 +38,13 @@ const SHIFT = ['ShiftLeft', 'ShiftRight'];
 
 export const KEY_HELP = [
   ['1 2 3 4', 'pick keeper, defence, midfield, attack'],
-  ['W / S', 'slide the picked rod'],
-  ['Mouse', 'turn the picked rod'],
+  ['Mouse up / down', 'slide the picked rod'],
+  ['Mouse left / right', 'turn the picked rod'],
   ['Shift', 'hold: the previous rod moves along'],
 ] as const;
 
-/** Collects the mouse counts meant for one rod and hands them out as whole spin units. */
-class SpinAccumulator {
+/** Collects the mouse counts meant for one rod and hands them out as whole units. */
+class Accumulator {
   private counts = 0;
   private remainder = 0;
 
@@ -35,12 +52,27 @@ class SpinAccumulator {
     this.counts += counts;
   }
 
-  take(unitsPerCount: number): number {
-    const exact = this.counts * unitsPerCount + this.remainder;
+  take(perCount: number, limit: number): number {
+    const exact = this.counts * perCount + this.remainder;
     const whole = Math.trunc(exact);
     this.counts = 0;
     this.remainder = exact - whole;
-    return Math.max(-32767, Math.min(32767, whole));
+    return Math.max(-limit, Math.min(limit, whole));
+  }
+
+  /** Distance asked for this tick, in mm, keeping what full speed cannot cover yet. */
+  takeMm(mmPerCount: number, maxMm: number): number {
+    this.remainder += this.counts * mmPerCount;
+    this.counts = 0;
+    const move = Math.max(-maxMm, Math.min(maxMm, this.remainder));
+    this.remainder -= move;
+    return move;
+  }
+
+  /** Drops distance still waiting, for a rod that has reached the end of its travel. */
+  dropPending(): void {
+    this.remainder = 0;
+    this.counts = 0;
   }
 
   clear(): void {
@@ -51,9 +83,9 @@ class SpinAccumulator {
 
 /**
  * Turns keys and mouse movement into rod commands. The rod picked last with 1 to 4
- * slides with W and S and turns with the mouse. The rod picked before keeps its
- * angle, and moves along with the picked one while Shift is held. Any other rod
- * swings upright.
+ * slides with the mouse's up and down movement and turns with its left and right
+ * movement. The rod picked before keeps its place, and moves along with the picked
+ * one while Shift is held. Any other rod swings upright.
  *
  * Gets every event of a tick, then is sampled once for that tick.
  */
@@ -63,7 +95,8 @@ export class RodControls {
    * One per rod, so that movement from before a pick or a Shift change in the same
    * tick still goes to the rods that were moving then.
    */
-  private readonly spins = PICK.map(() => new SpinAccumulator());
+  private readonly spins = PICK.map(() => new Accumulator());
+  private readonly slides = PICK.map(() => new Accumulator());
   private selected = 3;
   private previous = 2;
 
@@ -74,7 +107,11 @@ export class RodControls {
   handle(event: InputEvent): void {
     if (event.type === 'move') {
       this.spins[this.selected].add(event.dx);
-      if (this.together) this.spins[this.previous].add(event.dx);
+      this.slides[this.selected].add(event.dy);
+      if (this.together) {
+        this.spins[this.previous].add(event.dx);
+        this.slides[this.previous].add(event.dy);
+      }
       return;
     }
     if (!event.down) {
@@ -88,20 +125,27 @@ export class RodControls {
     this.selected = slot;
   }
 
-  sample({ team, unitsPerCount }: SampleContext, out: TickInput): void {
-    // From the player's point of view: W slides up the screen, and moving the
-    // mouse right kicks to the right, for both teams.
+  sample({ team, unitsPerCount, mmPerCount, state }: SampleContext, out: TickInput): void {
+    // From the player's point of view: moving the mouse up slides up the screen,
+    // and moving it right kicks to the right, for both teams.
     const sign = attackSign(team);
-    const away = Number(this.pressed.has('KeyW')) - Number(this.pressed.has('KeyS'));
-    const together = this.together;
     this.spins.forEach((accumulator, slot) => {
-      const base = TEAM_RODS[team][slot] * I.size;
-      const spin = accumulator.take(unitsPerCount);
+      const rod = TEAM_RODS[team][slot];
+      const base = rod * I.size;
+      const spin = accumulator.take(unitsPerCount, 32767);
+      const asked = this.slides[slot].takeMm(mmPerCount, SLIDE_MAX);
+      const slide = Math.max(
+        -SLIDE_INPUT_ONE,
+        Math.min(SLIDE_INPUT_ONE, Math.round((asked / SLIDE_MAX) * SLIDE_INPUT_ONE)),
+      );
       const held = slot === this.selected || slot === this.previous;
-      const moving = slot === this.selected || (together && slot === this.previous);
       out[base + I.spin] = sign * spin;
       out[base + I.hold] = held || spin !== 0 ? 1 : 0;
-      out[base + I.slide] = moving ? -sign * away * 100 : 0;
+      out[base + I.slide] = sign * slide;
+      const y = toMm(state[rodBase(rod) + R.y]);
+      const travel = RODS[rod].travel;
+      const world = sign * asked;
+      if ((y >= travel && world > 0) || (y <= -travel && world < 0)) this.slides[slot].dropPending();
     });
   }
 
@@ -116,6 +160,6 @@ export class RodControls {
   /** Forgets pressed keys and pending movement, but not which rods are picked. */
   release(): void {
     this.pressed.clear();
-    for (const spin of this.spins) spin.clear();
+    for (const accumulator of [...this.spins, ...this.slides]) accumulator.clear();
   }
 }

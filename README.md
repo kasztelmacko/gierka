@@ -19,22 +19,20 @@ macOS. Elsewhere the game uses normal mouse movement, and the readout says so.
 
 ## Controls
 
-`1` to `4` pick a rod, which glows. `W` and `S` slide it away from you and towards
-you, and the mouse turns it: pull left, flick right. No mouse button is needed.
+`1` to `4` pick a rod, which glows. Moving the mouse up and down slides it, and
+moving it left and right turns it: pull left, flick right. No mouse button is needed.
 
 | Input | What it does |
 | --- | --- |
 | `1` `2` `3` `4` | Pick keeper, defence, midfield, attack |
-| `W` / `S` | Slide the picked rod away from you / towards you |
-| Mouse | Turn the picked rod |
+| Mouse up / down | Slide the picked rod |
+| Mouse left / right | Turn the picked rod |
 | `Shift` | Hold: the rod picked before slides and turns along with the picked one |
 
-The rod picked before keeps its angle, so you can lift attack, pick midfield and
-shoot under it. Any other rod swings upright.
-
-With row acceleration off, the default, a rod slides at full speed as soon as you
-press `W` or `S` and stops when you let go. With it on, a rod speeds up and slows
-down. The setting is part of the game state, so recorded shots keep it.
+The rod picked before keeps its place, so you can lift attack, pick midfield and
+shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
+for, so it follows the mouse closely. Row sliding speed in the menu sets how far a
+rod slides per mouse count.
 
 The other keys are listed in the game's key help.
 
@@ -75,6 +73,6 @@ slide, spin and hold for each rod. The simulation takes a separate slide and spi
 every rod in the same tick, so holding Shift can move two rods together.
 
 Input addresses rods rather than players, so up to four players can each send the
-commands of the rods they own. The state is small (56 integers), cheap to copy and
+commands of the rods they own. The state is small (55 integers), cheap to copy and
 hashable, which is what a server-authoritative game with rollback needs. The server
 already runs the same core. None of the networking exists yet.

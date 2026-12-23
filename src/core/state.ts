@@ -33,9 +33,7 @@ export const S = {
   shotRod: 12,
   shotSpeed: 13,
   shotSpin: 14,
-  /** 1 while rods speed up and slow down when sliding, 0 while they slide at full speed at once. */
-  slideAccel: 15,
-  rods: 16,
+  rods: 15,
 } as const;
 
 export const R = { y: 0, vy: 1, angle: 2, target: 3, spin: 4, size: 5 } as const;
@@ -51,7 +49,6 @@ export const toMm = (units: number) => units / POS_ONE;
 export interface Layout {
   readonly ball: readonly [x: number, y: number];
   readonly rods?: Readonly<Record<number, number>>;
-  readonly slideAccel?: boolean;
 }
 
 export function createState(layout: Layout): SimState {
@@ -61,7 +58,6 @@ export function createState(layout: Layout): SimState {
   s[S.ballX] = s[S.spotX] = toUnits(clamp(layout.ball[0], -maxX, maxX));
   s[S.ballY] = s[S.spotY] = toUnits(clamp(layout.ball[1], -maxY, maxY));
   s[S.shotRod] = -1;
-  s[S.slideAccel] = layout.slideAccel ? 1 : 0;
   for (const [rod, y] of Object.entries(layout.rods ?? {})) {
     const { travel } = RODS[Number(rod)];
     s[rodBase(Number(rod)) + R.y] = toUnits(clamp(y, -travel, travel));
@@ -81,6 +77,5 @@ export function isValidState(values: ArrayLike<number>): boolean {
     if (Math.abs(values[b + R.angle]) > ROD_MAX_ANGLE) return false;
     if (Math.abs(values[b + R.target]) > ROD_MAX_ANGLE) return false;
   }
-  if (values[S.slideAccel] !== 0 && values[S.slideAccel] !== 1) return false;
   return true;
 }

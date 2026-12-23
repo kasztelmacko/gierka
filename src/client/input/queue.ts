@@ -1,7 +1,7 @@
 /** Raw input with the time it happened, on the performance.now() clock. */
 export type InputEvent =
   | { readonly t: number; readonly type: 'key'; readonly code: string; readonly down: boolean }
-  | { readonly t: number; readonly type: 'move'; readonly dx: number };
+  | { readonly t: number; readonly type: 'move'; readonly dx: number; readonly dy: number };
 
 /**
  * Collects input with timestamps so that each event lands in the tick it belongs
@@ -21,13 +21,17 @@ export class InputQueue {
 
   addMove(event: PointerEvent): void {
     const samples = event.getCoalescedEvents?.() ?? [];
-    let rest = event.movementX;
+    let restX = event.movementX;
+    let restY = event.movementY;
     for (const sample of samples) {
-      rest -= sample.movementX;
-      this.add({ t: sample.timeStamp, type: 'move', dx: sample.movementX });
+      restX -= sample.movementX;
+      restY -= sample.movementY;
+      this.add({ t: sample.timeStamp, type: 'move', dx: sample.movementX, dy: sample.movementY });
     }
     // Covers browsers whose samples carry no movement of their own.
-    if (rest !== 0) this.add({ t: event.timeStamp, type: 'move', dx: rest });
+    if (restX !== 0 || restY !== 0) {
+      this.add({ t: event.timeStamp, type: 'move', dx: restX, dy: restY });
+    }
   }
 
   /** Removes and returns the events up to the given time. */

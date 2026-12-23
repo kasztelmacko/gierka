@@ -15,7 +15,14 @@ import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { KEY_HELP, RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
-import { loadSettings, saveSettings, SENSITIVITY_MAX, SENSITIVITY_MIN } from './settings.ts';
+import {
+  loadSettings,
+  saveSettings,
+  SENSITIVITY_MAX,
+  SENSITIVITY_MIN,
+  SLIDE_SPEED_MAX,
+  SLIDE_SPEED_MIN,
+} from './settings.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -277,18 +284,6 @@ const refreshChoices = [
     },
   ),
   choices(
-    'choose-acceleration',
-    [
-      [false, 'Off'],
-      [true, 'On'],
-    ] as const,
-    () => settings.rowAcceleration,
-    (on) => {
-      settings.rowAcceleration = on;
-      game.applySettings();
-    },
-  ),
-  choices(
     'choose-situation',
     SITUATIONS.map((s, i) => [i, s.name] as const),
     () => settings.situation,
@@ -316,6 +311,8 @@ function refresh(): void {
   $('situation-hint').textContent = SITUATIONS[settings.situation].hint;
   $<HTMLInputElement>('sensitivity').value = String(settings.sensitivity);
   $('sensitivity-value').textContent = `${settings.sensitivity.toFixed(2)}° per count`;
+  $<HTMLInputElement>('slide-speed').value = String(settings.slideSpeed);
+  $('slide-speed-value').textContent = `${settings.slideSpeed.toFixed(2)} mm per count`;
   $('help').hidden = !settings.help;
   $('help-controls').replaceChildren(...rows(KEY_HELP));
   $('help-common').replaceChildren(
@@ -339,6 +336,13 @@ const slider = $<HTMLInputElement>('sensitivity');
 slider.min = String(SENSITIVITY_MIN);
 slider.max = String(SENSITIVITY_MAX);
 slider.addEventListener('input', () => setSensitivity(Number(slider.value)));
+const slideSlider = $<HTMLInputElement>('slide-speed');
+slideSlider.min = String(SLIDE_SPEED_MIN);
+slideSlider.max = String(SLIDE_SPEED_MAX);
+slideSlider.addEventListener('input', () => {
+  settings.slideSpeed = Math.round(Number(slideSlider.value) * 100) / 100;
+  refresh();
+});
 $('download').addEventListener('click', download);
 
 // ---------------------------------------------------------------- mouse capture

@@ -65,19 +65,7 @@ export class Game {
   }
 
   private freshSituation(): SimState {
-    const layout = SITUATIONS[this.settings.situation].layout(this.settings.team);
-    return createState({ ...layout, slideAccel: this.settings.rowAcceleration });
-  }
-
-  /**
-   * Takes the row acceleration setting into the running game. A change starts the
-   * recording afresh, because a recording keeps the setting of its start state.
-   */
-  applySettings(): void {
-    const slideAccel = this.settings.rowAcceleration ? 1 : 0;
-    if (this.state[S.slideAccel] === slideAccel) return;
-    this.state[S.slideAccel] = slideAccel;
-    this.recorder.begin(this.state);
+    return createState(SITUATIONS[this.settings.situation].layout(this.settings.team));
   }
 
   private place(from: SimState): void {
@@ -86,7 +74,6 @@ export class Game {
     this.state = from.slice();
     this.state[scoreBlack] = score[0];
     this.state[scoreGreen] = score[1];
-    this.state[S.slideAccel] = this.settings.rowAcceleration ? 1 : 0;
     this.before = this.state.slice();
     this.recorder.begin(this.state);
     this.onPlaced(this.state);
@@ -97,7 +84,6 @@ export class Game {
     this.clock = now;
     this.queue.clear();
     this.controls.release();
-    this.applySettings();
   }
 
   pause(): void {
@@ -187,6 +173,8 @@ export class Game {
       {
         team: this.settings.team,
         unitsPerCount: (this.settings.sensitivity / 360) * SPIN_INPUT_TURN,
+        mmPerCount: this.settings.slideSpeed,
+        state: this.state,
       },
       this.input,
     );
