@@ -30,6 +30,13 @@
       <dl id="help-common"></dl>
     </section>
 
+    <aside id="dev" class="panel" hidden>
+      <h2>Dev center</h2>
+      <p class="note">D shows or hides this. A change applies at once. Esc opens the menu so you can drag a slider, then Play again.</p>
+      <div id="dev-sliders"></div>
+      <button id="dev-reset" type="button" class="quiet">Reset defaults</button>
+    </aside>
+
     <div id="toast" role="status"></div>
     <div id="replay-banner" hidden></div>
 
@@ -87,6 +94,7 @@
           </label>
         </fieldset>
         <button id="download" type="button" class="quiet">Download last shot</button>
+        <button id="open-dev" type="button" class="quiet">Dev center</button>
       </div>
     </main>
     <script type="module" src="./main.ts"></script>

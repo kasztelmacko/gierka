@@ -1,4 +1,5 @@
 import { PHYSICS_VERSION, TICK_RATE } from './constants.ts';
+import { DEFAULT_TUNE, getTune, readTune, setTune, type Tune } from './tune.ts';
 import { hashState } from './hash.ts';
 import { createInput, isValidInputEntry, type TickInput } from './input.ts';
 import { isValidState, S, type SimState } from './state.ts';
@@ -13,6 +14,8 @@ export interface Recording {
   /** Per tick, the non-zero input values as flat index, value pairs. */
   readonly inputs: readonly (readonly number[])[];
   readonly finalHash: string;
+  /** Physics values used for this clip. Missing means the defaults. */
+  readonly tune?: Tune;
 }
 
 const KEYFRAME_TICKS = TICK_RATE / 4;
@@ -81,6 +84,7 @@ export class Recorder {
       start: Array.from(from.state),
       inputs: this.inputs.slice(from.at, to),
       finalHash: this.hashes[to - 1],
+      tune: { ...getTune() },
     };
   }
 
@@ -107,6 +111,7 @@ export class Playback {
   constructor(recording: Recording) {
     this.recording = recording;
     this.state = Int32Array.from(recording.start);
+    setTune(recording.tune ?? DEFAULT_TUNE);
   }
 
   get done(): boolean {
@@ -126,14 +131,19 @@ export interface ReplayResult {
 }
 
 export function runReplay(recording: Recording): ReplayResult {
-  const playback = new Playback(recording);
-  while (!playback.done) playback.step();
-  const finalHash = hashState(playback.state);
-  return {
-    ticks: recording.inputs.length,
-    finalHash,
-    matches: finalHash === recording.finalHash,
-  };
+  const previous = { ...getTune() };
+  try {
+    const playback = new Playback(recording);
+    while (!playback.done) playback.step();
+    const finalHash = hashState(playback.state);
+    return {
+      ticks: recording.inputs.length,
+      finalHash,
+      matches: finalHash === recording.finalHash,
+    };
+  } finally {
+    setTune(previous);
+  }
 }
 
 /** Validates untrusted JSON. Throws with a readable reason. */
@@ -150,6 +160,7 @@ export function parseRecording(data: unknown): Recording {
   if (!Array.isArray(r.inputs) || r.inputs.length === 0 || r.inputs.length > MAX_TICKS * 2) {
     throw new Error('bad input length');
   }
+  if (r.tune !== undefined && readTune(r.tune) === null) throw new Error('bad tune');
   for (const packed of r.inputs) {
     if (!Array.isArray(packed) || packed.length % 2 !== 0) throw new Error('bad input');
     for (let i = 0; i < packed.length; i += 2) {

@@ -37,7 +37,8 @@ at that same speed, so a slow pass stays slow. Row sliding speed in the menu set
 how far a rod slides per mouse count. A rod can turn a full 360 degrees in one
 swing, including past the top. A wall takes a little speed off the ball.
 
-The other keys are listed in the game's key help.
+The other keys are listed in the game's key help. `D` opens the dev center, where
+physics values can be changed and tried at once.
 
 ## How it works
 

@@ -9,6 +9,11 @@ import {
   SITUATIONS,
   TEAM_RODS,
   TICK_RATE,
+  getTune,
+  readTune,
+  resetTune,
+  setTune,
+  type Tune,
   toMm,
 } from '../core/index.ts';
 import { Game } from './game.ts';
@@ -36,10 +41,231 @@ const controls = new RodControls();
 const game = new Game(queue, settings, controls);
 
 let playing = false;
+let devOpen = false;
+const TUNE_KEY = 'pilkarzyk-tune';
 
+const metres = (perTick: number) => (perTick * TICK_RATE) / 1000;
+const perTick = (metresPerSecond: number) => (metresPerSecond * 1000) / TICK_RATE;
 const metresPerSecond = (mmPerTick: number) => (mmPerTick * TICK_RATE) / 1000;
 /** Speed of the foot for a rod spin in state units per tick. */
 const footSpeed = (spin: number) => metresPerSecond(Math.abs(spin) * RAD_PER_UNIT * LEG_LENGTH);
+
+interface TuneSlider {
+  key: keyof Tune;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  show: (tune: Tune) => string;
+  read: (tune: Tune) => number;
+  write: (value: number) => Partial<Tune>;
+}
+
+const TUNE_SLIDERS: TuneSlider[] = [
+  {
+    key: 'stickiness',
+    label: 'Player-ball stickiness',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    show: (tune) => tune.stickiness.toFixed(2),
+    read: (tune) => tune.stickiness,
+    write: (value) => ({ stickiness: value }),
+  },
+  {
+    key: 'ballMaxSpeed',
+    label: 'Max ball speed',
+    min: 4,
+    max: 40,
+    step: 0.5,
+    show: (tune) => `${metres(tune.ballMaxSpeed).toFixed(1)} m/s`,
+    read: (tune) => metres(tune.ballMaxSpeed),
+    write: (value) => ({ ballMaxSpeed: perTick(value) }),
+  },
+  {
+    key: 'hitSpeedKeep',
+    label: 'Speed kept after a hit',
+    min: 0.4,
+    max: 1,
+    step: 0.01,
+    show: (tune) => tune.hitSpeedKeep.toFixed(2),
+    read: (tune) => tune.hitSpeedKeep,
+    write: (value) => ({ hitSpeedKeep: value }),
+  },
+  {
+    key: 'mouseBall',
+    label: 'Mouse-ball speed ratio',
+    min: 0.2,
+    max: 3,
+    step: 0.05,
+    show: (tune) => tune.mouseBall.toFixed(2),
+    read: (tune) => tune.mouseBall,
+    write: (value) => ({ mouseBall: value }),
+  },
+  {
+    key: 'footBounce',
+    label: 'Foot bounce',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    show: (tune) => tune.footBounce.toFixed(2),
+    read: (tune) => tune.footBounce,
+    write: (value) => ({ footBounce: value }),
+  },
+  {
+    key: 'footGrip',
+    label: 'Foot grip',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    show: (tune) => tune.footGrip.toFixed(2),
+    read: (tune) => tune.footGrip,
+    write: (value) => ({ footGrip: value }),
+  },
+  {
+    key: 'trapSpeed',
+    label: 'Trap speed',
+    min: 0,
+    max: 2,
+    step: 0.05,
+    show: (tune) => `${metres(tune.trapSpeed).toFixed(2)} m/s`,
+    read: (tune) => metres(tune.trapSpeed),
+    write: (value) => ({ trapSpeed: perTick(value) }),
+  },
+  {
+    key: 'rollFriction',
+    label: 'Roll friction',
+    min: 0,
+    max: 400,
+    step: 5,
+    show: (tune) => `${Math.round(tune.rollFriction * TICK_RATE * TICK_RATE)} mm/s²`,
+    read: (tune) => tune.rollFriction * TICK_RATE * TICK_RATE,
+    write: (value) => ({ rollFriction: value / (TICK_RATE * TICK_RATE) }),
+  },
+  {
+    key: 'rollDrag',
+    label: 'Roll drag',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    show: (tune) => `${(tune.rollDrag * TICK_RATE).toFixed(2)} /s`,
+    read: (tune) => tune.rollDrag * TICK_RATE,
+    write: (value) => ({ rollDrag: value / TICK_RATE }),
+  },
+  {
+    key: 'wallBounce',
+    label: 'Wall bounce',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    show: (tune) => tune.wallBounce.toFixed(2),
+    read: (tune) => tune.wallBounce,
+    write: (value) => ({ wallBounce: value }),
+  },
+  {
+    key: 'wallSpeedKeep',
+    label: 'Speed kept after a wall',
+    min: 0.5,
+    max: 1,
+    step: 0.01,
+    show: (tune) => tune.wallSpeedKeep.toFixed(2),
+    read: (tune) => tune.wallSpeedKeep,
+    write: (value) => ({ wallSpeedKeep: value }),
+  },
+  {
+    key: 'slideMax',
+    label: 'Max row speed',
+    min: 0.3,
+    max: 3,
+    step: 0.05,
+    show: (tune) => `${metres(tune.slideMax).toFixed(2)} m/s`,
+    read: (tune) => metres(tune.slideMax),
+    write: (value) => ({ slideMax: perTick(value) }),
+  },
+  {
+    key: 'rodMaxSpin',
+    label: 'Max flick speed',
+    min: 4,
+    max: 24,
+    step: 0.5,
+    show: (tune) => `${footSpeed(tune.rodMaxSpin).toFixed(1)} m/s`,
+    read: (tune) => footSpeed(tune.rodMaxSpin),
+    write: (value) => ({
+      rodMaxSpin: Math.round((value * 1000) / TICK_RATE / LEG_LENGTH / RAD_PER_UNIT),
+    }),
+  },
+  {
+    key: 'rodFollow',
+    label: 'Rod follow',
+    min: 0.1,
+    max: 1,
+    step: 0.01,
+    show: (tune) => tune.rodFollow.toFixed(2),
+    read: (tune) => tune.rodFollow,
+    write: (value) => ({ rodFollow: value }),
+  },
+];
+
+function loadTune(): void {
+  try {
+    const saved = readTune(JSON.parse(localStorage.getItem(TUNE_KEY) ?? 'null'));
+    if (saved) setTune(saved);
+  } catch {
+    resetTune();
+  }
+}
+
+function saveTune(): void {
+  try {
+    localStorage.setItem(TUNE_KEY, JSON.stringify(getTune()));
+  } catch {
+    // The tune then lasts until the page closes.
+  }
+}
+
+function applyTune(next: Partial<Tune>): void {
+  setTune(next);
+  saveTune();
+  game.noteTuneChange();
+  refreshDev();
+}
+
+function refreshDev(): void {
+  $('dev').hidden = !devOpen;
+  const tune = getTune();
+  for (const slider of TUNE_SLIDERS) {
+    const input = $<HTMLInputElement>(`tune-${slider.key}`);
+    input.value = String(slider.read(tune));
+    $(`tune-${slider.key}-value`).textContent = slider.show(tune);
+  }
+}
+
+function buildDev(): void {
+  $('dev-sliders').replaceChildren(
+    ...TUNE_SLIDERS.map((slider) => {
+      const label = document.createElement('label');
+      const name = document.createElement('span');
+      const output = document.createElement('output');
+      const input = document.createElement('input');
+      name.textContent = slider.label;
+      output.id = `tune-${slider.key}-value`;
+      input.id = `tune-${slider.key}`;
+      input.type = 'range';
+      input.min = String(slider.min);
+      input.max = String(slider.max);
+      input.step = String(slider.step);
+      input.addEventListener('input', () => applyTune(slider.write(Number(input.value))));
+      label.append(name, output, input);
+      return label;
+    }),
+  );
+  $('dev-reset').addEventListener('click', () => {
+    resetTune();
+    saveTune();
+    game.noteTuneChange();
+    refreshDev();
+  });
+}
 
 // ---------------------------------------------------------------- messages
 
@@ -202,6 +428,14 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
       refresh();
     },
   },
+  KeyD: {
+    key: 'D',
+    text: 'dev center',
+    run: () => {
+      devOpen = !devOpen;
+      refresh();
+    },
+  },
 };
 
 function nudgeSensitivity(by: number): void {
@@ -325,6 +559,7 @@ function refresh(): void {
   $<HTMLInputElement>('slide-speed').value = String(settings.slideSpeed);
   $('slide-speed-value').textContent = `${settings.slideSpeed.toFixed(2)} mm per count`;
   $('help').hidden = !settings.help;
+  refreshDev();
   $('help-controls').replaceChildren(...rows(KEY_HELP));
   $('help-common').replaceChildren(
     ...rows(
@@ -355,6 +590,10 @@ slideSlider.addEventListener('input', () => {
   refresh();
 });
 $('download').addEventListener('click', download);
+$('open-dev').addEventListener('click', () => {
+  devOpen = !devOpen;
+  refreshDev();
+});
 
 // ---------------------------------------------------------------- mouse capture
 
@@ -409,12 +648,19 @@ document.addEventListener('pointermove', (event) => {
 // Buttons do nothing during play, not even the browser's own scrolling or going back.
 for (const type of ['mousedown', 'mouseup'] as const) {
   document.addEventListener(type, (event) => {
-    if (playing) event.preventDefault();
+    if (playing && !(event.target instanceof Node && $('dev').contains(event.target))) {
+      event.preventDefault();
+    }
   });
 }
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 
 document.addEventListener('keydown', (event) => {
+  if (!playing && event.code === 'KeyD' && !event.repeat) {
+    devOpen = !devOpen;
+    refreshDev();
+    return;
+  }
   if (!playing || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
   if (event.repeat) return;
@@ -442,5 +688,7 @@ function frame(): void {
   requestAnimationFrame(frame);
 }
 
+loadTune();
+buildDev();
 refresh();
 requestAnimationFrame(frame);

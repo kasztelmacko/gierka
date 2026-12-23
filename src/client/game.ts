@@ -8,6 +8,9 @@ import {
   Recorder,
   S,
   SITUATIONS,
+  getTune,
+  setTune,
+  type Tune,
   type SimState,
   SPIN_INPUT_TURN,
   step,
@@ -46,6 +49,7 @@ export class Game {
   private live: { state: SimState; before: SimState } | null = null;
   private playback: Playback | null = null;
   private replayEndedAt = 0;
+  private liveTune: Tune | null = null;
   private clock = 0;
   private running = false;
 
@@ -127,6 +131,7 @@ export class Game {
     const recording = this.recorder.lastShot();
     if (!recording) return false;
     this.live = { state: this.state, before: this.before };
+    this.liveTune = { ...getTune() };
     this.playback = new Playback(recording);
     this.state = this.playback.state;
     this.before = this.state.slice();
@@ -140,7 +145,14 @@ export class Game {
     ({ state: this.state, before: this.before } = this.live);
     this.live = null;
     this.playback = null;
+    if (this.liveTune) setTune(this.liveTune);
+    this.liveTune = null;
     this.onPlaced(this.state);
+  }
+
+  /** Starts the recording again, so a shot keeps one set of physics values. */
+  noteTuneChange(): void {
+    this.recorder.begin(this.state);
   }
 
   /** Runs every tick that is due and returns how far time is into the next one, 0 to 1. */

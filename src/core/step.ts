@@ -1,13 +1,10 @@
 import {
-  BALL_MAX_SPEED,
   BALL_R,
   CORNER_ACCEL,
   CORNER_X,
   CORNER_Y,
   FIELD_HALF_X,
-  FOOT_BOUNCE,
   FOOT_FRICTION,
-  FOOT_GRIP,
   FOOT_HALF_THICKNESS,
   GOAL_BACK_BOUNCE,
   GOAL_DRAG,
@@ -17,22 +14,15 @@ import {
   RAD_PER_UNIT,
   RODS,
   ROD_COUNT,
-  ROD_FOLLOW,
   ROD_LEVEL_SPIN,
   ROD_MAX_ANGLE,
   TURN,
-  ROD_MAX_SPIN,
-  ROLL_DRAG,
-  ROLL_FRICTION,
   SHOT_MERGE_TICKS,
   SHOT_MIN_SPEED,
   SLIDE_INPUT_ONE,
-  SLIDE_MAX,
   SPIN_INPUT_SHIFT,
-  TRAP_SPEED,
-  WALL_BOUNCE,
-  WALL_SPEED_KEEP,
 } from './constants.ts';
+import { getTune } from './tune.ts';
 import { createContact, figureContact, FIRST_GOAL_BACK, WALL_COUNT, wallContact } from './collision.ts';
 import { I, type TickInput } from './input.ts';
 import { clamp, cos, round, sin, sqrt } from './math.ts';
@@ -68,7 +58,7 @@ function moveRods(s: SimState, input: TickInput): void {
 
     const angle = s[b + R.angle];
     let target = s[b + R.target];
-    let follow = ROD_FOLLOW;
+    let follow = getTune().rodFollow;
     if (input[c + I.hold] !== 0) {
       target += input[c + I.spin] * SPIN_INPUT_SHIFT;
     } else if (Math.abs(target - angle) <= ROD_LEVEL_SPIN) {
@@ -77,7 +67,8 @@ function moveRods(s: SimState, input: TickInput): void {
       follow = 1;
     }
     // Else the rod was let go in mid-swing and first finishes the swing.
-    let spin = clamp(round((target - angle) * follow), -ROD_MAX_SPIN, ROD_MAX_SPIN);
+    const maxSpin = getTune().rodMaxSpin;
+    let spin = clamp(round((target - angle) * follow), -maxSpin, maxSpin);
     // Rounding would otherwise stop the rod a unit or two short.
     if (spin === 0) spin = target - angle;
     let next = angle + spin;
@@ -94,7 +85,8 @@ function moveRods(s: SimState, input: TickInput): void {
     s[b + R.spin] = spin;
 
     const wanted =
-      (clamp(input[c + I.slide], -SLIDE_INPUT_ONE, SLIDE_INPUT_ONE) / SLIDE_INPUT_ONE) * SLIDE_MAX;
+      (clamp(input[c + I.slide], -SLIDE_INPUT_ONE, SLIDE_INPUT_ONE) / SLIDE_INPUT_ONE) *
+      getTune().slideMax;
     const y = toMm(s[b + R.y]);
     // A rod slides at the speed it is asked for, so it follows the mouse closely.
     const { travel } = RODS[rod];
@@ -159,16 +151,24 @@ function canReach(rod: number, margin: number): boolean {
 }
 
 /** Bounces the ball off, or pins it under, a figure it touches at time t. */
-function resolveFigure(s: SimState, rod: number, i: number, t: number, prevT: number): void {
+function resolveFigure(
+  s: SimState,
+  rod: number,
+  i: number,
+  t: number,
+  prevT: number,
+  input: TickInput,
+): void {
   touchFigure(rod, i, t);
   if (contact.gap >= TOUCH) return;
+  const tune = getTune();
   const flat = sqrt(contact.nx * contact.nx + contact.ny * contact.ny);
-  let spinN = (contact.spinX * contact.nx + contact.spinZ * contact.nz) * moveA[rod];
+  let spinN = (contact.spinX * contact.nx + contact.spinZ * contact.nz) * moveA[rod] * tune.mouseBall;
   if (flat < PIN_NORMAL && spinN > 0 && contact.nz < 0) {
     // The foot comes down on top of the ball: it is held, and dragged with the slide.
     blockSpin(s, rod, contact.gap < -TOUCH ? prevT : t);
     ball.vx = 0;
-    ball.vy = moveY[rod];
+    ball.vy = moveY[rod] * tune.mouseBall;
     touchFigure(rod, i, t);
     if (contact.gap >= TOUCH) return;
     spinN = 0;
@@ -178,30 +178,38 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number, prevT: nu
   const h = flat < PIN_NORMAL ? PIN_NORMAL : flat;
   const ux = flat > 0 ? nx / flat : 1;
   const uy = flat > 0 ? ny / flat : 0;
-  const approach = ball.vx * nx + (ball.vy - moveY[rod]) * ny - spinN;
+  const slide = moveY[rod] * tune.mouseBall;
+  const approach = ball.vx * nx + (ball.vy - slide) * ny - spinN;
   if (approach < 0) {
     // A foot that is only sliding carries the ball at the slide speed. A bounce
     // would send a slow pass off faster than the mouse that made it.
-    const bounce = spinN > 0 && -approach > TRAP_SPEED ? FOOT_BOUNCE : 0;
+    const bounce = spinN > 0 && -approach > tune.trapSpeed ? tune.footBounce : 0;
     const push = (-(1 + bounce) * approach) / h;
     ball.vx += push * ux;
     ball.vy += push * uy;
     const slip =
-      (moveY[rod] - ball.vy) * ux - (contact.spinX * moveA[rod] - ball.vx) * uy;
-    const grip = clamp(slip * FOOT_GRIP, -FOOT_FRICTION * push, FOOT_FRICTION * push);
+      (slide - ball.vy) * ux - (contact.spinX * moveA[rod] * tune.mouseBall - ball.vx) * uy;
+    const grip = clamp(slip * tune.footGrip, -FOOT_FRICTION * push, FOOT_FRICTION * push);
     ball.vx -= grip * uy;
     ball.vy += grip * ux;
     if (spinN <= 0) {
-      const footN = moveY[rod] * ny;
+      const footN = slide * ny;
       const ballN = ball.vx * nx + ball.vy * ny;
       if (footN > ballN) {
         ball.vx += (footN - ballN) * nx;
         ball.vy += (footN - ballN) * ny;
       }
     }
+    ball.vx *= tune.hitSpeedKeep;
+    ball.vy *= tune.hitSpeedKeep;
     if (spinN > 0) {
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
     }
+  }
+  if (tune.stickiness > 0 && input[rod * I.size + I.hold] !== 0) {
+    const footVx = contact.spinX * moveA[rod] * tune.mouseBall;
+    ball.vx += (footVx - ball.vx) * tune.stickiness;
+    ball.vy += (slide - ball.vy) * tune.stickiness;
   }
   if (contact.gap < 0) {
     ball.x -= (contact.gap / h) * ux;
@@ -219,12 +227,13 @@ function resolveWall(wall: number): void {
   }
   const speedN = ball.vx * nx + ball.vy * ny;
   if (speedN < 0) {
-    const bounce = wall >= FIRST_GOAL_BACK ? GOAL_BACK_BOUNCE : WALL_BOUNCE;
+    const tune = getTune();
+    const bounce = wall >= FIRST_GOAL_BACK ? GOAL_BACK_BOUNCE : tune.wallBounce;
     ball.vx -= (1 + bounce) * speedN * nx;
     ball.vy -= (1 + bounce) * speedN * ny;
     if (wall < FIRST_GOAL_BACK) {
-      ball.vx *= WALL_SPEED_KEEP;
-      ball.vy *= WALL_SPEED_KEEP;
+      ball.vx *= tune.wallSpeedKeep * tune.hitSpeedKeep;
+      ball.vy *= tune.wallSpeedKeep * tune.hitSpeedKeep;
     }
   }
 }
@@ -237,11 +246,12 @@ function resolveWall(wall: number): void {
 function safeAdvance(t: number): number {
   let advance = 1 - t;
   for (let rod = 0; rod < ROD_COUNT; rod++) {
-    if (!canReach(rod, BALL_MAX_SPEED)) continue;
+    if (!canReach(rod, getTune().ballMaxSpeed)) continue;
     for (let i = 0; i < RODS[rod].count; i++) {
       touchFigure(rod, i, t);
-      const along = ball.vx * contact.nx + (ball.vy - moveY[rod]) * contact.ny;
-      const closing = Math.max(0, -along) + Math.abs(moveA[rod]) * REACH;
+      const ratio = getTune().mouseBall;
+      const along = ball.vx * contact.nx + (ball.vy - moveY[rod] * ratio) * contact.ny;
+      const closing = Math.max(0, -along) + Math.abs(moveA[rod] * ratio) * REACH;
       if (closing > 0) advance = Math.min(advance, contact.gap / closing);
     }
   }
@@ -253,7 +263,7 @@ function safeAdvance(t: number): number {
   return Math.min(Math.max(advance, MIN_ADVANCE), 1 - t);
 }
 
-function moveBall(s: SimState): void {
+function moveBall(s: SimState, input: TickInput): void {
   ball.x = toMm(s[S.ballX]);
   ball.y = toMm(s[S.ballY]);
   ball.vx = toMm(s[S.ballVX]);
@@ -269,7 +279,7 @@ function moveBall(s: SimState): void {
   for (;;) {
     for (let rod = 0; rod < ROD_COUNT; rod++) {
       if (!canReach(rod, 0)) continue;
-      for (let i = 0; i < RODS[rod].count; i++) resolveFigure(s, rod, i, t, prevT);
+      for (let i = 0; i < RODS[rod].count; i++) resolveFigure(s, rod, i, t, prevT, input);
     }
     for (let wall = 0; wall < WALL_COUNT; wall++) resolveWall(wall);
 
@@ -284,9 +294,10 @@ function moveBall(s: SimState): void {
     }
 
     const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
-    if (speed > BALL_MAX_SPEED) {
-      ball.vx *= BALL_MAX_SPEED / speed;
-      ball.vy *= BALL_MAX_SPEED / speed;
+    const maxSpeed = getTune().ballMaxSpeed;
+    if (speed > maxSpeed) {
+      ball.vx *= maxSpeed / speed;
+      ball.vy *= maxSpeed / speed;
     }
     if (t === 1) break;
 
@@ -307,8 +318,9 @@ function moveBall(s: SimState): void {
   }
   const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
   if (speed > 0) {
-    const drag = inGoal ? GOAL_DRAG : ROLL_DRAG;
-    const slower = Math.max(0, speed - ROLL_FRICTION - drag * speed) / speed;
+    const tune = getTune();
+    const drag = inGoal ? GOAL_DRAG : tune.rollDrag;
+    const slower = Math.max(0, speed - tune.rollFriction - drag * speed) / speed;
     ball.vx *= slower;
     ball.vy *= slower;
   }
@@ -362,7 +374,7 @@ function updateGoal(s: SimState): void {
 export function step(s: SimState, input: TickInput): void {
   s[S.tick]++;
   moveRods(s, input);
-  moveBall(s);
+  moveBall(s, input);
   updateGoal(s);
 }
 
