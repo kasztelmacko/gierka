@@ -188,19 +188,25 @@ function resolveFigure(
   const uy = flat > 0 ? ny / flat : 0;
   const slide = moveY[rod] * ratio;
   const approach = ball.vx * nx + (ball.vy - slide) * ny - spinN;
-  if (approach < 0) {
-    if (spinN > 0) {
+  const footSpeed = Math.abs(moveA[rod]) * LEG_LENGTH * ratio;
+  const ballN = ball.vx * nx + ball.vy * ny;
+  const slowDrive = footSpeed < TRAP_SPEED && Math.abs(slide) < TRAP_SPEED;
+  if (slowDrive && Math.abs(ballN) <= TRAP_SPEED) {
+    // A pixel-slow turn, or a figure that has just stopped, keeps the ball with
+    // the body instead of letting it roll away.
+    ball.vx = contact.spinX * moveA[rod] * ratio;
+    ball.vy = slide;
+  } else if (approach < 0) {
+    if (spinN > 0 && footSpeed >= TRAP_SPEED) {
       // A forward swing sends the ball at the speed of the foot sole, which is
       // the speed the mouse asked for.
-      const foot = Math.abs(moveA[rod]) * LEG_LENGTH * ratio;
-      ball.vx = moveA[rod] >= 0 ? foot : -foot;
+      ball.vx = moveA[rod] >= 0 ? footSpeed : -footSpeed;
       ball.vy = slide;
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
     } else {
       // A foot that is only sliding carries the ball at the slide speed. A bounce
       // would send a slow pass off faster than the mouse that made it. A ball that
       // flies into a still or sliding foot faster than trap speed still rebounds.
-      const ballN = ball.vx * nx + ball.vy * ny;
       const bounce = -approach > TRAP_SPEED && ballN < -TRAP_SPEED ? FOOT_BOUNCE : 0;
       const push = (-(1 + bounce) * approach) / h;
       ball.vx += push * ux;

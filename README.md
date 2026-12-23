@@ -34,7 +34,8 @@ The rod picked before keeps its place, so you can lift attack, pick midfield and
 shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
 for, so it follows the mouse closely. A foot that is only sliding carries the ball
 at that same speed, so a slow pass stays slow. One mouse count moves the ball the
-same distance up, down, left or right. A rod can turn a full 360 degrees in one
+same distance up, down, left or right. A pixel-slow turn keeps the ball with the
+figure instead of kicking it away. A rod can turn a full 360 degrees in one
 swing, including past the top. A wall takes a little speed off the ball.
 
 The other keys are listed in the game's key help. `D` opens the dev center, where

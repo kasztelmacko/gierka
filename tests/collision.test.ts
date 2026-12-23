@@ -193,6 +193,17 @@ describe('ball and figures', () => {
     }
   });
 
+  test('a pixel-slow turn keeps the ball with the figure', () => {
+    const s = createState({ ball: [237, 0], rods: { 5: 0 } });
+    const start = ballX(s);
+    for (let i = 0; i < 12; i++) step(s, holdRod(5, 80));
+    for (let i = 0; i < 30; i++) step(s, holdRod(5, 0));
+    const foot = 210 + Math.sin(s[rodBase(5) + R.angle] * RAD_PER_UNIT) * LEG_LENGTH;
+    expect(ballX(s) - start).toBeLessThan(12);
+    expect(ballX(s) - foot).toBeLessThan(32);
+    expect(speed(s)).toBeLessThan(20);
+  });
+
   test('a flick sends the ball at the speed of the foot', () => {
     const s = createState(SITUATIONS[0].layout(0));
     for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
