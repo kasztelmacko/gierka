@@ -198,15 +198,19 @@ function resolveFigure(
     ball.vy = slide;
   } else if (approach < 0) {
     if (spinN > 0 && footSpeed >= TRAP_SPEED) {
-      // A forward swing sends the ball at the speed of the foot sole, which is
-      // the speed the mouse asked for.
-      ball.vx = moveA[rod] >= 0 ? footSpeed : -footSpeed;
-      ball.vy = slide;
+      // The shot leaves along the contact, so a corner sends the ball that way
+      // and a flat foot sends it straight on. Speed follows the foot.
+      const footVx = moveA[rod] >= 0 ? footSpeed : -footSpeed;
+      let out = footVx * nx + slide * ny;
+      if (out < 0) out = 0;
+      ball.vx = out * nx;
+      ball.vy = out * ny + slide;
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
     } else {
       // A foot that is only sliding carries the ball at the slide speed. A bounce
       // would send a slow pass off faster than the mouse that made it. A ball that
       // flies into a still or sliding foot faster than trap speed still rebounds.
+      const incomingX = ball.vx;
       const bounce = -approach > TRAP_SPEED && ballN < -TRAP_SPEED ? FOOT_BOUNCE : 0;
       const push = (-(1 + bounce) * approach) / h;
       ball.vx += push * ux;
@@ -220,6 +224,15 @@ function resolveFigure(
       if (footN > afterN) {
         ball.vx += (footN - afterN) * nx;
         ball.vy += (footN - afterN) * ny;
+      }
+      // Sliding into a ball on the leg carries it along the rod. The corner may
+      // add a little speed across the table, but not a shot's worth.
+      if (Math.abs(slide) >= TRAP_SPEED) {
+        const squirt = 0.25 * Math.abs(slide);
+        if (Math.abs(incomingX) <= squirt) {
+          if (ball.vx > squirt) ball.vx = squirt;
+          if (ball.vx < -squirt) ball.vx = -squirt;
+        }
       }
     }
   }

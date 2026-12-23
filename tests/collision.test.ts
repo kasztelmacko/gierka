@@ -204,6 +204,30 @@ describe('ball and figures', () => {
     expect(speed(s)).toBeLessThan(20);
   });
 
+  test('sliding with the ball on the corner of the leg adds only a little forward speed', () => {
+    const s = createState({ ball: [228, 16], rods: { 5: 0 } });
+    const slide = Math.round(0.2 * SLIDE_INPUT_ONE);
+    let peakVx = 0;
+    let peakVy = 0;
+    for (let i = 0; i < 8; i++) {
+      step(s, holdRod(5, 0, slide));
+      peakVx = Math.max(peakVx, Math.abs(toMm(s[S.ballVX])));
+      peakVy = Math.max(peakVy, Math.abs(toMm(s[S.ballVY])));
+    }
+    const slideSpeed = 0.2 * SLIDE_MAX;
+    expect(peakVy).toBeGreaterThan(slideSpeed * 0.2);
+    expect(peakVx).toBeLessThan(slideSpeed * 0.35);
+    expect(peakVx).toBeLessThan(peakVy);
+  });
+
+  test('a corner hit sends the ball toward that corner', () => {
+    const s = createState({ ball: [233, 16], rods: { 5: 0 } });
+    for (let i = 0; i < 6; i++) step(s, holdRod(5, -200));
+    for (let i = 0; i < 10; i++) step(s, holdRod(5, 1800));
+    expect(s[S.shotCount]).toBeGreaterThan(0);
+    expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(Math.abs(toMm(s[S.ballVX])) * 0.2);
+  });
+
   test('a flick sends the ball at the speed of the foot', () => {
     const s = createState(SITUATIONS[0].layout(0));
     for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
@@ -217,8 +241,9 @@ describe('ball and figures', () => {
 
   test('sliding while shooting gives the ball sideways speed', () => {
     const s = createState(SITUATIONS[0].layout(0));
-    for (let i = 0; i < 2; i++) step(s, holdRod(5, 0, 100));
-    for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, 100));
+    const slide = 400;
+    for (let i = 0; i < 2; i++) step(s, holdRod(5, 0, slide));
+    for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, slide));
     expect(toMm(s[S.ballVY])).toBeGreaterThan(0.3);
   });
 

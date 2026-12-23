@@ -29,7 +29,7 @@ describe('determinism', () => {
 
   test('a fixed run gives a known hash', () => {
     // A change here means old replays no longer hold: bump PHYSICS_VERSION.
-    expect(wildRun(7, 20000)).toBe('262bd13c8e7a6934');
+    expect(wildRun(7, 20000)).toBe('f3140a2f99d95cbb');
   });
 
   test('interleaving two simulations leaks nothing between them', () => {
