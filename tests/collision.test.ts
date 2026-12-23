@@ -230,6 +230,21 @@ test('a rod let go in mid-flick finishes the swing, then hangs upright again', (
   expect(s[rodBase(5) + R.angle]).toBe(0);
 });
 
+test('two rods can be flicked in the same tick, each by its own amount', () => {
+  const alone = [3, 5].map((rod, i) => {
+    const s = createState({ ball: [0, 300] });
+    for (let t = 0; t < 10; t++) step(s, holdRod(rod, [500, -900][i]));
+    return s[rodBase(rod) + R.angle];
+  });
+  const s = createState({ ball: [0, 300] });
+  const both = holdRod(3, 500);
+  both.set(holdRod(5, -900).subarray(5 * I.size, 6 * I.size), 5 * I.size);
+  for (let t = 0; t < 10; t++) step(s, both);
+  expect([3, 5].map((rod) => s[rodBase(rod) + R.angle])).toEqual(alone);
+  expect(alone[0]).toBeGreaterThan(0);
+  expect(alone[1]).toBeLessThan(0);
+});
+
 test('input flags address one rod only', () => {
   const s = createState({ ball: [0, 0] });
   const input = createInput();

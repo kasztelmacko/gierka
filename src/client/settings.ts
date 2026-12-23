@@ -1,7 +1,6 @@
 import type { OpponentMode, Team } from '../core/index.ts';
 
 export interface Settings {
-  scheme: string;
   team: Team;
   opponent: OpponentMode;
   situation: number;
@@ -19,7 +18,6 @@ export const SENSITIVITY_MAX = 0.6;
 const KEY = 'pilkarzyk-settings';
 
 const DEFAULTS: Settings = {
-  scheme: 'selected',
   team: 0,
   opponent: 'still',
   situation: 0,
@@ -29,9 +27,23 @@ const DEFAULTS: Settings = {
   help: true,
 };
 
+/** Reads saved settings, leaving out what this version does not know or cannot use. */
+export function parseSettings(text: string | null): Settings {
+  try {
+    const saved = Object.entries(JSON.parse(text ?? '{}') ?? {});
+    const usable = saved.filter(
+      ([key, value]) =>
+        Object.hasOwn(DEFAULTS, key) && typeof value === typeof DEFAULTS[key as keyof Settings],
+    );
+    return { ...DEFAULTS, ...Object.fromEntries(usable) };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
 export function loadSettings(): Settings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    return parseSettings(localStorage.getItem(KEY));
   } catch {
     return { ...DEFAULTS };
   }

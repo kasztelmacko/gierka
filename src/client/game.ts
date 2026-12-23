@@ -14,7 +14,7 @@ import {
   TICK_RATE,
 } from '../core/index.ts';
 import type { InputQueue } from './input/queue.ts';
-import type { ControlScheme } from './input/scheme.ts';
+import type { TwoHands } from './input/two-hands.ts';
 import type { Settings } from './settings.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -52,7 +52,7 @@ export class Game {
   constructor(
     private readonly queue: InputQueue,
     private readonly settings: Settings,
-    private scheme: ControlScheme,
+    private readonly hands: TwoHands,
   ) {
     this.situation = this.freshSituation();
     this.state = this.situation.slice();
@@ -79,23 +79,18 @@ export class Game {
     this.onPlaced(this.state);
   }
 
-  setScheme(scheme: ControlScheme): void {
-    this.scheme.release();
-    this.scheme = scheme;
-  }
-
   start(now: number): void {
     this.running = true;
     this.clock = now;
     this.queue.clear();
-    this.scheme.release();
+    this.hands.release();
   }
 
   pause(): void {
     this.running = false;
     this.stopReplay();
     this.queue.clear();
-    this.scheme.release();
+    this.hands.release();
   }
 
   /** Puts everything back to the start of the chosen situation. */
@@ -162,7 +157,7 @@ export class Game {
 
   private liveTick(): void {
     this.input.fill(0);
-    this.sampleScheme(this.clock);
+    this.sampleHands(this.clock);
     if (this.settings.opponent === 'pattern') {
       patternOpponent(this.state, this.settings.team === 0 ? 1 : 0, this.input);
     }
@@ -172,9 +167,9 @@ export class Game {
     this.onTick(this.state);
   }
 
-  private sampleScheme(until: number): void {
-    for (const event of this.queue.take(until)) this.scheme.handle(event);
-    this.scheme.sample(
+  private sampleHands(until: number): void {
+    for (const event of this.queue.take(until)) this.hands.handle(event);
+    this.hands.sample(
       {
         team: this.settings.team,
         unitsPerCount: (this.settings.sensitivity / 360) * SPIN_INPUT_TURN,
@@ -185,7 +180,7 @@ export class Game {
 
   private advanceReplay(playback: Playback, now: number): number {
     // Keeps track of held keys, and throws away movement made during the replay.
-    this.sampleScheme(now);
+    this.sampleHands(now);
     const tickMs = TICK_MS / this.settings.replaySpeed;
     while (this.clock + tickMs <= now && !playback.done) {
       this.clock += tickMs;

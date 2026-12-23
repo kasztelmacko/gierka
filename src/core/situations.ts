@@ -31,7 +31,7 @@ export const SITUATIONS: readonly Situation[] = [
   },
   {
     name: 'Midfield, own attackers in the way',
-    hint: 'Flick midfield and attack together to clear the line',
+    hint: 'Lift attack with the mouse, then select midfield and shoot under it',
     layout: (team) => onRod(team, 2, 55, [0, 0, 55, 55]),
   },
   {

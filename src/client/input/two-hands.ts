@@ -1,12 +1,20 @@
-import type { TickInput } from '../../core/index.ts';
+import { attackSign, I, type Team, TEAM_RODS, type TickInput } from '../../core/index.ts';
 import type { InputEvent } from './queue.ts';
-import {
-  type ControlScheme,
-  type HeldRod,
-  type SampleContext,
-  SpinAccumulator,
-  writeRod,
-} from './scheme.ts';
+
+export interface HeldRod {
+  /** 0 goalkeeper, 1 defence, 2 midfield, 3 attack. */
+  readonly slot: number;
+  readonly label: string;
+  readonly hand: 'left' | 'right';
+  /** Whether the mouse turns this rod. True for exactly one held rod. */
+  readonly selected: boolean;
+}
+
+export interface SampleContext {
+  readonly team: Team;
+  /** Rod rotation per mouse count, in spin input units. */
+  readonly unitsPerCount: number;
+}
 
 interface Hand {
   readonly side: 'left' | 'right';
@@ -14,39 +22,59 @@ interface Hand {
   readonly choose: readonly string[];
   readonly away: string;
   readonly towards: string;
-  readonly button: number;
-  readonly spin: SpinAccumulator;
   slot: number;
-  gripping: boolean;
 }
 
-/** Scheme B: each hand has its own rod, slide keys and mouse button. */
-export class TwoHands implements ControlScheme {
-  readonly id = 'hands';
-  readonly name = 'B · Two hands';
-  readonly summary = 'Each hand holds one rod. A mouse button grips that hand’s rod for a flick, letting go swings it upright.';
-  readonly keys = [
-    ['1 2 3 4', 'left hand: keeper … attack'],
-    ['Z X C V', 'right hand: keeper … attack'],
-    ['W / S', 'slide left hand'],
-    ['E / D', 'slide right hand'],
-    ['LMB', 'hold, flick left hand'],
-    ['RMB', 'hold, flick right hand'],
-    ['LMB + RMB', 'flick both rods'],
-  ] as const;
+export const KEY_HELP = [
+  ['1 2 3 4', 'left hand: keeper … attack'],
+  ['Z X C V', 'right hand: keeper … attack'],
+  ['W / S', 'slide left hand'],
+  ['E / D', 'slide right hand'],
+  ['Mouse', 'turn the glowing rod'],
+  ['Last rod key', 'picks the glowing rod'],
+] as const;
 
+/** Collects the mouse counts meant for one rod and hands them out as whole spin units. */
+class SpinAccumulator {
+  private counts = 0;
+  private remainder = 0;
+
+  add(counts: number): void {
+    this.counts += counts;
+  }
+
+  take(unitsPerCount: number): number {
+    const exact = this.counts * unitsPerCount + this.remainder;
+    const whole = Math.trunc(exact);
+    this.counts = 0;
+    this.remainder = exact - whole;
+    return Math.max(-32767, Math.min(32767, whole));
+  }
+
+  clear(): void {
+    this.counts = 0;
+    this.remainder = 0;
+  }
+}
+
+/**
+ * Turns keys and mouse movement into rod commands. Each hand holds one rod and
+ * slides it with its own keys. The mouse turns the selected rod, which is the one
+ * whose key was pressed last. The other held rod keeps its angle, so it can stay
+ * lifted out of the way; a rod in neither hand swings upright.
+ *
+ * Gets every event of a tick, then is sampled once for that tick.
+ */
+export class TwoHands {
   private readonly pressed = new Set<string>();
-  private readonly hands: readonly Hand[] = [
+  private readonly hands: readonly [Hand, Hand] = [
     {
       side: 'left',
       label: 'L',
       choose: ['Digit1', 'Digit2', 'Digit3', 'Digit4'],
       away: 'KeyW',
       towards: 'KeyS',
-      button: 0,
-      spin: new SpinAccumulator(),
       slot: 2,
-      gripping: false,
     },
     {
       side: 'right',
@@ -54,24 +82,19 @@ export class TwoHands implements ControlScheme {
       choose: ['KeyZ', 'KeyX', 'KeyC', 'KeyV'],
       away: 'KeyE',
       towards: 'KeyD',
-      button: 2,
-      spin: new SpinAccumulator(),
       slot: 3,
-      gripping: false,
     },
   ];
+  /**
+   * One per rod, so that movement from before a key press in the same tick still
+   * goes to the rod that was selected then.
+   */
+  private readonly spins = TEAM_RODS[0].map(() => new SpinAccumulator());
+  private selected = this.hands[1].slot;
 
   handle(event: InputEvent): void {
     if (event.type === 'move') {
-      for (const hand of this.hands) if (hand.gripping) hand.spin.add(event.dx);
-      return;
-    }
-    if (event.type === 'button') {
-      for (const hand of this.hands) {
-        if (hand.button !== event.button) continue;
-        hand.gripping = event.down;
-        hand.spin.clear();
-      }
+      this.spins[this.selected].add(event.dx);
       return;
     }
     if (!event.down) {
@@ -86,30 +109,38 @@ export class TwoHands implements ControlScheme {
       const other = this.hands[1 - i];
       if (other.slot === slot) other.slot = hand.slot;
       hand.slot = slot;
+      this.selected = slot;
     });
   }
 
   sample({ team, unitsPerCount }: SampleContext, out: TickInput): void {
-    for (const hand of this.hands) {
+    // From the player's point of view: away from them slides up the screen, and
+    // moving the mouse right kicks to the right, for both teams.
+    const sign = attackSign(team);
+    this.spins.forEach((accumulator, slot) => {
+      const base = TEAM_RODS[team][slot] * I.size;
+      const spin = accumulator.take(unitsPerCount);
+      const hand = this.hands.find((h) => h.slot === slot);
+      out[base + I.spin] = sign * spin;
+      out[base + I.hold] = hand || spin !== 0 ? 1 : 0;
+      if (!hand) return;
       const away = Number(this.pressed.has(hand.away)) - Number(this.pressed.has(hand.towards));
-      writeRod(out, team, hand.slot, away, hand.spin.take(unitsPerCount), hand.gripping);
-    }
+      out[base + I.slide] = -sign * away * 100;
+    });
   }
 
   held(): readonly HeldRod[] {
-    return this.hands.map((hand) => ({
-      slot: hand.slot,
-      label: hand.label,
-      hand: hand.side,
-      spinning: hand.gripping,
+    return this.hands.map(({ slot, label, side }) => ({
+      slot,
+      label,
+      hand: side,
+      selected: slot === this.selected,
     }));
   }
 
+  /** Forgets pressed keys and pending movement, but not which rods are held and selected. */
   release(): void {
     this.pressed.clear();
-    for (const hand of this.hands) {
-      hand.gripping = false;
-      hand.spin.clear();
-    }
+    for (const spin of this.spins) spin.clear();
   }
 }

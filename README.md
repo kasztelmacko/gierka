@@ -1,7 +1,7 @@
 # pilkarzyk
 
 A competitive table football game for the browser. This is the first playable
-prototype: one player, practice features, and two control schemes to compare.
+prototype: one player with practice features.
 
 ## Run it
 
@@ -17,12 +17,33 @@ bun dev        # http://localhost:3000, set PORT to change it
 Mouse movement without system acceleration needs Chrome or Edge on Windows or
 macOS. Elsewhere the game uses normal mouse movement, and the readout says so.
 
+## Controls
+
+Each hand holds one rod. One of the two is selected and glows: the rod whose key
+you pressed last, with either hand.
+
+| Input | What it does |
+| --- | --- |
+| `1` `2` `3` `4` | Left hand takes keeper, defence, midfield, attack |
+| `Z` `X` `C` `V` | Right hand takes keeper, defence, midfield, attack |
+| `W` / `S` | Slide the left hand's rod away from you / towards you |
+| `E` / `D` | Slide the right hand's rod away from you / towards you |
+| Mouse | Turn the selected rod: pull left, flick right. Buttons do nothing |
+
+Pressing the key of a rod you already hold only selects it. Taking the rod that
+the other hand holds swaps the two. When the selection moves on, the previous rod
+finishes the turn the mouse gave it and stays at that angle while it is in a hand,
+so you can lift attack and then shoot under it from midfield. A rod in neither
+hand swings upright.
+
+The other keys are listed in the game's key help.
+
 ## How it works
 
 | Folder | What it holds |
 | --- | --- |
 | `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and in Bun |
-| `src/client` | three.js view, input, control schemes, practice features |
+| `src/client` | three.js view, input, controls, practice features |
 | `src/server` | Bun server: serves the page and re-runs recorded shots at `/api/verify` |
 
 **Ticks.** The simulation advances at 240 Hz from the previous state and one
@@ -47,13 +68,11 @@ hash. After a replay (`P`) the page compares the hash, then asks Bun for its own
 Shots can be downloaded from the menu and checked with `bun run replay <file>`.
 Raise `PHYSICS_VERSION` when a change alters results.
 
-## Add a control scheme
-
-Implement `ControlScheme` (`src/client/input/scheme.ts`) and add it to
-`src/client/input/schemes.ts`. A scheme turns key, button and mouse events into rod
-commands. The simulation never knows which scheme is in use.
-
 ## Room for online play
+
+The controls (`src/client/input/two-hands.ts`) turn keys and mouse movement into a
+slide, spin and hold for each rod. The simulation takes a separate spin for every rod
+in the same tick, although the controls now turn only one at a time.
 
 Input addresses rods rather than players, so up to four players can each send the
 commands of the rods they own. The state is small (55 integers), cheap to copy and

@@ -13,21 +13,20 @@ import {
 } from '../core/index.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
-import { createSchemes } from './input/schemes.ts';
+import { KEY_HELP, TwoHands } from './input/two-hands.ts';
 import { TableScene } from './scene.ts';
 import { loadSettings, saveSettings, SENSITIVITY_MAX, SENSITIVITY_MIN } from './settings.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const settings = loadSettings();
-const schemes = createSchemes();
-const currentScheme = () => schemes.find((s) => s.id === settings.scheme) ?? schemes[0];
 if (!SITUATIONS[settings.situation]) settings.situation = 0;
 
 const canvas = $<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
 const queue = new InputQueue();
-const game = new Game(queue, settings, currentScheme());
+const hands = new TwoHands();
+const game = new Game(queue, settings, hands);
 
 let playing = false;
 
@@ -143,12 +142,6 @@ function setSensitivity(value: number): void {
   refresh();
 }
 
-function setScheme(id: string): void {
-  settings.scheme = id;
-  game.setScheme(currentScheme());
-  refresh();
-}
-
 function retry(): void {
   game.retry();
   $('toast').classList.remove('show');
@@ -190,15 +183,6 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
       settings.opponent = settings.opponent === 'still' ? 'pattern' : 'still';
       toast(settings.opponent === 'still' ? 'Opponent stands still' : 'Opponent moves');
       refresh();
-    },
-  },
-  Tab: {
-    key: 'Tab',
-    text: 'switch scheme',
-    run: () => {
-      const next = schemes[(schemes.indexOf(currentScheme()) + 1) % schemes.length];
-      setScheme(next.id);
-      toast(next.name);
     },
   },
   BracketLeft: { key: '[', text: '', run: () => nudgeSensitivity(-0.01) },
@@ -244,12 +228,6 @@ function choices<T>(
 }
 
 const refreshChoices = [
-  choices(
-    'choose-scheme',
-    schemes.map((s) => [s.id, s.name] as const),
-    () => currentScheme().id,
-    setScheme,
-  ),
   choices(
     'choose-team',
     [
@@ -322,15 +300,12 @@ function rows(pairs: readonly (readonly [string, string])[]): HTMLElement[] {
 }
 
 function refresh(): void {
-  const scheme = currentScheme();
   for (const update of refreshChoices) update();
-  $('scheme-summary').textContent = scheme.summary;
   $('situation-hint').textContent = SITUATIONS[settings.situation].hint;
   $<HTMLInputElement>('sensitivity').value = String(settings.sensitivity);
   $('sensitivity-value').textContent = `${settings.sensitivity.toFixed(2)}° per count`;
   $('help').hidden = !settings.help;
-  $('help-title').textContent = scheme.name;
-  $('help-scheme').replaceChildren(...rows(scheme.keys));
+  $('help-controls').replaceChildren(...rows(KEY_HELP));
   $('help-common').replaceChildren(
     ...rows(
       Object.values(ACTIONS)
@@ -399,17 +374,10 @@ document.addEventListener('pointerlockchange', () => {
 document.addEventListener('pointermove', (event) => {
   if (playing) queue.addMove(event);
 });
-// Pointer events report only the first of several buttons, mouse events report each.
+// Buttons do nothing during play, not even the browser's own scrolling or going back.
 for (const type of ['mousedown', 'mouseup'] as const) {
   document.addEventListener(type, (event) => {
-    if (!playing) return;
-    event.preventDefault();
-    queue.add({
-      t: event.timeStamp,
-      type: 'button',
-      button: event.button,
-      down: type === 'mousedown',
-    });
+    if (playing) event.preventDefault();
   });
 }
 document.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -433,7 +401,7 @@ window.addEventListener('blur', () => {
 
 function frame(): void {
   const alpha = game.advance(performance.now());
-  scene.setHeld(game.replaying ? [] : currentScheme().held());
+  scene.setHeld(game.replaying ? [] : hands.held());
   scene.render(game.before, game.state, alpha);
   updateReadout();
   const banner = $('replay-banner');

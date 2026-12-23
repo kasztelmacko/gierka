@@ -1,7 +1,6 @@
 /** Raw input with the time it happened, on the performance.now() clock. */
 export type InputEvent =
   | { readonly t: number; readonly type: 'key'; readonly code: string; readonly down: boolean }
-  | { readonly t: number; readonly type: 'button'; readonly button: number; readonly down: boolean }
   | { readonly t: number; readonly type: 'move'; readonly dx: number };
 
 /**

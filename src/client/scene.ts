@@ -23,7 +23,7 @@ import {
   TEAM_RODS,
   toMm,
 } from '../core/index.ts';
-import type { HeldRod } from './input/scheme.ts';
+import type { HeldRod } from './input/two-hands.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so black stands at +z and green at -z, each with the enemy goal on the right.
@@ -31,6 +31,7 @@ import type { HeldRod } from './input/scheme.ts';
 const RAIL = 58;
 const RAIL_TOP = 104;
 const HAND_COLORS = { left: 0x35c6ff, right: 0xffa526 };
+const BAR_COLOR = 0xc9ced4;
 const TRAIL_POINTS = 40;
 
 const standard = (color: number, roughness = 0.6, metalness = 0) =>
@@ -113,15 +114,19 @@ function ballTexture(): THREE.Texture {
   return texture;
 }
 
-function labelTexture(text: string, color: string): THREE.Texture {
+/** A filled badge with a white rim marks the selected rod, a plain ring any other. */
+function labelTexture(text: string, color: string, selected: boolean): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = color;
+  g.fillStyle = selected ? color : '#14171b';
+  g.strokeStyle = selected ? '#ffffff' : color;
+  g.lineWidth = 9;
   g.beginPath();
   g.arc(64, 64, 58, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = '#0c0f12';
+  g.stroke();
+  g.fillStyle = selected ? '#0c0f12' : color;
   g.font = '700 78px system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -277,7 +282,7 @@ export class TableScene {
     const spinner = new THREE.Group();
     root.add(spinner);
 
-    const bar = standard(0xc9ced4, 0.25, 0.75);
+    const bar = standard(BAR_COLOR, 0.25, 0.75);
     const wall = FIELD_HALF_Y + RAIL;
     const nearEnd = wall + travel + 12;
     const farEnd = wall + travel + 12;
@@ -317,11 +322,11 @@ export class TableScene {
     return { root, spinner, bar, grip, label };
   }
 
-  private label(text: string, color: number): THREE.Texture {
+  private label(text: string, color: number, selected: boolean): THREE.Texture {
     const css = `#${color.toString(16).padStart(6, '0')}`;
-    const key = text + css;
+    const key = text + css + selected;
     let texture = this.labels.get(key);
-    if (!texture) this.labels.set(key, (texture = labelTexture(text, css)));
+    if (!texture) this.labels.set(key, (texture = labelTexture(text, css, selected)));
     return texture;
   }
 
@@ -352,7 +357,7 @@ export class TableScene {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Marks the rods in the player's hands. */
+  /** Marks the rods in the player's hands: only the selected one glows along its length. */
   setHeld(held: readonly HeldRod[]): void {
     this.rods.forEach((view, index) => {
       const slot = TEAM_RODS[this.team].indexOf(index);
@@ -365,17 +370,19 @@ export class TableScene {
       }
       const color = mine ? HAND_COLORS[mine.hand] : 0x8d949c;
       const material = view.label.material;
-      const texture = this.label(mine ? mine.label : String(slot + 1), color);
+      const selected = mine?.selected ?? false;
+      const texture = this.label(mine ? mine.label : String(slot + 1), color, selected);
       if (material.map !== texture) {
         material.map = texture;
         material.needsUpdate = true;
       }
       material.opacity = mine ? 1 : 0.55;
-      const glow = mine ? color : 0;
-      view.bar.emissive.setHex(glow);
-      view.bar.emissiveIntensity = mine?.spinning ? 0.6 : 0.25;
-      view.grip.emissive.setHex(glow);
-      view.grip.emissiveIntensity = mine?.spinning ? 0.9 : 0.45;
+      view.label.scale.setScalar(selected ? 68 : 46);
+      view.bar.color.setHex(selected ? color : BAR_COLOR);
+      view.bar.emissive.setHex(selected ? color : 0);
+      view.bar.emissiveIntensity = 0.8;
+      view.grip.emissive.setHex(mine ? color : 0);
+      view.grip.emissiveIntensity = selected ? 0.9 : 0.3;
     });
   }
 
