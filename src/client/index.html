@@ -17,11 +17,12 @@
     </div>
 
     <dl id="readout" class="panel">
-      <div><dt>Tick</dt><dd id="r-tick">0</dd></div>
       <div><dt>Ball</dt><dd id="r-ball">0.0 m/s</dd></div>
+      <div><dt>Mouse</dt><dd id="r-mouse-speed">0.0 m/s</dd></div>
+      <div><dt>Tick</dt><dd id="r-tick">0</dd></div>
       <div><dt>Flick</dt><dd id="r-flick">0.0 m/s</dd></div>
       <div><dt>Last shot</dt><dd id="r-shot">none yet</dd></div>
-      <div><dt>Mouse</dt><dd id="r-mouse">not captured</dd></div>
+      <div><dt>Capture</dt><dd id="r-mouse">not captured</dd></div>
     </dl>
 
     <section id="help" class="panel">
@@ -50,6 +51,14 @@
             1 to 4 pick a rod. Move the mouse up and down to slide it, and left and right to turn
             it. Hold Shift to move the rod you picked before along with it. No mouse button is needed.
           </p>
+        </fieldset>
+        <fieldset>
+          <legend>Sensitivity</legend>
+          <label class="slider" for="menu-sensitivity">
+            <input id="menu-sensitivity" type="range" min="0.05" max="1" step="0.01" />
+            <output id="menu-sensitivity-value">0.25 mm per count</output>
+          </label>
+          <p class="note">Lower sensitivity is more precise and needs a bigger mouse movement for the same rod travel.</p>
         </fieldset>
         <div class="row">
           <fieldset>

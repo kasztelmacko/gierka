@@ -95,6 +95,22 @@ body {
   color: var(--dim);
 }
 
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slider input {
+  flex: 1;
+}
+
+.slider output {
+  min-width: 118px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+
 #readout dd,
 #help dd {
   margin: 0;

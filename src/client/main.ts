@@ -36,10 +36,26 @@ const metresPerSecond = (mmPerTick: number) => (mmPerTick * TICK_RATE) / 1000;
 /** Speed of the foot for a rod spin in state units per tick. */
 const footSpeed = (spin: number) => metresPerSecond(Math.abs(spin) * RAD_PER_UNIT * LEG_LENGTH);
 
+function sensitivityLabel(): string {
+  return `${settings.mouseMm.toFixed(2)} mm per count`;
+}
+
+function setSensitivity(value: number): void {
+  settings.mouseMm = Math.round(Math.min(MOUSE_MM_MAX, Math.max(MOUSE_MM_MIN, value)) * 100) / 100;
+  saveSettings(settings);
+  refreshSensitivity();
+}
+
+function refreshSensitivity(): void {
+  $<HTMLInputElement>('menu-sensitivity').value = String(settings.mouseMm);
+  $('menu-sensitivity-value').textContent = sensitivityLabel();
+  $<HTMLInputElement>('tune-mouse').value = String(settings.mouseMm);
+  $('tune-mouse-value').textContent = sensitivityLabel();
+}
+
 function refreshDev(): void {
   $('dev').hidden = !devOpen;
-  $<HTMLInputElement>('tune-mouse').value = String(settings.mouseMm);
-  $('tune-mouse-value').textContent = `${settings.mouseMm.toFixed(2)} mm per count`;
+  refreshSensitivity();
 }
 
 function buildDev(): void {
@@ -55,19 +71,20 @@ function buildDev(): void {
   input.max = String(MOUSE_MM_MAX);
   input.step = '0.01';
   input.addEventListener('input', () => {
-    settings.mouseMm = Math.round(Number(input.value) * 100) / 100;
-    saveSettings(settings);
-    refreshDev();
+    setSensitivity(Number(input.value));
   });
   label.append(name, output, input);
   $('dev-sliders').replaceChildren(label);
   $('dev-reset').addEventListener('click', () => {
-    settings.mouseMm = 0.25;
+    setSensitivity(0.25);
     resetTune();
-    saveSettings(settings);
     refreshDev();
   });
 }
+
+$('menu-sensitivity').addEventListener('input', () => {
+  setSensitivity(Number($<HTMLInputElement>('menu-sensitivity').value));
+});
 
 // ---------------------------------------------------------------- messages
 
@@ -105,12 +122,28 @@ game.onPlaced = (state) => scene.resetTrail(state);
 scene.setGraphics(settings.graphics);
 scene.resetTrail(game.state);
 
+const mouseSamples: { t: number; mm: number }[] = [];
+const MOUSE_WINDOW_MS = 80;
+
+function noteMouse(dx: number, dy: number, t: number): void {
+  mouseSamples.push({ t, mm: Math.hypot(dx, dy) * settings.mouseMm });
+}
+
+function mouseSpeedNow(now: number): number {
+  while (mouseSamples.length > 0 && now - mouseSamples[0].t > MOUSE_WINDOW_MS) mouseSamples.shift();
+  if (mouseSamples.length === 0) return 0;
+  let mm = 0;
+  for (const sample of mouseSamples) mm += sample.mm;
+  return mm / MOUSE_WINDOW_MS;
+}
+
 let shownScore = '';
 function updateReadout(): void {
   const s = game.state;
   $('r-tick').textContent = String(s[S.tick]);
   const ball = metresPerSecond(Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])));
   $('r-ball').textContent = `${ball.toFixed(1)} m/s`;
+  $('r-mouse-speed').textContent = `${mouseSpeedNow(performance.now()).toFixed(1)} m/s`;
   $('r-flick').textContent = `${flickPeak.toFixed(1)} m/s`;
   if (s[S.shotCount] > 0) {
     const shot = metresPerSecond(toMm(s[S.shotSpeed])).toFixed(1);
@@ -255,6 +288,7 @@ function refresh(): void {
   for (const update of refreshChoices) update();
   $('situation-hint').textContent = SITUATIONS[settings.situation].hint;
   $('help').hidden = !settings.help;
+  refreshSensitivity();
   refreshDev();
   $('help-controls').replaceChildren(...rows(KEY_HELP));
   $('help-common').replaceChildren(
@@ -329,7 +363,9 @@ document.addEventListener('pointerlockchange', () => {
 // ---------------------------------------------------------------- raw input
 
 document.addEventListener('pointermove', (event) => {
-  if (playing) queue.addMove(event);
+  if (!playing) return;
+  queue.addMove(event);
+  noteMouse(event.movementX, event.movementY, event.timeStamp);
 });
 // Buttons do nothing during play, not even the browser's own scrolling or going back.
 for (const type of ['mousedown', 'mouseup'] as const) {

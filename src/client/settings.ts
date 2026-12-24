@@ -34,7 +34,9 @@ export function parseSettings(text: string | null): Settings {
       ([key, value]) =>
         Object.hasOwn(DEFAULTS, key) && typeof value === typeof DEFAULTS[key as keyof Settings],
     );
-    return { ...DEFAULTS, ...Object.fromEntries(usable) };
+    const settings = { ...DEFAULTS, ...Object.fromEntries(usable) };
+    settings.mouseMm = Math.min(MOUSE_MM_MAX, Math.max(MOUSE_MM_MIN, settings.mouseMm));
+    return settings;
   } catch {
     return { ...DEFAULTS };
   }
