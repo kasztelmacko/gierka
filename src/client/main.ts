@@ -15,7 +15,16 @@ import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { KEY_HELP, RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
-import { loadSettings, MOUSE_MM_MAX, MOUSE_MM_MIN, saveSettings } from './settings.ts';
+import { mmPerCount, MouseVelocity } from './input/mouse-velocity.ts';
+import {
+  loadSettings,
+  MOUSE_DPI_DEFAULT,
+  MOUSE_DPI_MAX,
+  MOUSE_DPI_MIN,
+  MOUSE_MM_MAX,
+  MOUSE_MM_MIN,
+  saveSettings,
+} from './settings.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -37,7 +46,8 @@ const metresPerSecond = (mmPerTick: number) => (mmPerTick * TICK_RATE) / 1000;
 const footSpeed = (spin: number) => metresPerSecond(Math.abs(spin) * RAD_PER_UNIT * LEG_LENGTH);
 
 function sensitivityLabel(): string {
-  return `${settings.mouseMm.toFixed(2)} mm per count`;
+  const travel = mmPerCount(settings.mouseMm, settings.mouseDpi, MOUSE_DPI_DEFAULT);
+  return `${travel.toFixed(2)} mm per count`;
 }
 
 function setSensitivity(value: number): void {
@@ -51,6 +61,15 @@ function refreshSensitivity(): void {
   $('menu-sensitivity-value').textContent = sensitivityLabel();
   $<HTMLInputElement>('tune-mouse').value = String(settings.mouseMm);
   $('tune-mouse-value').textContent = sensitivityLabel();
+  $<HTMLInputElement>('menu-dpi').value = String(settings.mouseDpi);
+  $('menu-dpi-value').textContent = `${settings.mouseDpi} DPI`;
+}
+
+function setDpi(value: number): void {
+  const dpi = Math.round(value);
+  settings.mouseDpi = Math.min(MOUSE_DPI_MAX, Math.max(MOUSE_DPI_MIN, dpi || settings.mouseDpi));
+  saveSettings(settings);
+  refreshSensitivity();
 }
 
 function refreshDev(): void {
@@ -84,6 +103,9 @@ function buildDev(): void {
 
 $('menu-sensitivity').addEventListener('input', () => {
   setSensitivity(Number($<HTMLInputElement>('menu-sensitivity').value));
+});
+$('menu-dpi').addEventListener('input', () => {
+  setDpi(Number($<HTMLInputElement>('menu-dpi').value));
 });
 
 // ---------------------------------------------------------------- messages
@@ -122,19 +144,14 @@ game.onPlaced = (state) => scene.resetTrail(state);
 scene.setGraphics(settings.graphics);
 scene.resetTrail(game.state);
 
-const mouseSamples: { t: number; mm: number }[] = [];
-const MOUSE_WINDOW_MS = 80;
+const mouseVelocity = new MouseVelocity();
 
 function noteMouse(dx: number, dy: number, t: number): void {
-  mouseSamples.push({ t, mm: Math.hypot(dx, dy) * settings.mouseMm });
+  mouseVelocity.sample({ x: dx, y: dy }, t, settings.mouseDpi);
 }
 
 function mouseSpeedNow(now: number): number {
-  while (mouseSamples.length > 0 && now - mouseSamples[0].t > MOUSE_WINDOW_MS) mouseSamples.shift();
-  if (mouseSamples.length === 0) return 0;
-  let mm = 0;
-  for (const sample of mouseSamples) mm += sample.mm;
-  return mm / MOUSE_WINDOW_MS;
+  return mouseVelocity.speed(now);
 }
 
 let shownScore = '';
@@ -143,7 +160,7 @@ function updateReadout(): void {
   $('r-tick').textContent = String(s[S.tick]);
   const ball = metresPerSecond(Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])));
   $('r-ball').textContent = `${ball.toFixed(1)} m/s`;
-  $('r-mouse-speed').textContent = `${mouseSpeedNow(performance.now()).toFixed(1)} m/s`;
+  $('r-mouse-speed').textContent = `${mouseSpeedNow(performance.now()).toFixed(2)} m/s`;
   $('r-flick').textContent = `${flickPeak.toFixed(1)} m/s`;
   if (s[S.shotCount] > 0) {
     const shot = metresPerSecond(toMm(s[S.shotSpeed])).toFixed(1);
@@ -355,6 +372,7 @@ document.addEventListener('pointerlockchange', () => {
   } else {
     ignoreMenuEsc = true;
     game.pause();
+    mouseVelocity.reset();
     $('r-mouse').textContent = 'not captured';
     refresh();
   }
@@ -365,7 +383,19 @@ document.addEventListener('pointerlockchange', () => {
 document.addEventListener('pointermove', (event) => {
   if (!playing) return;
   queue.addMove(event);
-  noteMouse(event.movementX, event.movementY, event.timeStamp);
+  const samples = event.getCoalescedEvents?.() ?? [];
+  let restX = event.movementX;
+  let restY = event.movementY;
+  if (samples.length === 0) {
+    noteMouse(event.movementX, event.movementY, event.timeStamp);
+    return;
+  }
+  for (const sample of samples) {
+    restX -= sample.movementX;
+    restY -= sample.movementY;
+    noteMouse(sample.movementX, sample.movementY, sample.timeStamp);
+  }
+  if (restX !== 0 || restY !== 0) noteMouse(restX, restY, event.timeStamp);
 });
 // Buttons do nothing during play, not even the browser's own scrolling or going back.
 for (const type of ['mousedown', 'mouseup'] as const) {

@@ -301,6 +301,15 @@ button:disabled {
   accent-color: var(--accent);
 }
 
+.slider input[type='number'] {
+  max-width: 7.5rem;
+  padding: 4px 8px;
+  color: inherit;
+  background: #1a1d22;
+  border: 1px solid #3a404a;
+  border-radius: 4px;
+}
+
 .quiet {
   margin-top: 16px;
   font-size: 13px;

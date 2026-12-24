@@ -18,7 +18,7 @@
 
     <dl id="readout" class="panel">
       <div><dt>Ball</dt><dd id="r-ball">0.0 m/s</dd></div>
-      <div><dt>Mouse</dt><dd id="r-mouse-speed">0.0 m/s</dd></div>
+      <div><dt>Mouse</dt><dd id="r-mouse-speed">0.00 m/s</dd></div>
       <div><dt>Tick</dt><dd id="r-tick">0</dd></div>
       <div><dt>Flick</dt><dd id="r-flick">0.0 m/s</dd></div>
       <div><dt>Last shot</dt><dd id="r-shot">none yet</dd></div>
@@ -59,6 +59,14 @@
             <output id="menu-sensitivity-value">0.25 mm per count</output>
           </label>
           <p class="note">Lower sensitivity is more precise and needs a bigger mouse movement for the same rod travel.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Mouse DPI</legend>
+          <label class="slider" for="menu-dpi">
+            <input id="menu-dpi" type="number" min="100" max="16000" step="50" />
+            <output id="menu-dpi-value">800 DPI</output>
+          </label>
+          <p class="note">Set this to the mouse DPI so the same hand movement stays the same on another mouse.</p>
         </fieldset>
         <div class="row">
           <fieldset>

@@ -43,11 +43,13 @@ it along the rod and adds only a little speed the other way. A hit on the corner
 of the leg sends the ball toward that corner. A rod can turn a full 360 degrees in one
 swing, including past the top. A wall takes a little speed off the ball.
 
-The top left shows the ball speed and the mouse speed at that moment. The menu
-has a sensitivity slider: a lower value moves the rod less for the same mouse
-travel, so play is more precise and needs a bigger hand movement. The other keys
-are listed in the game's key help. `D` opens the dev center, where the same
-mouse-to-ball distance can be changed and tried at once.
+The top left shows the ball speed and the mouse speed at that moment. Mouse speed
+is taken from the physical mouse movement, so it stays the same when the DPI
+changes. The menu has a sensitivity slider: a lower value moves the rod less for
+the same mouse travel, so play is more precise and needs a bigger hand movement.
+Set Mouse DPI to the mouse's DPI so that travel stays the same on another mouse.
+The other keys are listed in the game's key help. `D` opens the dev center, where
+the same mouse-to-ball distance can be changed and tried at once.
 
 ## How it works
 

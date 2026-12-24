@@ -6,14 +6,19 @@ export interface Settings {
   /** Fast drops shadows and extra resolution, for a higher frame rate on weak GPUs. */
   graphics: 'full' | 'fast';
   help: boolean;
-  /** Ball travel in mm for one mouse count, the same up-down and left-right. */
+  /** Ball travel in mm for one mouse count at the reference DPI. */
   mouseMm: number;
+  /** Mouse DPI, so the same hand movement stays the same at any DPI. */
+  mouseDpi: number;
   /** Raw mouse movement, without the system's acceleration. */
   mouseRaw: boolean;
 }
 
 export const MOUSE_MM_MIN = 0.05;
 export const MOUSE_MM_MAX = 1;
+export const MOUSE_DPI_MIN = 100;
+export const MOUSE_DPI_MAX = 16000;
+export const MOUSE_DPI_DEFAULT = 800;
 
 const KEY = 'pilkarzyk-settings';
 
@@ -23,6 +28,7 @@ const DEFAULTS: Settings = {
   graphics: 'full',
   help: true,
   mouseMm: 0.25,
+  mouseDpi: MOUSE_DPI_DEFAULT,
   mouseRaw: true,
 };
 
@@ -36,6 +42,10 @@ export function parseSettings(text: string | null): Settings {
     );
     const settings = { ...DEFAULTS, ...Object.fromEntries(usable) };
     settings.mouseMm = Math.min(MOUSE_MM_MAX, Math.max(MOUSE_MM_MIN, settings.mouseMm));
+    settings.mouseDpi = Math.min(
+      MOUSE_DPI_MAX,
+      Math.max(MOUSE_DPI_MIN, Math.round(settings.mouseDpi) || MOUSE_DPI_DEFAULT),
+    );
     return settings;
   } catch {
     return { ...DEFAULTS };
