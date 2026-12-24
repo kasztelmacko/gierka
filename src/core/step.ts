@@ -10,7 +10,6 @@ import {
   BALL_MAX_SPEED,
   FOOT_BOUNCE,
   FOOT_FRICTION,
-  FOOT_GRIP,
   FOOT_HALF_THICKNESS,
   GOAL_BACK_BOUNCE,
   GOAL_DRAG,
@@ -32,14 +31,13 @@ import {
   SLIDE_MAX,
   SPIN_INPUT_SHIFT,
   TICK_RATE,
-  TRAP_SPEED,
   WALL_BOUNCE,
   WALL_SPEED_KEEP,
 } from './constants.ts';
-import { DEFAULT_TUNE, getTune } from './tune.ts';
+import { getTune } from './tune.ts';
 import { createContact, figureContact, FIRST_GOAL_BACK, WALL_COUNT, wallContact } from './collision.ts';
 import { I, type TickInput } from './input.ts';
-import { clamp, cos, PI, round, sin, sqrt } from './math.ts';
+import { clamp, cos, round, sin, sqrt } from './math.ts';
 import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
 /** Gaps below this count as touching, in mm. */
@@ -55,8 +53,6 @@ const MIN_ADVANCE = 1 / 64;
 const REACH = LEG_LENGTH + FOOT_HALF_THICKNESS;
 /** After this many jams in one tick the leftover overlap waits for the next tick. */
 const MAX_JAMS = 4;
-/** A figure tilted less than this still meets the ball with a speed transfer. */
-const SMALL_TILT = (35 * PI) / 180;
 
 // Scratch storage. Every value is written before it is read within one step, so
 // none of it is hidden state.
@@ -147,7 +143,7 @@ function blockSlide(s: SimState, rod: number, t: number): void {
 
 function recordShot(s: SimState, rod: number, speed: number, spin: number): void {
   if (speed < SHOT_MIN_SPEED) return;
-  const units = toUnits(speed * (getTune().maxSpeed / DEFAULT_TUNE.maxSpeed));
+  const units = toUnits(speed);
   const merge = s[S.shotRod] === rod && s[S.tick] - s[S.shotTick] < SHOT_MERGE_TICKS;
   if (s[S.shotCount] > 0 && merge) {
     if (units <= s[S.shotSpeed]) return;
@@ -163,17 +159,6 @@ function recordShot(s: SimState, rod: number, speed: number, spin: number): void
 /** Ball position and velocity while a tick is being solved, in mm and mm/tick. */
 const ball = { x: 0, y: 0, vx: 0, vy: 0 };
 
-/** Chosen top speed divided by the 20 m/s physics world. */
-function ballScale(): number {
-  const scale = getTune().maxSpeed / DEFAULT_TUNE.maxSpeed;
-  return scale > 0 ? scale : 1;
-}
-
-/** Rod travel stays in real millimetres. Internal ball speed is the 20 m/s world. */
-function fromRod(speed: number): number {
-  return speed / ballScale();
-}
-
 /** Measures the ball against figure i of a rod at time t of the tick. */
 function touchFigure(rod: number, i: number, t: number): void {
   const { x, count, spacing } = RODS[rod];
@@ -186,190 +171,47 @@ function canReach(rod: number, margin: number): boolean {
   return Math.abs(ball.x - RODS[rod].x) <= REACH + BALL_R + margin;
 }
 
-/** Bounces the ball off, or pins it under, a figure it touches at time t. */
-function resolveFigure(
-  s: SimState,
-  rod: number,
-  i: number,
-  t: number,
-  prevT: number,
-): void {
+/** Resolves one figure contact with an impulse along the contact normal. */
+function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
   touchFigure(rod, i, t);
   if (contact.gap >= TOUCH) return;
   const ratio = getTune().mouseBall;
-  const scale = ballScale();
-  const flat = sqrt(contact.nx * contact.nx + contact.ny * contact.ny);
-  const spinReal = (contact.spinX * contact.nx + contact.spinZ * contact.nz) * moveA[rod] * ratio;
-  let spinN = fromRod(spinReal);
-  if (flat < PIN_NORMAL && spinN > 0 && contact.nz < 0) {
-    // The foot comes down on top of the ball: it is held, and dragged with the slide.
-    blockSpin(s, rod, contact.gap < -TOUCH ? prevT : t);
-    ball.vx = 0;
-    ball.vy = fromRod(moveY[rod] * ratio);
-    touchFigure(rod, i, t);
-    if (contact.gap >= TOUCH) return;
-    spinN = 0;
-  }
-  const { nx, ny } = contact;
-  // Limits how far a steep contact can squirt the ball out.
-  const h = flat < PIN_NORMAL ? PIN_NORMAL : flat;
-  const ux = flat > 0 ? nx / flat : 1;
-  const uy = flat > 0 ? ny / flat : 0;
-  const slideReal = moveY[rod] * ratio;
-  const slide = fromRod(slideReal);
-  const approach = ball.vx * nx + (ball.vy - slide) * ny - spinN;
-  const footSpeed = Math.abs(moveA[rod]) * LEG_LENGTH * ratio;
-  const ballN = ball.vx * nx + ball.vy * ny;
-  const slowDrive = footSpeed < TRAP_SPEED && Math.abs(slideReal) < TRAP_SPEED;
-  if (slowDrive && Math.abs(ballN) * scale <= TRAP_SPEED) {
-    // A pixel-slow turn, or a figure that has just stopped, keeps the ball with
-    // the body instead of letting it roll away. The turn uses the same linear
-    // mouse travel as a slide: one count moves the ball the same distance.
-    ball.vx = fromRod(moveA[rod] * LEG_LENGTH * ratio);
-    ball.vy = slide;
-  } else if (approach < 0) {
-    if (spinN > 0 && footSpeed >= TRAP_SPEED) {
-      const angle = poseA[rod] + moveA[rod] * t;
-      if (cos(angle) > cos(SMALL_TILT) && footSpeed < SHOT_MIN_SPEED) {
-        // A small tilt and a slight touch give the ball the same linear mouse
-        // travel as a slide. A faster swing still shoots.
-        ball.vx = fromRod(moveA[rod] * LEG_LENGTH * ratio);
-        ball.vy = slide;
-      } else {
-        // A harder swing leaves along the contact, so a corner sends the ball
-        // that way and a flat foot sends it straight on. Speed follows the foot.
-        // Shot speed stays in the 20 m/s world, then the tick scales it back.
-        const footVx = moveA[rod] >= 0 ? footSpeed : -footSpeed;
-        let out = footVx * nx + slideReal * ny;
-        if (out < 0) out = 0;
-        ball.vx = out * nx;
-        ball.vy = out * ny + slideReal;
-      }
-      recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
-    } else {
-      // A foot that is only sliding carries the ball at the slide speed. A bounce
-      // would send a slow pass off faster than the mouse that made it. A ball that
-      // flies into a still or sliding foot faster than trap speed still rebounds.
-      const incomingX = ball.vx;
-      const bounce =
-        -approach * scale > TRAP_SPEED && ballN * scale < -TRAP_SPEED ? FOOT_BOUNCE : 0;
-      const push = (-(1 + bounce) * approach) / h;
-      ball.vx += push * ux;
-      ball.vy += push * uy;
-      const spinAlong = fromRod(contact.spinX * moveA[rod] * ratio);
-      const slip = (slide - ball.vy) * ux - (spinAlong - ball.vx) * uy;
-      const grip = clamp(slip * FOOT_GRIP, -FOOT_FRICTION * push, FOOT_FRICTION * push);
-      ball.vx -= grip * uy;
-      ball.vy += grip * ux;
-      const footN = slide * ny;
-      const afterN = ball.vx * nx + ball.vy * ny;
-      if (footN > afterN) {
-        ball.vx += (footN - afterN) * nx;
-        ball.vy += (footN - afterN) * ny;
-      }
-      // Sliding into a ball on the leg carries it along the rod. The corner may
-      // add a little speed across the table, but not a shot's worth.
-      if (Math.abs(slideReal) >= TRAP_SPEED) {
-        const squirt = 0.25 * Math.abs(slide);
-        if (Math.abs(incomingX) <= squirt) {
-          if (ball.vx > squirt) ball.vx = squirt;
-          if (ball.vx < -squirt) ball.vx = -squirt;
-        }
-      }
+  const { nx, ny, nz } = contact;
+  // Contact-point velocity stays in real millimetres. The tick scales the
+  // resulting ball speed into the chosen max-speed range afterwards.
+  const cvx = contact.spinX * moveA[rod] * ratio;
+  const cvy = moveY[rod] * ratio;
+  const cvz = contact.spinZ * moveA[rod] * ratio;
+  let rvx = ball.vx - cvx;
+  let rvy = ball.vy - cvy;
+  let rvz = -cvz;
+  const approach = rvx * nx + rvy * ny + rvz * nz;
+  if (approach < 0) {
+    const push = -(1 + FOOT_BOUNCE) * approach;
+    ball.vx += push * nx;
+    ball.vy += push * ny;
+    rvx = ball.vx - cvx;
+    rvy = ball.vy - cvy;
+    rvz = -cvz;
+    const closing = rvx * nx + rvy * ny + rvz * nz;
+    const tx = rvx - closing * nx;
+    const ty = rvy - closing * ny;
+    const tz = rvz - closing * nz;
+    const slip = sqrt(tx * tx + ty * ty + tz * tz);
+    if (slip > 1e-8) {
+      const grip = Math.min(slip, FOOT_FRICTION * push);
+      ball.vx -= (grip * tx) / slip;
+      ball.vy -= (grip * ty) / slip;
     }
+    recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
   }
   if (contact.gap < 0) {
+    const flat = sqrt(nx * nx + ny * ny);
+    const h = flat < PIN_NORMAL ? PIN_NORMAL : flat;
+    const ux = flat > 0 ? nx / flat : 1;
+    const uy = flat > 0 ? ny / flat : 0;
     ball.x -= (contact.gap / h) * ux;
     ball.y -= (contact.gap / h) * uy;
-  }
-}
-
-/** Gap from the ball to one figure at a pose. Overwrites the shared contact. */
-function gapAt(rod: number, angle: number, figY: number, bx: number, by: number): number {
-  figureContact(bx - RODS[rod].x, by - figY, sin(angle), cos(angle), contact);
-  return contact.gap;
-}
-
-function figureY(rod: number, i: number): number {
-  const { count, spacing } = RODS[rod];
-  return poseY[rod] + moveY[rod] + (i - (count - 1) / 2) * spacing;
-}
-
-/** Furthest the ball centre can sit from the rod and still touch this pose, in mm. */
-function poseReach(rod: number, angle: number, figY: number, sign: number): number {
-  let lo = 0;
-  let hi = REACH + BALL_R;
-  for (let n = 0; n < 20; n++) {
-    const mid = (lo + hi) / 2;
-    if (gapAt(rod, angle, figY, RODS[rod].x + sign * mid, ball.y) <= TOUCH) lo = mid;
-    else hi = mid;
-  }
-  return lo;
-}
-
-/** True when turning on from this angle still meets the ball. */
-function touchesAhead(rod: number, angle: number, dir: number, figY: number): boolean {
-  const stepA = PI / 360;
-  for (let k = 1; k <= 160; k++) {
-    if (gapAt(rod, angle + dir * k * stepA, figY, ball.x, ball.y) <= TOUCH) return true;
-  }
-  return false;
-}
-
-/**
- * A gentle turn controls the ball only while the figure can still touch it.
- * The loss angle is where that contact ends. Past it the ball is left at the
- * last place the body could reach, and it is not kicked further out.
- */
-function releaseLostRange(): void {
-  const ratio = getTune().mouseBall;
-  const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy) * ballScale();
-  if (speed >= SHOT_MIN_SPEED) return;
-
-  for (let rod = 0; rod < ROD_COUNT; rod++) {
-    if (moveA[rod] === 0) continue;
-    const footSpeed = Math.abs(moveA[rod]) * LEG_LENGTH * ratio;
-    if (footSpeed >= SHOT_MIN_SPEED) continue;
-    if (!canReach(rod, 4)) continue;
-    const angle = poseA[rod] + moveA[rod];
-    const dir = moveA[rod] > 0 ? 1 : -1;
-    const sign = ball.x >= RODS[rod].x ? 1 : -1;
-    if (sign * ball.vx <= 0) continue;
-
-    for (let i = 0; i < RODS[rod].count; i++) {
-      if (!figureInScope(rod, i)) continue;
-      const figY = figureY(rod, i);
-      const gap = gapAt(rod, angle, figY, ball.x, ball.y);
-      if (gap <= TOUCH || gap >= 3) continue;
-
-      if (touchesAhead(rod, angle, dir, figY)) {
-        // The ball slipped off this pose, but a further turn can still touch it.
-        const reach = poseReach(rod, angle, figY, sign);
-        if (reach <= 0) continue;
-        // Stay a hair inside the pose, so the next tick still counts as a touch.
-        ball.x = RODS[rod].x + sign * Math.max(0, reach - TOUCH);
-        touchFigure(rod, i, 1);
-        ball.vx = fromRod(moveA[rod] * LEG_LENGTH * ratio);
-        return;
-      }
-
-      // This turn has passed every pose that can touch the ball.
-      let far = 0;
-      const stepA = PI / 180;
-      for (let k = -30; k <= 80; k++) {
-        const reach = poseReach(rod, k * stepA, figY, sign);
-        if (reach > far) far = reach;
-      }
-      // No pose reaches this height, so the ball left beside the figure.
-      // Pulling it onto the rod would jump it across the table.
-      if (far <= 0) continue;
-      const out = sign * (ball.x - RODS[rod].x);
-      // Leave the ball inside the range, so a later swing can still meet it.
-      const kept = Math.max(0, far - TOUCH);
-      if (out > kept) ball.x = RODS[rod].x + sign * kept;
-      ball.vx = 0;
-      return;
-    }
   }
 }
 
@@ -443,16 +285,14 @@ function safeAdvance(t: number): number {
       if (!figureInScope(rod, i)) continue;
       touchFigure(rod, i, t);
       const ratio = getTune().mouseBall;
-      const scale = getTune().maxSpeed / DEFAULT_TUNE.maxSpeed;
-      const along = ball.vx * scale * contact.nx + (ball.vy * scale - moveY[rod] * ratio) * contact.ny;
+      const along = ball.vx * contact.nx + (ball.vy - moveY[rod] * ratio) * contact.ny;
       const closing = Math.max(0, -along) + Math.abs(moveA[rod] * ratio) * REACH;
       if (closing > 0) advance = Math.min(advance, contact.gap / closing);
     }
   }
   for (let wall = 0; wall < WALL_COUNT; wall++) {
     wallContact(wall, ball.x, ball.y, contact);
-    const scale = getTune().maxSpeed / DEFAULT_TUNE.maxSpeed;
-    const closing = -(ball.vx * scale * contact.nx + ball.vy * scale * contact.ny);
+    const closing = -(ball.vx * contact.nx + ball.vy * contact.ny);
     if (closing > 0) advance = Math.min(advance, contact.gap / closing);
   }
   return Math.min(Math.max(advance, MIN_ADVANCE), 1 - t);
@@ -461,11 +301,8 @@ function safeAdvance(t: number): number {
 function moveBall(s: SimState): void {
   ball.x = toMm(s[S.ballX]);
   ball.y = toMm(s[S.ballY]);
-  // Stored speed is already scaled into the chosen range. Physics runs in the
-  // default 0 to 20 m/s world, then the result is scaled back.
-  const scale = getTune().maxSpeed / DEFAULT_TUNE.maxSpeed;
-  ball.vx = toMm(s[S.ballVX]) / scale;
-  ball.vy = toMm(s[S.ballVY]) / scale;
+  ball.vx = toMm(s[S.ballVX]);
+  ball.vy = toMm(s[S.ballVY]);
 
   let t = 0;
   let prevT = 0;
@@ -478,7 +315,7 @@ function moveBall(s: SimState): void {
     for (let rod = 0; rod < ROD_COUNT; rod++) {
       if (!canReach(rod, 0)) continue;
       for (let i = 0; i < RODS[rod].count; i++) {
-        if (figureInScope(rod, i)) resolveFigure(s, rod, i, t, prevT);
+        if (figureInScope(rod, i)) resolveFigure(s, rod, i, t);
       }
     }
     for (let wall = 0; wall < WALL_COUNT; wall++) resolveWall(wall);
@@ -494,7 +331,7 @@ function moveBall(s: SimState): void {
     }
 
     const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
-    const maxSpeed = BALL_MAX_SPEED;
+    const maxSpeed = Math.min(BALL_MAX_SPEED, (getTune().maxSpeed * 1000) / TICK_RATE);
     if (speed > maxSpeed) {
       ball.vx *= maxSpeed / speed;
       ball.vy *= maxSpeed / speed;
@@ -505,9 +342,8 @@ function moveBall(s: SimState): void {
     prevX = ball.x;
     prevY = ball.y;
     const advance = safeAdvance(t);
-    // Contacts stay in the 0 to 20 world. The ball itself travels at the scaled speed.
-    ball.x += ball.vx * scale * advance;
-    ball.y += ball.vy * scale * advance;
+    ball.x += ball.vx * advance;
+    ball.y += ball.vy * advance;
     // Land on 1 exactly instead of leaving a rounding remainder.
     t = advance === 1 - t ? 1 : t + advance;
   }
@@ -519,7 +355,6 @@ function moveBall(s: SimState): void {
   }
   const placedX = ball.x;
   const placedY = ball.y;
-  releaseLostRange();
   keepOnTable();
   if (ball.x !== placedX || ball.y !== placedY) separateOverlap();
 
@@ -533,11 +368,10 @@ function moveBall(s: SimState): void {
 
   s[S.ballX] = toUnits(ball.x);
   s[S.ballY] = toUnits(ball.y);
-  const outScale = getTune().maxSpeed / DEFAULT_TUNE.maxSpeed;
-  let vx = ball.vx * outScale;
-  let vy = ball.vy * outScale;
+  let vx = ball.vx;
+  let vy = ball.vy;
   const scaled = sqrt(vx * vx + vy * vy);
-  const cap = (getTune().maxSpeed * 1000) / TICK_RATE;
+  const cap = Math.min(BALL_MAX_SPEED, (getTune().maxSpeed * 1000) / TICK_RATE);
   if (scaled > cap) {
     vx *= cap / scaled;
     vy *= cap / scaled;

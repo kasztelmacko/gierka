@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 17;
+export const PHYSICS_VERSION = 18;
 
 export const TICK_RATE = 240;
 
@@ -104,12 +104,9 @@ export const WALL_SPEED_KEEP = 0.94;
 /** The back of the goal catches the ball, so a goal does not roll out again. */
 export const GOAL_BACK_BOUNCE = 0.05;
 export const FOOT_BOUNCE = 0.35;
-/** Below this approach speed a foot traps the ball instead of bouncing it. */
-export const TRAP_SPEED = perTick(200);
-/** Share of the foot's sideways speed the ball picks up, and its friction limit. */
-export const FOOT_GRIP = 0.4;
+/** Coulomb friction limit as a share of the normal impulse. */
 export const FOOT_FRICTION = 0.3;
-/** Contacts steeper than this (horizontal part of the normal) pin the ball. */
+/** Smallest horizontal share used when pushing an overlapping ball out of a figure. */
 export const PIN_NORMAL = 0.45;
 
 export const SHOT_MIN_SPEED = perTick(1500);

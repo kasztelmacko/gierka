@@ -149,13 +149,17 @@ export class Game {
     this.input.fill(0);
     this.sampleControls(this.clock);
     this.before.set(this.state);
+    const wasVx = this.state[S.ballVX];
+    const wasVy = this.state[S.ballVY];
+    const gapBefore = figureGap(this.state, LAB_SCOPE);
     step(this.state, this.input, LAB_SCOPE);
     if (this.vectorMode) {
       const hit = pinBall(this.state);
       if (hit.vx !== 0 || hit.vy !== 0) this.onHit(hit.vx, hit.vy);
     } else if (
-      (this.state[S.ballVX] !== 0 || this.state[S.ballVY] !== 0) &&
-      figureGap(this.state, LAB_SCOPE) <= 0.02
+      gapBefore < 8 &&
+      (this.state[S.ballVX] !== wasVx || this.state[S.ballVY] !== wasVy) &&
+      (this.state[S.ballVX] !== 0 || this.state[S.ballVY] !== 0)
     ) {
       this.onHit(this.state[S.ballVX], this.state[S.ballVY]);
     }

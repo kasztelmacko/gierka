@@ -132,7 +132,7 @@ test('turning the figure onto the line changes the predicted path', () => {
   state[b + R.target] = degToAngle(40);
   const blocked = predictPath(state, toUnits(4), 0);
   expect(Math.max(...blocked.map((point) => point[0]))).toBeLessThan(250);
-  expect(blocked[blocked.length - 1][0]).toBeLessThan(200);
+  expect(blocked[blocked.length - 1][0]).toBeLessThan(clear[clear.length - 1][0] - 20);
 });
 
 test('a mouse stroke reports the distance and the time it took', () => {

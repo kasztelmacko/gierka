@@ -32,18 +32,12 @@ moving it left and right turns it: pull left, flick right. No mouse button is ne
 
 The rod picked before keeps its place, so you can lift attack, pick midfield and
 shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
-for, so it follows the mouse closely. A foot that is only sliding carries the ball
-at that same speed, so a slow pass stays slow. One mouse count moves the ball the
-same distance up, down, left or right. A turn gives the ball that same mouse
-travel, the same way a slide does, instead of the slower speed of the touching
-point on the rotating body. A pixel-slow turn keeps the ball with the
-figure instead of kicking it away. On a small tilt, a slight touch passes that
-same mouse travel to the ball. At the end of the body's range the
-figure loses contact and leaves the ball where it can still be reached, instead
-of kicking it further out. Sliding with the ball on the leg carries
-it along the rod and adds only a little speed the other way. A hit on the corner
-of the leg sends the ball toward that corner. A rod can turn a full 360 degrees in one
-swing, including past the top. A wall takes a little speed off the ball.
+for, so it follows the mouse closely. The figure hits the ball as a solid body:
+the contact direction and the relative speed set the impulse, and the ball then
+rolls on its own. A hit on the side, the corner, or the front can all send the
+ball away. Holding the figure against the ball does not drag it along. A rod can
+turn a full 360 degrees in one swing, including past the top. A wall takes a
+little speed off the ball.
 
 This branch is a measurement setup: one row and one figure. A hit draws the
 velocity and a line that shows where that ball would roll and bounce, including
@@ -54,8 +48,8 @@ the hit moves the ball and the same line follows the rolling ball. Arrow keys mo
 current mouse speed, the distance of the current stroke, and how long that
 stroke has taken. At a hit it also keeps the mouse speed, distance, and time
 from that stroke. The menu has a sensitivity slider and a Mouse DPI field. `D`
-opens the dev center, where Max ball speed scales every ball speed into a range
-from 0 up to the chosen top. The default range is 0 to 10 m/s.
+opens the dev center, where Max ball speed caps the ball. The default cap is
+10 m/s.
 
 ## How it works
 
