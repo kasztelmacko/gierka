@@ -6,8 +6,6 @@ import {
   FIELD_HALF_X,
   BALL_MAX_SPEED,
   FOOT_BOUNCE,
-  FOOT_FRICTION,
-  FOOT_GRIP,
   FOOT_HALF_THICKNESS,
   GOAL_BACK_BOUNCE,
   GOAL_DRAG,
@@ -192,12 +190,12 @@ function resolveFigure(
   const approach = ball.vx * nx + (ball.vy - slide) * ny - spinN;
   const footSpeed = Math.abs(moveA[rod]) * LEG_LENGTH * ratio;
   const ballN = ball.vx * nx + ball.vy * ny;
-  const slowDrive = footSpeed < TRAP_SPEED && Math.abs(slide) < TRAP_SPEED;
-  if (slowDrive && Math.abs(ballN) <= TRAP_SPEED) {
-    // A pixel-slow turn, or a figure that has just stopped, keeps the ball with
-    // the body instead of letting it roll away.
+  const sliding = Math.abs(slide) >= TRAP_SPEED;
+  const slowFoot = footSpeed < TRAP_SPEED;
+  if (slowFoot && !sliding && Math.abs(ballN) <= TRAP_SPEED) {
+    // A pixel-slow turn, or a figure that has just stopped, keeps a slow ball.
+    // A slide does not carry the ball along the rod.
     ball.vx = contact.spinX * moveA[rod] * ratio;
-    ball.vy = slide;
   } else if (approach < 0) {
     if (spinN > 0 && footSpeed >= TRAP_SPEED) {
       const angle = poseA[rod] + moveA[rod] * t;
@@ -205,44 +203,27 @@ function resolveFigure(
         // A small tilt and a slight touch transfer the speed of the point that
         // meets the ball. A faster swing still shoots.
         ball.vx = contact.spinX * moveA[rod] * ratio;
-        ball.vy = slide;
       } else {
         // A harder swing leaves along the contact, so a corner sends the ball
         // that way and a flat foot sends it straight on. Speed follows the foot.
         const footVx = moveA[rod] >= 0 ? footSpeed : -footSpeed;
-        let out = footVx * nx + slide * ny;
+        let out = footVx * nx;
         if (out < 0) out = 0;
         ball.vx = out * nx;
-        ball.vy = out * ny + slide;
+        ball.vy = out * ny;
       }
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
-    } else {
-      // A foot that is only sliding carries the ball at the slide speed. A bounce
-      // would send a slow pass off faster than the mouse that made it. A ball that
-      // flies into a still or sliding foot faster than trap speed still rebounds.
-      const incomingX = ball.vx;
-      const bounce = -approach > TRAP_SPEED && ballN < -TRAP_SPEED ? FOOT_BOUNCE : 0;
-      const push = (-(1 + bounce) * approach) / h;
+    } else if (ballN < -TRAP_SPEED) {
+      // A ball that flies into a foot faster than trap speed rebounds.
+      const push = (-(1 + FOOT_BOUNCE) * approach) / h;
       ball.vx += push * ux;
       ball.vy += push * uy;
-      const slip = (slide - ball.vy) * ux - (contact.spinX * moveA[rod] * ratio - ball.vx) * uy;
-      const grip = clamp(slip * FOOT_GRIP, -FOOT_FRICTION * push, FOOT_FRICTION * push);
-      ball.vx -= grip * uy;
-      ball.vy += grip * ux;
-      const footN = slide * ny;
-      const afterN = ball.vx * nx + ball.vy * ny;
-      if (footN > afterN) {
-        ball.vx += (footN - afterN) * nx;
-        ball.vy += (footN - afterN) * ny;
-      }
-      // Sliding into a ball on the leg carries it along the rod. The corner may
-      // add a little speed across the table, but not a shot's worth.
-      if (Math.abs(slide) >= TRAP_SPEED) {
-        const squirt = 0.25 * Math.abs(slide);
-        if (Math.abs(incomingX) <= squirt) {
-          if (ball.vx > squirt) ball.vx = squirt;
-          if (ball.vx < -squirt) ball.vx = -squirt;
-        }
+    } else {
+      // A slow ball is trapped. The slide does not add its own speed.
+      const vn = ball.vx * nx + ball.vy * ny;
+      if (vn < 0) {
+        ball.vx -= vn * nx;
+        ball.vy -= vn * ny;
       }
     }
   }

@@ -32,16 +32,17 @@ moving it left and right turns it: pull left, flick right. No mouse button is ne
 
 The rod picked before keeps its place, so you can lift attack, pick midfield and
 shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
-for, so it follows the mouse closely. A foot that is only sliding carries the ball
-at that same speed, so a slow pass stays slow. One mouse count moves the ball the
-same distance up, down, left or right. A pixel-slow turn keeps the ball with the
-figure instead of kicking it away. On a small tilt, a slight touch passes the
-speed of the touching point to the ball. At the end of the body's range the
-figure loses contact and leaves the ball where it can still be reached, instead
-of kicking it further out. Sliding with the ball on the leg carries
-it along the rod and adds only a little speed the other way. A hit on the corner
-of the leg sends the ball toward that corner. A rod can turn a full 360 degrees in one
-swing, including past the top. A wall takes a little speed off the ball.
+for, so it follows the mouse closely. Sliding the rod does not carry the ball and
+does not give it speed, even when the figure is tilted or the ball is on the
+corner of the leg. Ball speed comes from turning the rod. One mouse count moves
+the foot the same distance up, down, left or right. A pixel-slow turn keeps the
+ball with the figure instead of kicking it away. On a small tilt, a slight touch
+passes the speed of the touching point to the ball. At the end of the body's
+range the figure loses contact and leaves the ball where it can still be reached,
+instead of kicking it further out. A hit on the corner of the leg sends the ball
+toward that corner. A foot pressed on top of the ball can still pin it and drag
+it. A rod can turn a full 360 degrees in one swing, including past the top. A
+wall takes a little speed off the ball.
 
 This branch is a measurement setup: one row, one figure, and a ball that stays
 still. Arrow keys move the ball around the field. When the figure hits the ball,
