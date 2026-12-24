@@ -590,7 +590,7 @@ function updateGoal(s: SimState): void {
 export interface StepScope {
   readonly rod: number;
   readonly figure?: number;
-  /** False lets the ball pass every figure, so a preview can show wall bounces. */
+  /** False lets the ball pass every figure. */
   readonly figures?: boolean;
 }
 

@@ -165,6 +165,21 @@ let hitMouse = 0;
 let hitStrokeMm = 0;
 let hitStrokeMs = 0;
 let awaitingHit = true;
+let pathVx = 0;
+let pathVy = 0;
+let pathOn = false;
+
+function clearHitPath(): void {
+  pathVx = 0;
+  pathVy = 0;
+  pathOn = false;
+  scene.clearPath();
+}
+
+function refreshHitPath(): void {
+  if (!pathOn || !game.vectorMode) return;
+  scene.showPath(predictPath(game.state, pathVx, pathVy));
+}
 
 game.onTick = (state) => {
   scene.pushTrail(state);
@@ -191,8 +206,12 @@ game.onHit = (vx, vy) => {
   hitStrokeMm = stroke.mm;
   hitStrokeMs = stroke.ms;
   scene.showHit(toMm(vx), toMm(vy), speed);
-  if (game.vectorMode) scene.showPath(predictPath(game.state, vx, vy));
-  else scene.clearPath();
+  if (game.vectorMode) {
+    pathVx = vx;
+    pathVy = vy;
+    pathOn = true;
+    refreshHitPath();
+  } else clearHitPath();
 };
 game.onPlaced = (state) => {
   scene.resetTrail(state);
@@ -202,7 +221,7 @@ game.onPlaced = (state) => {
   hitStrokeMs = 0;
   awaitingHit = true;
   scene.showHit(0, 0, 0);
-  scene.clearPath();
+  clearHitPath();
 };
 scene.setGraphics(settings.graphics);
 scene.resetTrail(game.state);
@@ -285,7 +304,7 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
       hitSpeed = 0;
       awaitingHit = true;
       scene.showHit(0, 0, 0);
-      scene.clearPath();
+      clearHitPath();
       toast(game.vectorMode ? 'Vector mode' : 'Kick mode');
     },
   },
@@ -473,7 +492,7 @@ function nudgeFromArrow(code: string): void {
   game.nudgeBall(x * px.x, y * px.y);
   hitSpeed = 0;
   scene.showHit(0, 0, 0);
-  scene.clearPath();
+  clearHitPath();
 }
 
 document.addEventListener('keydown', (event) => {
@@ -520,6 +539,7 @@ function frame(): void {
   const alpha = game.advance(performance.now());
   scene.setHeld(controls.held());
   scene.render(game.before, game.state, alpha);
+  refreshHitPath();
   updateReadout();
   requestAnimationFrame(frame);
 }

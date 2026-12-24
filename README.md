@@ -47,7 +47,9 @@ swing, including past the top. A wall takes a little speed off the ball.
 
 This branch is a measurement setup: one row and one figure. In vector mode the
 ball stays still, a hit draws the velocity it would have had, and a line shows
-where that ball would roll and bounce. `V` switches to kick mode, where the hit
+where that ball would roll and bounce, including off the figure. The line
+updates when the figure slides or turns, so a body that later sits in the way
+blocks the shot and a body that moves aside lets it through. `V` switches to kick mode, where the hit
 moves the ball. Arrow keys move the ball one pixel. The top left shows the
 current mouse speed, the distance of the current stroke, and how long that
 stroke has taken. At a hit it also keeps the mouse speed, distance, and time

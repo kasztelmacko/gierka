@@ -502,7 +502,7 @@ export class TableScene {
     for (let i = 0; i < TRAIL_POINTS; i++) this.pushTrail(s);
   }
 
-  /** Draws where the ball would go, including wall bounces. Points are mm. */
+  /** Draws where the ball would go, including wall and figure bounces. Points are mm. */
   showPath(points: readonly (readonly [number, number])[]): void {
     const count = Math.min(points.length, PATH_POINTS);
     const attribute = this.path.geometry.getAttribute('position') as THREE.BufferAttribute;

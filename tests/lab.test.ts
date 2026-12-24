@@ -5,8 +5,11 @@ import {
   BALL_R,
   createInput,
   createState,
+  degToAngle,
   FIELD_HALF_X,
   I,
+  R,
+  rodBase,
   S,
   SLIDE_INPUT_ONE,
   SPIN_INPUT_SHIFT,
@@ -78,6 +81,47 @@ test('a predicted path turns back after a wall', () => {
   const peak = Math.max(...ys);
   expect(peak).toBeGreaterThan(310);
   expect(ys[ys.length - 1]).toBeLessThan(peak - 5);
+});
+
+test('a predicted path turns back at the figure in its way', () => {
+  const state = createState(labLayout());
+  state[S.ballX] = state[S.spotX] = toUnits(160);
+  state[S.ballY] = state[S.spotY] = toUnits(0);
+  const path = predictPath(state, toUnits(8), 0);
+  const xs = path.map((point) => point[0]);
+  expect(Math.max(...xs)).toBeLessThan(210);
+  expect(xs[xs.length - 1]).toBeLessThan(160);
+});
+
+test('a predicted path passes a figure that is beside the line', () => {
+  const state = createState(labLayout());
+  state[S.ballX] = state[S.spotX] = toUnits(160);
+  state[S.ballY] = state[S.spotY] = toUnits(80);
+  const path = predictPath(state, toUnits(8), 0);
+  expect(Math.max(...path.map((point) => point[0]))).toBeGreaterThan(400);
+});
+
+test('sliding the figure onto the line changes the predicted path', () => {
+  const state = createState(labLayout());
+  state[S.ballX] = state[S.spotX] = toUnits(160);
+  state[S.ballY] = state[S.spotY] = toUnits(80);
+  const clear = predictPath(state, toUnits(8), 0);
+  expect(Math.max(...clear.map((point) => point[0]))).toBeGreaterThan(400);
+  state[rodBase(LAB_ROD) + R.y] = toUnits(80);
+  const blocked = predictPath(state, toUnits(8), 0);
+  expect(Math.max(...blocked.map((point) => point[0]))).toBeLessThan(210);
+});
+
+test('turning the figure onto the line changes the predicted path', () => {
+  const state = createState(labLayout());
+  const clear = predictPath(state, toUnits(4), 0);
+  expect(Math.max(...clear.map((point) => point[0]))).toBeGreaterThan(400);
+  const b = rodBase(LAB_ROD);
+  state[b + R.angle] = degToAngle(40);
+  state[b + R.target] = degToAngle(40);
+  const blocked = predictPath(state, toUnits(4), 0);
+  expect(Math.max(...blocked.map((point) => point[0]))).toBeLessThan(250);
+  expect(blocked[blocked.length - 1][0]).toBeLessThan(200);
 });
 
 test('a mouse stroke reports the distance and the time it took', () => {
