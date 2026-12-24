@@ -36,13 +36,6 @@ export interface SampleContext {
 const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 const SHIFT = ['ShiftLeft', 'ShiftRight'];
 
-export const KEY_HELP = [
-  ['1 2 3 4', 'pick keeper, defence, midfield, attack'],
-  ['Mouse up / down', 'slide the picked rod'],
-  ['Mouse left / right', 'turn the picked rod'],
-  ['Shift', 'hold: the previous rod moves along'],
-] as const;
-
 /** Collects the mouse counts meant for one rod and hands them out as whole units. */
 class Accumulator {
   private counts = 0;

@@ -30,7 +30,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 const settings = loadSettings();
 settings.team = 0;
-settings.situation = 0;
 
 const canvas = $<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
@@ -232,15 +231,10 @@ game.onPlaced = (state) => {
   scene.showHit(0, 0, 0);
   clearHitPath();
 };
-scene.setGraphics(settings.graphics);
 scene.resetTrail(game.state);
 
 const mouseVelocity = new MouseVelocity();
 const mouseStroke = new MouseStroke();
-
-function mouseSpeedNow(now: number): number {
-  return mouseVelocity.speed(now);
-}
 
 function noteMouse(dx: number, dy: number, t: number): void {
   mouseVelocity.sample({ x: dx, y: dy }, t, settings.mouseDpi);
@@ -254,7 +248,7 @@ function updateReadout(): void {
   const stroke = mouseStroke.read(now, settings.mouseDpi);
   $('r-mode').textContent = game.vectorMode ? 'vector' : 'kick';
   $('r-ball').textContent = hitSpeed > 0 ? `${hitSpeed.toFixed(2)} m/s` : 'none yet';
-  $('r-mouse-speed').textContent = `${mouseSpeedNow(now).toFixed(2)} m/s`;
+  $('r-mouse-speed').textContent = `${mouseVelocity.speed(now).toFixed(2)} m/s`;
   $('r-mouse-dist').textContent = `${stroke.mm.toFixed(1)} mm`;
   $('r-mouse-time').textContent = `${stroke.ms.toFixed(0)} ms`;
   $('r-flick').textContent = `${flickPeak.toFixed(1)} m/s`;
@@ -321,55 +315,6 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
 
 // ---------------------------------------------------------------- menu
 
-function choices<T>(
-  id: string,
-  options: readonly (readonly [value: T, label: string])[],
-  current: () => T,
-  choose: (value: T) => void,
-): () => void {
-  const buttons = options.map(([value, label]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.addEventListener('click', () => {
-      choose(value);
-      refresh();
-    });
-    return button;
-  });
-  $(id).replaceChildren(...buttons);
-  return () =>
-    buttons.forEach((button, i) =>
-      button.setAttribute('aria-pressed', String(options[i][0] === current())),
-    );
-}
-
-const refreshChoices = [
-  choices(
-    'choose-graphics',
-    [
-      ['full', 'Full'],
-      ['fast', 'Fast'],
-    ] as const,
-    () => settings.graphics,
-    (level) => {
-      settings.graphics = level;
-      scene.setGraphics(level);
-    },
-  ),
-  choices(
-    'choose-mouse',
-    [
-      [true, 'Off'],
-      [false, 'On'],
-    ] as const,
-    () => settings.mouseRaw,
-    (raw) => {
-      settings.mouseRaw = raw;
-    },
-  ),
-];
-
 function rows(pairs: readonly (readonly [string, string])[]): HTMLElement[] {
   return pairs.map(([key, text]) => {
     const row = document.createElement('div');
@@ -383,7 +328,6 @@ function rows(pairs: readonly (readonly [string, string])[]): HTMLElement[] {
 }
 
 function refresh(): void {
-  for (const update of refreshChoices) update();
   $('help').hidden = !settings.help;
   refreshSensitivity();
   refreshDev();
@@ -397,9 +341,7 @@ function refresh(): void {
   );
   $('help-common').replaceChildren(
     ...rows(
-      Object.values(ACTIONS)
-        .filter((a) => a.text)
-        .map((a) => [a.key, a.text] as const),
+      Object.values(ACTIONS).map((a) => [a.key, a.text] as const),
     ),
     ...rows([['Esc', 'menu / play']]),
   );
@@ -416,11 +358,6 @@ $('open-dev').addEventListener('click', () => {
 
 /** Asks for movement without the system's acceleration, and settles for normal movement. */
 async function captureMouse(): Promise<void> {
-  if (!settings.mouseRaw) {
-    await canvas.requestPointerLock();
-    $('r-mouse').textContent = 'system acceleration';
-    return;
-  }
   // A browser that does not know the option ignores it silently, but then never reads it.
   let known = false;
   const options = {

@@ -3,8 +3,6 @@ import { I, type TickInput } from './input.ts';
 import { clamp, round } from './math.ts';
 import { R, rodBase, S, type SimState, toMm } from './state.ts';
 
-export type OpponentMode = 'still' | 'pattern';
-
 const PERIOD = 480;
 
 /**

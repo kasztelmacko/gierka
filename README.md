@@ -14,9 +14,8 @@ bun dev        # http://localhost:3000, set PORT to change it
 
 `bun run start` serves the optimised build. `bun test` and `bun run typecheck` check the code.
 
-Mouse acceleration is off by default, which needs Chrome or Edge on Windows or
-macOS. Turn it on in the menu to use the system's mouse acceleration. The readout
-says which one the game got.
+Mouse acceleration stays off. That needs Chrome or Edge on Windows or macOS.
+The readout says whether the game got raw movement.
 
 ## Controls
 

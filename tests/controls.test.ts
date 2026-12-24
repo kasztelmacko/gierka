@@ -245,10 +245,11 @@ describe('saved settings', () => {
       );
       expect(settings).not.toHaveProperty('scheme');
       expect(settings).not.toHaveProperty('rowAcceleration');
+      expect(settings).not.toHaveProperty('graphics');
+      expect(settings).not.toHaveProperty('mouseRaw');
       expect(settings).toMatchObject({
         team: 1,
         mouseMm: 0.15,
-        mouseRaw: true,
       });
     }
   });

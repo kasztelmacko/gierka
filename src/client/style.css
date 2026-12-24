@@ -42,41 +42,6 @@ body {
   pointer-events: none;
 }
 
-#score {
-  position: fixed;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 6px 18px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
-#score strong {
-  font-size: 24px;
-}
-
-.team {
-  min-width: 88px;
-  font-size: 14px;
-  color: var(--dim);
-}
-
-.team.black {
-  text-align: right;
-}
-
-.team.me {
-  color: var(--ink);
-  font-weight: 700;
-}
-
 #readout {
   left: 10px;
   top: 10px;
@@ -92,22 +57,6 @@ body {
 
 #readout dt {
   width: 58px;
-  color: var(--dim);
-}
-
-.slider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.slider input {
-  flex: 1;
-}
-
-.slider output {
-  min-width: 118px;
-  font-variant-numeric: tabular-nums;
   color: var(--dim);
 }
 
@@ -226,18 +175,6 @@ legend {
   color: var(--dim);
 }
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 28px;
-}
-
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 button {
   font: inherit;
   color: inherit;
@@ -256,11 +193,6 @@ button:focus-visible,
 input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: #24381a;
 }
 
 #play {
@@ -294,6 +226,12 @@ button:disabled {
   align-items: center;
   gap: 14px;
   font-size: 14px;
+}
+
+.slider output {
+  min-width: 118px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
 }
 
 .slider input {

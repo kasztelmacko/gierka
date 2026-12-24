@@ -129,11 +129,6 @@ export class Game {
     this.place(this.situation);
   }
 
-  clearScore(): void {
-    this.state[S.scoreBlack] = this.state[S.scoreGreen] = 0;
-    this.resetSituation();
-  }
-
   /** Runs every tick that is due and returns how far time is into the next one, 0 to 1. */
   advance(now: number): number {
     if (!this.running) return 1;

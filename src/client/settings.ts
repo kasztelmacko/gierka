@@ -2,16 +2,11 @@ import type { Team } from '../core/index.ts';
 
 export interface Settings {
   team: Team;
-  situation: number;
-  /** Fast drops shadows and extra resolution, for a higher frame rate on weak GPUs. */
-  graphics: 'full' | 'fast';
   help: boolean;
   /** Ball travel in mm for one mouse count at the reference DPI. */
   mouseMm: number;
   /** Mouse DPI, so the same hand movement stays the same at any DPI. */
   mouseDpi: number;
-  /** Raw mouse movement, without the system's acceleration. */
-  mouseRaw: boolean;
   /** Top of the ball-speed range, in m/s. */
   maxBallSpeed: number;
 }
@@ -26,12 +21,9 @@ const KEY = 'pilkarzyk-settings';
 
 const DEFAULTS: Settings = {
   team: 0,
-  situation: 0,
-  graphics: 'full',
   help: true,
   mouseMm: 0.15,
   mouseDpi: MOUSE_DPI_DEFAULT,
-  mouseRaw: true,
   maxBallSpeed: 10,
 };
 

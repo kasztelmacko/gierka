@@ -171,6 +171,7 @@ export class TableScene {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene.background = new THREE.Color(0x23272d);
@@ -320,9 +321,8 @@ export class TableScene {
 
     const bar = standard(BAR_COLOR, 0.25, 0.75);
     const wall = FIELD_HALF_Y + RAIL;
-    const nearEnd = wall + travel + 12;
-    const farEnd = wall + travel + 12;
-    const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, nearEnd + farEnd, 16), bar);
+    const barEnd = wall + travel + 12;
+    const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, barEnd * 2, 16), bar);
     barMesh.rotation.x = Math.PI / 2;
     barMesh.castShadow = true;
     spinner.add(barMesh);
@@ -330,7 +330,7 @@ export class TableScene {
     const grip = standard(team === BLACK ? 0x1b1c1f : 0x55c41a, 0.7);
     const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(15, 13, 110, 20), grip);
     gripMesh.rotation.x = Math.PI / 2;
-    gripMesh.position.z = near * (nearEnd + 50);
+    gripMesh.position.z = near * (barEnd + 50);
     gripMesh.castShadow = true;
     spinner.add(gripMesh);
 
@@ -368,12 +368,6 @@ export class TableScene {
     let texture = this.labels.get(key);
     if (!texture) this.labels.set(key, (texture = labelTexture(text, css, selected)));
     return texture;
-  }
-
-  setGraphics(level: 'full' | 'fast'): void {
-    this.sun.castShadow = level === 'full';
-    this.renderer.setPixelRatio(level === 'full' ? Math.min(window.devicePixelRatio, 2) : 1);
-    this.resize();
   }
 
   /** Puts the camera where that team's player stands. */

@@ -226,9 +226,7 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
     const closing = -approach;
     const soft = FOOT_SOFT_SPEED * mouseScale();
     const id = rod * 8 + i;
-    if (closing <= soft && softHit[id]) {
-      // The soft impulse for this figure was already applied this tick.
-    } else {
+    if (closing > soft || !softHit[id]) {
       if (closing <= soft) softHit[id] = 1;
       push = footPush(closing);
       ball.vx += push * nx;
