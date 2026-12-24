@@ -1,15 +1,19 @@
 import { afterEach, expect, test } from 'bun:test';
 import {
   createState,
+  figureGap,
   getTune,
   LEG_LENGTH,
   RAD_PER_UNIT,
   resetTune,
   PHYSICS_VERSION,
+  RODS,
   runReplay,
   S,
   setTune,
   SITUATIONS,
+  SLIDE_INPUT_ONE,
+  SLIDE_MAX,
   step,
   toMm,
 } from '../src/core/index.ts';
@@ -79,6 +83,41 @@ test('a lower max ball speed also slows the ball on the table', () => {
   expect(full).toBeGreaterThan(50);
   expect(scaled).toBeGreaterThan(full * 0.4);
   expect(scaled).toBeLessThan(full * 0.6);
+});
+
+test('a lower max ball speed still lets a slide carry the ball with the rod', () => {
+  setTune({ maxSpeed: 10 });
+  const share = 0.05;
+  const slide = Math.round(share * SLIDE_INPUT_ONE);
+  const s = createState({ ball: [210, 20], rods: { 5: 0 } });
+  let peak = 0;
+  for (let i = 0; i < 16; i++) {
+    step(s, holdRod(5, 0, slide));
+    peak = Math.max(peak, Math.abs(toMm(s[S.ballVY])));
+  }
+  const rodSpeed = share * SLIDE_MAX;
+  expect(peak).toBeGreaterThan(rodSpeed * 0.98);
+  expect(peak).toBeLessThan(rodSpeed * 1.02);
+  expect(Math.abs(toMm(s[S.ballY]) - 20)).toBeGreaterThan(8);
+});
+
+test('a lower max ball speed does not snap the ball onto the rod', () => {
+  setTune({ maxSpeed: 10 });
+  const rod = 5;
+  const scope = { rod, figure: 1 };
+  const s = createState({ ball: [RODS[rod].x + 22, 6], rods: { [rod]: 25 } });
+  let prevX = toMm(s[S.ballX]);
+  let prevY = toMm(s[S.ballY]);
+  for (let i = 0; i < 16; i++) {
+    step(s, holdRod(rod, 400, 400), scope);
+    const x = toMm(s[S.ballX]);
+    const y = toMm(s[S.ballY]);
+    expect(Math.hypot(x - prevX, y - prevY)).toBeLessThan(6);
+    expect(x).toBeGreaterThan(RODS[rod].x + 8);
+    prevX = x;
+    prevY = y;
+  }
+  expect(figureGap(s, scope)).toBeLessThan(3);
 });
 
 test('a recorded tune replays to the same hash', () => {

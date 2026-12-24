@@ -2,7 +2,7 @@
 export interface Tune {
   /** Ball speed taken from the rod, divided by the rod speed. 1 is even. */
   mouseBall: number;
-  /** Top of the ball-speed range, in m/s. The default range is 0 to 20. */
+  /** Top of the ball-speed range, in m/s. 20 is the unscaled physics world. */
   maxSpeed: number;
 }
 

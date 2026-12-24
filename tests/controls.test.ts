@@ -256,6 +256,7 @@ describe('saved settings', () => {
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
     expect(defaults.mouseMm).toBe(0.25);
+    expect(defaults.maxBallSpeed).toBe(10);
     for (const text of ['', '{', 'null', '7', '[]', '{"mouseMm":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }

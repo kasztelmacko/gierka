@@ -127,9 +127,10 @@ function buildDev(): void {
   $('dev-reset').addEventListener('click', () => {
     setSensitivity(0.25);
     const previous = settings.maxBallSpeed;
-    settings.maxBallSpeed = 20;
+    settings.maxBallSpeed = 10;
     resetTune();
-    game.rescaleBall(previous, 20);
+    setTune({ maxSpeed: 10 });
+    game.rescaleBall(previous, 10);
     saveSettings(settings);
     refreshDev();
   });

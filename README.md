@@ -53,7 +53,7 @@ current mouse speed, the distance of the current stroke, and how long that
 stroke has taken. At a hit it also keeps the mouse speed, distance, and time
 from that stroke. The menu has a sensitivity slider and a Mouse DPI field. `D`
 opens the dev center, where Max ball speed scales every ball speed into a range
-from 0 up to the chosen top. The default range is 0 to 20 m/s.
+from 0 up to the chosen top. The default range is 0 to 10 m/s.
 
 ## How it works
 

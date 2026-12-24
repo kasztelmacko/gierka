@@ -32,7 +32,7 @@ const DEFAULTS: Settings = {
   mouseMm: 0.25,
   mouseDpi: MOUSE_DPI_DEFAULT,
   mouseRaw: true,
-  maxBallSpeed: 20,
+  maxBallSpeed: 10,
 };
 
 /** Reads saved settings, leaving out what this version does not know or cannot use. */
@@ -49,7 +49,7 @@ export function parseSettings(text: string | null): Settings {
       MOUSE_DPI_MAX,
       Math.max(MOUSE_DPI_MIN, Math.round(settings.mouseDpi) || MOUSE_DPI_DEFAULT),
     );
-    settings.maxBallSpeed = Math.min(20, Math.max(5, settings.maxBallSpeed || 20));
+    settings.maxBallSpeed = Math.min(20, Math.max(5, settings.maxBallSpeed || DEFAULTS.maxBallSpeed));
     return settings;
   } catch {
     return { ...DEFAULTS };
