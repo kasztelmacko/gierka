@@ -10,18 +10,14 @@
   <body>
     <canvas id="table"></canvas>
 
-    <div id="score" aria-label="Score">
-      <span class="team black" id="name-black">Black</span>
-      <strong><span id="score-black">0</span> : <span id="score-green">0</span></strong>
-      <span class="team green" id="name-green">Green</span>
-    </div>
-
     <dl id="readout" class="panel">
-      <div><dt>Ball</dt><dd id="r-ball">0.0 m/s</dd></div>
+      <div><dt>Hit</dt><dd id="r-ball">none yet</dd></div>
       <div><dt>Mouse</dt><dd id="r-mouse-speed">0.00 m/s</dd></div>
+      <div><dt>Stroke</dt><dd id="r-mouse-dist">0.0 mm</dd></div>
+      <div><dt>Time</dt><dd id="r-mouse-time">0 ms</dd></div>
       <div><dt>Tick</dt><dd id="r-tick">0</dd></div>
       <div><dt>Flick</dt><dd id="r-flick">0.0 m/s</dd></div>
-      <div><dt>Last shot</dt><dd id="r-shot">none yet</dd></div>
+      <div><dt>At hit</dt><dd id="r-shot">none yet</dd></div>
       <div><dt>Capture</dt><dd id="r-mouse">not captured</dd></div>
     </dl>
 
@@ -43,13 +39,13 @@
     <main id="menu">
       <div class="card">
         <h1>pilkarzyk</h1>
-        <p class="lead">Table football practice. The enemy goal is on your right.</p>
+        <p class="lead">One row, one figure. The ball stays still. A hit only draws the velocity it would have had.</p>
         <button id="play" type="button">Play</button>
         <fieldset>
           <legend>Controls</legend>
           <p class="note">
-            1 to 4 pick a rod. Move the mouse up and down to slide it, and left and right to turn
-            it. Hold Shift to move the rod you picked before along with it. No mouse button is needed.
+            Move the mouse up and down to slide the rod, and left and right to turn it.
+            No mouse button is needed.
           </p>
         </fieldset>
         <fieldset>
@@ -70,10 +66,6 @@
         </fieldset>
         <div class="row">
           <fieldset>
-            <legend>Your team</legend>
-            <div class="choices" id="choose-team"></div>
-          </fieldset>
-          <fieldset>
             <legend>Graphics</legend>
             <div class="choices" id="choose-graphics"></div>
           </fieldset>
@@ -82,11 +74,6 @@
             <div class="choices" id="choose-mouse"></div>
           </fieldset>
         </div>
-        <fieldset>
-          <legend>Situation</legend>
-          <div class="choices" id="choose-situation"></div>
-          <p class="note" id="situation-hint"></p>
-        </fieldset>
         <button id="open-dev" type="button" class="quiet">Dev center</button>
       </div>
     </main>

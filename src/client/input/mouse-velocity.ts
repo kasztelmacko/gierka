@@ -54,17 +54,11 @@ export class MouseVelocity {
     }
 
     const dt = (tMs - this.lastT) / 1000;
-    if (dt > DT_MAX) {
-      this.smooth = { x: 0, y: 0 };
-      this.pending = { x: deltaPx.x, y: deltaPx.y };
-      this.lastT = tMs;
-      return this.smooth;
-    }
-
     this.pending = { x: this.pending.x + deltaPx.x, y: this.pending.y + deltaPx.y };
     if (dt < DT_MIN) return this.smooth;
 
-    const raw = mouseVelocityVector(this.pending, dpi, dt, scaleUnitsPerInch);
+    const used = Math.min(DT_MAX, dt);
+    const raw = mouseVelocityVector(this.pending, dpi, used, scaleUnitsPerInch);
     this.pending = { x: 0, y: 0 };
     this.lastT = tMs;
     this.smooth = {
@@ -81,10 +75,49 @@ export class MouseVelocity {
     }
     return Math.hypot(this.smooth.x, this.smooth.y);
   }
+
+  /** Speed of the latest sample, kept after the live readout has gone idle. */
+  lastSpeed(): number {
+    return Math.hypot(this.smooth.x, this.smooth.y);
+  }
 }
 
 /** Rod travel in mm for one mouse count, independent of the mouse DPI. */
 export function mmPerCount(mouseMm: number, dpi: number, referenceDpi: number): number {
   if (dpi <= 0) return mouseMm;
   return (mouseMm * referenceDpi) / dpi;
+}
+
+const STROKE_IDLE_MS = 80;
+
+/** Distance and time of the current mouse stroke, from the first move until a pause. */
+export class MouseStroke {
+  private start = 0;
+  private last = 0;
+  private counts = 0;
+
+  reset(): void {
+    this.start = 0;
+    this.last = 0;
+    this.counts = 0;
+  }
+
+  note(dx: number, dy: number, t: number): void {
+    if (this.start === 0 || t - this.last > STROKE_IDLE_MS) {
+      this.start = t;
+      this.counts = 0;
+    }
+    this.last = t;
+    this.counts += Math.hypot(dx, dy);
+  }
+
+  read(now: number, dpi: number, live = true): { mm: number; ms: number } {
+    if (this.start === 0 || dpi <= 0 || (live && now - this.last > STROKE_IDLE_MS)) {
+      return { mm: 0, ms: 0 };
+    }
+    return {
+      mm: (this.counts / dpi) * 25.4,
+      ms: Math.max(0, (live ? now : this.last) - this.start),
+    };
+  }
 }

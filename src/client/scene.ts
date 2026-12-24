@@ -155,6 +155,17 @@ export class TableScene {
   private lastBall = { x: 0, y: 0 };
   private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
   private team: Team = BLACK;
+  private readonly hitArrow = new THREE.ArrowHelper(
+    new THREE.Vector3(1, 0, 0),
+    new THREE.Vector3(),
+    40,
+    0xffd24a,
+    16,
+    10,
+  );
+  private readonly hitLabel = new THREE.Sprite(
+    new THREE.SpriteMaterial({ depthTest: false, transparent: true }),
+  );
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -163,7 +174,15 @@ export class TableScene {
     this.scene.background = new THREE.Color(0x23272d);
     this.addLights();
     this.addTable();
-    RODS.forEach((_, i) => this.rods.push(this.addRod(i)));
+    RODS.forEach((_, i) => {
+      const view = this.addRod(i);
+      view.root.visible = i === 5;
+      this.rods.push(view);
+    });
+    this.hitArrow.visible = false;
+    this.hitLabel.visible = false;
+    this.hitLabel.scale.set(90, 28, 1);
+    this.scene.add(this.hitArrow, this.hitLabel);
 
     this.ball = new THREE.Mesh(
       new THREE.SphereGeometry(BALL_R, 32, 20),
@@ -301,8 +320,12 @@ export class TableScene {
     spinner.add(gripMesh);
 
     const plastic = standard(team === BLACK ? 0x17181b : 0x7df02a, 0.38);
-    for (let i = 0; i < count; i++) {
-      this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
+    if (index === 5) {
+      this.addFigure(spinner, team, 0, plastic);
+    } else {
+      for (let i = 0; i < count; i++) {
+        this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
+      }
     }
     const rubber = standard(0x2a2c30, 0.9);
     for (const side of [1, -1]) {
@@ -364,7 +387,7 @@ export class TableScene {
     this.rods.forEach((view, index) => {
       const slot = TEAM_RODS[this.team].indexOf(index);
       const mine = held.find((h) => h.slot === slot);
-      view.label.visible = slot >= 0;
+      view.label.visible = false;
       if (slot < 0) {
         view.bar.emissive.setHex(0);
         view.grip.emissive.setHex(0);
@@ -413,7 +436,39 @@ export class TableScene {
     }
     this.lastBall = { x, y };
     this.ball.position.set(x, BALL_R, y);
+    this.hitArrow.position.set(x, BALL_R + 28, y);
+    this.hitLabel.position.set(x, BALL_R + 52, y);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Draws the velocity the last hit would have given the ball. Speed is in m/s. */
+  showHit(vx: number, vy: number, speed: number): void {
+    const length = Math.hypot(vx, vy);
+    if (length === 0 || speed <= 0) {
+      this.hitArrow.visible = false;
+      this.hitLabel.visible = false;
+      return;
+    }
+    this.hitArrow.visible = true;
+    this.hitLabel.visible = true;
+    this.hitArrow.setDirection(new THREE.Vector3(vx / length, 0, vy / length));
+    this.hitArrow.setLength(Math.min(260, Math.max(80, speed * 36)), 22, 12);
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 80;
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = 'rgba(12,15,18,0.72)';
+    g.fillRect(0, 0, 256, 80);
+    g.fillStyle = '#ffd24a';
+    g.font = '700 42px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(`${speed.toFixed(2)} m/s`, 128, 42);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    this.hitLabel.material.map?.dispose();
+    this.hitLabel.material.map = texture;
+    this.hitLabel.material.needsUpdate = true;
   }
 
   /** Adds the ball's position after a tick to the fading trail. */

@@ -4,7 +4,6 @@ import {
   LEG_LENGTH,
   RAD_PER_UNIT,
   S,
-  SITUATIONS,
   type SimState,
   SPIN_INPUT_SHIFT,
   step,
@@ -13,6 +12,7 @@ import {
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import { mmPerCount } from './input/mouse-velocity.ts';
+import { labLayout, pinBall } from './lab.ts';
 import { MOUSE_DPI_DEFAULT, type Settings } from './settings.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -30,6 +30,8 @@ export class Game {
   before: SimState;
   onTick: (state: SimState) => void = () => {};
   onPlaced: (state: SimState) => void = () => {};
+  /** Velocity the current physics would have given the ball, in state units. */
+  onHit: (vx: number, vy: number) => void = () => {};
 
   private readonly input = createInput();
   private situation: SimState;
@@ -48,7 +50,7 @@ export class Game {
   }
 
   private freshSituation(): SimState {
-    return createState(SITUATIONS[this.settings.situation].layout(this.settings.team));
+    return createState(labLayout());
   }
 
   private place(from: SimState): void {
@@ -110,6 +112,12 @@ export class Game {
     this.sampleControls(this.clock);
     this.before.set(this.state);
     step(this.state, this.input);
+    const hit = pinBall(this.state);
+    if (hit.vx !== 0 || hit.vy !== 0) this.onHit(hit.vx, hit.vy);
+    this.before[S.ballX] = this.state[S.ballX];
+    this.before[S.ballY] = this.state[S.ballY];
+    this.before[S.ballVX] = 0;
+    this.before[S.ballVY] = 0;
     this.onTick(this.state);
   }
 

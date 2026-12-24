@@ -80,7 +80,7 @@ body {
 #readout {
   left: 10px;
   top: 10px;
-  width: 236px;
+  width: 280px;
 }
 
 #readout div,
@@ -91,7 +91,7 @@ body {
 }
 
 #readout dt {
-  width: 66px;
+  width: 58px;
   color: var(--dim);
 }
 

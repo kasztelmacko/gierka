@@ -1,21 +1,20 @@
 import {
-  attackSign,
+  figureGap,
   LEG_LENGTH,
   R,
   RAD_PER_UNIT,
   rodBase,
   S,
-  SITUATIONS,
-  TEAM_RODS,
   TICK_RATE,
   resetTune,
   toMm,
 } from '../core/index.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
-import { KEY_HELP, RodControls } from './input/rod-controls.ts';
+import { RodControls } from './input/rod-controls.ts';
+import { LAB_ROD, LAB_SLOT } from './lab.ts';
 import { TableScene } from './scene.ts';
-import { mmPerCount, MouseVelocity } from './input/mouse-velocity.ts';
+import { mmPerCount, MouseStroke, MouseVelocity } from './input/mouse-velocity.ts';
 import {
   loadSettings,
   MOUSE_DPI_DEFAULT,
@@ -29,12 +28,14 @@ import {
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const settings = loadSettings();
-if (!SITUATIONS[settings.situation]) settings.situation = 0;
+settings.team = 0;
+settings.situation = 0;
 
 const canvas = $<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
 const queue = new InputQueue();
 const controls = new RodControls();
+controls.lockTo(LAB_SLOT);
 const game = new Game(queue, settings, controls);
 
 let playing = false;
@@ -125,13 +126,15 @@ let flickPeak = 0;
 let quietTicks = 0;
 const FLICK_MIN = 0.4;
 
+let hitSpeed = 0;
+let hitMouse = 0;
+let hitStrokeMm = 0;
+let hitStrokeMs = 0;
+let awaitingHit = true;
+
 game.onTick = (state) => {
   scene.pushTrail(state);
-  const forward = attackSign(settings.team);
-  let fastest = 0;
-  for (const rod of TEAM_RODS[settings.team]) {
-    fastest = Math.max(fastest, footSpeed(Math.max(0, forward * state[rodBase(rod) + R.spin])));
-  }
+  const fastest = footSpeed(Math.max(0, state[rodBase(LAB_ROD) + R.spin]));
   if (fastest < FLICK_MIN) {
     quietTicks++;
   } else {
@@ -139,38 +142,60 @@ game.onTick = (state) => {
     quietTicks = 0;
     flickPeak = Math.max(flickPeak, fastest);
   }
+  if (figureGap(state) > 0.02) awaitingHit = true;
 };
-game.onPlaced = (state) => scene.resetTrail(state);
+game.onHit = (vx, vy) => {
+  const speed = metresPerSecond(Math.hypot(toMm(vx), toMm(vy)));
+  if (awaitingHit) {
+    hitSpeed = 0;
+    awaitingHit = false;
+  }
+  if (speed < hitSpeed) return;
+  hitSpeed = speed;
+  hitMouse = mouseVelocity.lastSpeed();
+  const stroke = mouseStroke.read(performance.now(), settings.mouseDpi, false);
+  hitStrokeMm = stroke.mm;
+  hitStrokeMs = stroke.ms;
+  scene.showHit(toMm(vx), toMm(vy), speed);
+};
+game.onPlaced = (state) => {
+  scene.resetTrail(state);
+  hitSpeed = 0;
+  hitMouse = 0;
+  hitStrokeMm = 0;
+  hitStrokeMs = 0;
+  awaitingHit = true;
+  scene.showHit(0, 0, 0);
+};
 scene.setGraphics(settings.graphics);
 scene.resetTrail(game.state);
 
 const mouseVelocity = new MouseVelocity();
-
-function noteMouse(dx: number, dy: number, t: number): void {
-  mouseVelocity.sample({ x: dx, y: dy }, t, settings.mouseDpi);
-}
+const mouseStroke = new MouseStroke();
 
 function mouseSpeedNow(now: number): number {
   return mouseVelocity.speed(now);
 }
 
-let shownScore = '';
+function noteMouse(dx: number, dy: number, t: number): void {
+  mouseVelocity.sample({ x: dx, y: dy }, t, settings.mouseDpi);
+  mouseStroke.note(dx, dy, t);
+}
+
 function updateReadout(): void {
   const s = game.state;
   $('r-tick').textContent = String(s[S.tick]);
-  const ball = metresPerSecond(Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])));
-  $('r-ball').textContent = `${ball.toFixed(1)} m/s`;
-  $('r-mouse-speed').textContent = `${mouseSpeedNow(performance.now()).toFixed(2)} m/s`;
+  const now = performance.now();
+  const stroke = mouseStroke.read(now, settings.mouseDpi);
+  $('r-ball').textContent = hitSpeed > 0 ? `${hitSpeed.toFixed(2)} m/s` : 'none yet';
+  $('r-mouse-speed').textContent = `${mouseSpeedNow(now).toFixed(2)} m/s`;
+  $('r-mouse-dist').textContent = `${stroke.mm.toFixed(1)} mm`;
+  $('r-mouse-time').textContent = `${stroke.ms.toFixed(0)} ms`;
   $('r-flick').textContent = `${flickPeak.toFixed(1)} m/s`;
-  if (s[S.shotCount] > 0) {
-    const shot = metresPerSecond(toMm(s[S.shotSpeed])).toFixed(1);
-    $('r-shot').textContent = `${shot} m/s, foot ${footSpeed(s[S.shotSpin]).toFixed(1)}`;
-  }
-  $('score-black').textContent = String(s[S.scoreBlack]);
-  $('score-green').textContent = String(s[S.scoreGreen]);
-  const score = `${s[S.scoreBlack]}:${s[S.scoreGreen]}`;
-  if (score !== shownScore && s[S.goalTimer] > 0) toast('Goal!');
-  shownScore = score;
+  $('r-shot').textContent =
+    hitSpeed > 0
+      ? `${hitMouse.toFixed(2)} m/s, ${hitStrokeMm.toFixed(1)} mm in ${hitStrokeMs.toFixed(0)} ms`
+      : 'none yet';
 }
 
 // ---------------------------------------------------------------- actions
@@ -187,7 +212,7 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
     text: 'reset ball',
     run: () => {
       game.resetSituation();
-      toast(SITUATIONS[settings.situation].name);
+      toast('Ball back in front of the figure');
     },
   },
   KeyF: {
@@ -243,19 +268,6 @@ function choices<T>(
 
 const refreshChoices = [
   choices(
-    'choose-team',
-    [
-      [0, 'Black'],
-      [1, 'Green'],
-    ] as const,
-    () => settings.team,
-    (team) => {
-      if (team === settings.team) return;
-      settings.team = team;
-      game.clearScore();
-    },
-  ),
-  choices(
     'choose-graphics',
     [
       ['full', 'Full'],
@@ -278,15 +290,6 @@ const refreshChoices = [
       settings.mouseRaw = raw;
     },
   ),
-  choices(
-    'choose-situation',
-    SITUATIONS.map((s, i) => [i, s.name] as const),
-    () => settings.situation,
-    (i) => {
-      settings.situation = i;
-      game.resetSituation();
-    },
-  ),
 ];
 
 function rows(pairs: readonly (readonly [string, string])[]): HTMLElement[] {
@@ -303,11 +306,15 @@ function rows(pairs: readonly (readonly [string, string])[]): HTMLElement[] {
 
 function refresh(): void {
   for (const update of refreshChoices) update();
-  $('situation-hint').textContent = SITUATIONS[settings.situation].hint;
   $('help').hidden = !settings.help;
   refreshSensitivity();
   refreshDev();
-  $('help-controls').replaceChildren(...rows(KEY_HELP));
+  $('help-controls').replaceChildren(
+    ...rows([
+      ['Mouse up / down', 'slide the rod'],
+      ['Mouse left / right', 'turn the rod'],
+    ]),
+  );
   $('help-common').replaceChildren(
     ...rows(
       Object.values(ACTIONS)
@@ -316,11 +323,7 @@ function refresh(): void {
     ),
     ...rows([['Esc', 'menu / play']]),
   );
-  $('name-black').textContent = settings.team === 0 ? 'Black (you)' : 'Black';
-  $('name-green').textContent = settings.team === 1 ? 'Green (you)' : 'Green';
-  $('name-black').classList.toggle('me', settings.team === 0);
-  $('name-green').classList.toggle('me', settings.team === 1);
-  scene.setTeam(settings.team);
+  scene.setTeam(0);
   saveSettings(settings);
 }
 
@@ -373,6 +376,7 @@ document.addEventListener('pointerlockchange', () => {
     ignoreMenuEsc = true;
     game.pause();
     mouseVelocity.reset();
+    mouseStroke.reset();
     $('r-mouse').textContent = 'not captured';
     refresh();
   }

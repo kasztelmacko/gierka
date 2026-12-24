@@ -99,6 +99,14 @@ export class RodControls {
   private readonly slides = PICK.map(() => new Accumulator());
   private selected = 3;
   private previous = 2;
+  private locked = false;
+
+  /** Keeps the mouse on one rod and ignores the pick keys. */
+  lockTo(slot: number): void {
+    this.selected = slot;
+    this.previous = slot;
+    this.locked = true;
+  }
 
   private get together(): boolean {
     return SHIFT.some((code) => this.pressed.has(code));
@@ -120,7 +128,7 @@ export class RodControls {
     }
     this.pressed.add(event.code);
     const slot = PICK.indexOf(event.code);
-    if (slot < 0 || slot === this.selected) return;
+    if (this.locked || slot < 0 || slot === this.selected) return;
     this.previous = this.selected;
     this.selected = slot;
   }
