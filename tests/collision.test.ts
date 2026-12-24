@@ -34,6 +34,23 @@ function shoot(s: SimState, vx: number, vy: number): void {
 
 const speed = (s: SimState) => Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])) * TICK_RATE;
 
+/** Ball just in front of the attack figure, touching it at this tilt. */
+function touchingBall(tilt: number, y: number): SimState {
+  const angle = Math.floor((2 ** 24 * tilt) / 360);
+  let lo = 210;
+  let hi = 290;
+  for (let n = 0; n < 24; n++) {
+    const mid = (lo + hi) / 2;
+    const probe = createState({ ball: [mid, y], rods: { 5: 0 } });
+    probe[rodBase(5) + R.angle] = probe[rodBase(5) + R.target] = angle;
+    if (figureGap(probe) < 0.05) lo = mid;
+    else hi = mid;
+  }
+  const s = createState({ ball: [hi, y], rods: { 5: 0 } });
+  s[rodBase(5) + R.angle] = s[rodBase(5) + R.target] = angle;
+  return s;
+}
+
 /** Distance of the ball centre outside the playable area, goals included. */
 function outside(s: SimState): number {
   const x = Math.abs(ballX(s));
@@ -178,18 +195,17 @@ describe('ball and figures', () => {
     }
   });
 
-  test('a sliding foot carries the ball at the speed of the slide', () => {
-    for (const share of [0.02, 0.05, 0.1, 0.2]) {
-      const slide = Math.round(share * SLIDE_INPUT_ONE);
-      const s = createState({ ball: [210, 20], rods: { 5: 0 } });
-      let peak = 0;
-      for (let i = 0; i < 16; i++) {
-        step(s, holdRod(5, 0, slide));
-        peak = Math.max(peak, Math.abs(toMm(s[S.ballVY])));
-      }
-      const rodSpeed = share * SLIDE_MAX;
-      expect(peak).toBeGreaterThan(rodSpeed * 0.98);
-      expect(peak).toBeLessThan(rodSpeed * 1.02);
+  test('a slow slide leaves the ball where it is', () => {
+    for (const tilt of [0, 25]) {
+      const s = touchingBall(tilt, 0);
+      const startX = ballX(s);
+      const startY = ballY(s);
+      const slide = Math.round(0.005 * SLIDE_INPUT_ONE);
+      for (let i = 0; i < 40; i++) step(s, holdRod(5, 0, slide));
+      expect(Math.abs(ballX(s) - startX)).toBeLessThan(1);
+      expect(Math.abs(ballY(s) - startY)).toBeLessThan(1);
+      expect(speed(s)).toBeLessThan(20);
+      expect(Math.abs(toMm(s[rodBase(5) + R.y]))).toBeGreaterThan(5);
     }
   });
 
@@ -204,20 +220,24 @@ describe('ball and figures', () => {
     expect(speed(s)).toBeLessThan(20);
   });
 
-  test('sliding with the ball on the corner of the leg adds only a little forward speed', () => {
-    const s = createState({ ball: [228, 16], rods: { 5: 0 } });
-    const slide = Math.round(0.2 * SLIDE_INPUT_ONE);
-    let peakVx = 0;
-    let peakVy = 0;
-    for (let i = 0; i < 8; i++) {
-      step(s, holdRod(5, 0, slide));
-      peakVx = Math.max(peakVx, Math.abs(toMm(s[S.ballVX])));
-      peakVy = Math.max(peakVy, Math.abs(toMm(s[S.ballVY])));
+  test('sliding past the ball does not launch or carry it', () => {
+    for (const tilt of [0, 20, 25, 30]) {
+      for (const y of [0, 16]) {
+        const s = touchingBall(tilt, y);
+        const startX = ballX(s);
+        const startY = ballY(s);
+        const slide = Math.round(0.3 * SLIDE_INPUT_ONE);
+        let peak = 0;
+        for (let i = 0; i < 12; i++) {
+          step(s, holdRod(5, 0, slide));
+          peak = Math.max(peak, speed(s));
+        }
+        expect(peak).toBeLessThan(80);
+        expect(Math.abs(ballX(s) - startX)).toBeLessThan(4);
+        expect(Math.abs(ballY(s) - startY)).toBeLessThan(4);
+        expect(Math.abs(toMm(s[rodBase(5) + R.y]))).toBeGreaterThan(20);
+      }
     }
-    const slideSpeed = 0.2 * SLIDE_MAX;
-    expect(peakVy).toBeGreaterThan(slideSpeed * 0.2);
-    expect(peakVx).toBeLessThan(slideSpeed * 0.35);
-    expect(peakVx).toBeLessThan(peakVy);
   });
 
   test('at the end of the body range the ball stays in reach and is not kicked', () => {
@@ -274,12 +294,12 @@ describe('ball and figures', () => {
     expect(ball).toBeLessThan(foot * 1.05);
   });
 
-  test('sliding while shooting gives the ball sideways speed', () => {
+  test('sliding while shooting does not add the slide speed to the ball', () => {
     const s = createState(SITUATIONS[0].layout(0));
     const slide = 400;
-    for (let i = 0; i < 2; i++) step(s, holdRod(5, 0, slide));
     for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, slide));
-    expect(toMm(s[S.ballVY])).toBeGreaterThan(0.3);
+    expect(s[S.shotCount]).toBeGreaterThan(0);
+    expect(Math.abs(toMm(s[S.ballVY]))).toBeLessThan(Math.abs(toMm(s[S.ballVX])) * 0.2);
   });
 
   test('a slow ball is trapped, not bounced away', () => {
