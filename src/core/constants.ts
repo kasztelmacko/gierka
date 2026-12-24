@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 19;
+export const PHYSICS_VERSION = 20;
 
 export const TICK_RATE = 240;
 
@@ -108,9 +108,9 @@ export const FOOT_BOUNCE = 0.35;
  * Closing speed below which a foot contact does not bounce, in mm/tick.
  * Gentle touches then match the contact instead of leaving faster than it.
  */
-export const FOOT_BOUNCE_START = perTick(500);
+export const FOOT_BOUNCE_START = perTick(1200);
 /** Closing speed at which a foot contact reaches full bounce, in mm/tick. */
-export const FOOT_BOUNCE_FULL = perTick(2000);
+export const FOOT_BOUNCE_FULL = perTick(3000);
 /** Coulomb friction limit as a share of the normal impulse. */
 export const FOOT_FRICTION = 0.4;
 /** Smallest horizontal share used when pushing an overlapping ball out of a figure. */

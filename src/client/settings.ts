@@ -29,7 +29,7 @@ const DEFAULTS: Settings = {
   situation: 0,
   graphics: 'full',
   help: true,
-  mouseMm: 0.25,
+  mouseMm: 0.15,
   mouseDpi: MOUSE_DPI_DEFAULT,
   mouseRaw: true,
   maxBallSpeed: 10,

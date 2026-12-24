@@ -125,7 +125,7 @@ function buildDev(): void {
 
   $('dev-sliders').replaceChildren(label, speedLabel);
   $('dev-reset').addEventListener('click', () => {
-    setSensitivity(0.25);
+    setSensitivity(0.15);
     const previous = settings.maxBallSpeed;
     settings.maxBallSpeed = 10;
     resetTune();

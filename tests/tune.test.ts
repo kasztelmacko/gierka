@@ -97,6 +97,7 @@ test('a lower max ball speed still lets a side hit send the ball away', () => {
   }
   expect(peak).toBeGreaterThan(share * SLIDE_MAX * 0.9);
   expect(Math.abs(toMm(s[S.ballY]) - 20)).toBeGreaterThan(4);
+  for (let i = 0; i < 10; i++) step(s, holdRod(5, 0));
   expect(figureGap(s)).toBeGreaterThan(1);
 });
 

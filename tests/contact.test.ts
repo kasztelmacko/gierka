@@ -104,6 +104,15 @@ test('an extremely slow rotation moves the ball gently along the body', () => {
   expect(figureGap(s)).toBeLessThan(0.25);
 });
 
+test('a small contact near one metre per second does not bounce', () => {
+  const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+  const foot = frontTurnSpeed(616);
+  step(s, holdRod(5, 616));
+  expect(foot * TICK_RATE).toBeGreaterThan(900);
+  expect(ballSpeed(s)).toBeLessThan(foot * 1.15);
+  expect(figureGap(s)).toBeLessThan(0.2);
+});
+
 test('a slight turn while touching does not launch the ball', () => {
   const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
   const foot = frontTurnSpeed(40);
