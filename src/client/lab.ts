@@ -58,8 +58,6 @@ export function pinBall(state: SimState): { vx: number; vy: number } {
 /** Ball positions, in mm, if this velocity were left to run, including bounces off walls and the figure. */
 export function predictPath(state: SimState, vx: number, vy: number): [number, number][] {
   const sim = state.slice();
-  sim[S.ballX] = sim[S.spotX];
-  sim[S.ballY] = sim[S.spotY];
   sim[S.ballVX] = vx;
   sim[S.ballVY] = vy;
   const input = createInput();

@@ -72,6 +72,17 @@ test('a side slide gives the pinned ball a velocity along the slide', () => {
   expect(Math.hypot(toMm(hit.vx), toMm(hit.vy))).toBeGreaterThan(0);
 });
 
+test('a predicted path starts from the ball, even after it has left its spot', () => {
+  const state = createState(labLayout());
+  state[S.spotX] = toUnits(160);
+  state[S.spotY] = toUnits(0);
+  state[S.ballX] = toUnits(300);
+  state[S.ballY] = toUnits(40);
+  const path = predictPath(state, toUnits(8), 0);
+  expect(path[0][0]).toBeCloseTo(300, 5);
+  expect(path[0][1]).toBeCloseTo(40, 5);
+});
+
 test('a predicted path turns back after a wall', () => {
   const state = createState(labLayout());
   state[S.ballX] = state[S.spotX] = toUnits(0);

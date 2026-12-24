@@ -177,8 +177,18 @@ function clearHitPath(): void {
 }
 
 function refreshHitPath(): void {
-  if (!pathOn || !game.vectorMode) return;
-  scene.showPath(predictPath(game.state, pathVx, pathVy));
+  if (!pathOn) return;
+  if (game.vectorMode) {
+    scene.showPath(predictPath(game.state, pathVx, pathVy));
+    return;
+  }
+  const vx = game.state[S.ballVX];
+  const vy = game.state[S.ballVY];
+  if (vx === 0 && vy === 0) {
+    scene.clearPath();
+    return;
+  }
+  scene.showPath(predictPath(game.state, vx, vy));
 }
 
 game.onTick = (state) => {
@@ -206,12 +216,10 @@ game.onHit = (vx, vy) => {
   hitStrokeMm = stroke.mm;
   hitStrokeMs = stroke.ms;
   scene.showHit(toMm(vx), toMm(vy), speed);
-  if (game.vectorMode) {
-    pathVx = vx;
-    pathVy = vy;
-    pathOn = true;
-    refreshHitPath();
-  } else clearHitPath();
+  pathVx = vx;
+  pathVy = vy;
+  pathOn = true;
+  refreshHitPath();
 };
 game.onPlaced = (state) => {
   scene.resetTrail(state);

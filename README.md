@@ -45,12 +45,12 @@ it along the rod and adds only a little speed the other way. A hit on the corner
 of the leg sends the ball toward that corner. A rod can turn a full 360 degrees in one
 swing, including past the top. A wall takes a little speed off the ball.
 
-This branch is a measurement setup: one row and one figure. In vector mode the
-ball stays still, a hit draws the velocity it would have had, and a line shows
-where that ball would roll and bounce, including off the figure. The line
-updates when the figure slides or turns, so a body that later sits in the way
-blocks the shot and a body that moves aside lets it through. `V` switches to kick mode, where the hit
-moves the ball. Arrow keys move the ball one pixel. The top left shows the
+This branch is a measurement setup: one row and one figure. A hit draws the
+velocity and a line that shows where that ball would roll and bounce, including
+off the figure. The line updates when the figure slides or turns, so a body that
+later sits in the way blocks the shot and a body that moves aside lets it
+through. In vector mode the ball stays still. `V` switches to kick mode, where
+the hit moves the ball and the same line follows the rolling ball. Arrow keys move the ball one pixel. The top left shows the
 current mouse speed, the distance of the current stroke, and how long that
 stroke has taken. At a hit it also keeps the mouse speed, distance, and time
 from that stroke. The menu has a sensitivity slider and a Mouse DPI field. `D`
