@@ -32,17 +32,10 @@ moving it left and right turns it: pull left, flick right. No mouse button is ne
 
 The rod picked before keeps its place, so you can lift attack, pick midfield and
 shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
-for, so it follows the mouse closely. Sliding the rod does not carry the ball and
-does not give it speed, even when the figure is tilted or the ball is on the
-corner of the leg. Ball speed comes from turning the rod. One mouse count moves
-the foot the same distance up, down, left or right. A pixel-slow turn keeps the
-ball with the figure instead of kicking it away. On a small tilt, a slight touch
-passes the speed of the touching point to the ball. At the end of the body's
-range the figure loses contact and leaves the ball where it can still be reached,
-instead of kicking it further out. A hit on the corner of the leg sends the ball
-toward that corner. A foot pressed on top of the ball can still pin it and drag
-it. A rod can turn a full 360 degrees in one swing, including past the top. A
-wall takes a little speed off the ball.
+for, so it follows the mouse closely. One mouse count moves the foot the same
+distance up, down, left or right. Rapier then moves the ball from contact with
+the bodies and the table. A rod can turn a full 360 degrees in one swing,
+including past the top.
 
 The other keys are listed in the game's key help. `D` opens the dev center, where
 the mouse-to-ball distance can be changed and tried at once.
@@ -59,14 +52,13 @@ the mouse-to-ball distance can be changed and tried at once.
 `TickInput`: slide, spin and hold for each of the 8 rods, as 16-bit integers. The
 display interpolates between the last two ticks.
 
-**Exact repeatability.** The state is one `Int32Array` in fixed point. Within a tick
-the solver uses ordinary Numbers, but only `+ - * /`, which ECMAScript defines
-exactly. `sin`, `cos` and `sqrt` are built from those in `core/math.ts`, because the
-built-in ones may differ between engines. This keeps the collision code readable and
-needs no fixed-point multiplication. A test rejects any other `Math` function in the core.
+**State.** The public state is still one `Int32Array`: ball position and velocity,
+and each rod's slide and angle. Mouse input only writes the rod poses.
 
-**Collisions.** The ball is swept through each tick: the solver never advances
-further than the distance at which the ball could touch a moving foot, a wall or a post.
+**Physics.** Rapier3D owns the ball, the bodies, the table and the goals. Each
+tick the rods are moved to the pose the mouse asked for, then Rapier resolves
+contact and writes the ball position and velocity back. The deterministic Rapier
+build is used so the same inputs give the same result on this machine.
 
 **Mouse.** Each mouse sample carries its own time and is put into the tick it belongs
 to, so a flick is the same on a 60 Hz and a 240 Hz display. A held rod turns as far

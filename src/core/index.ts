@@ -6,4 +6,5 @@ export * from './replay.ts';
 export * from './situations.ts';
 export * from './state.ts';
 export * from './tune.ts';
+export { initPhysics } from './rapier.ts';
 export { figureGap, step } from './step.ts';

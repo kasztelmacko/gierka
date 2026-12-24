@@ -1,4 +1,6 @@
-import { parseRecording, runReplay } from '../src/core/index.ts';
+import { initPhysics, parseRecording, runReplay } from '../src/core/index.ts';
+
+await initPhysics();
 
 const path = process.argv[2];
 if (!path) {

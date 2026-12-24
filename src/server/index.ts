@@ -1,5 +1,7 @@
 import page from '../client/index.html';
-import { parseRecording, runReplay } from '../core/index.ts';
+import { initPhysics, parseRecording, runReplay } from '../core/index.ts';
+
+await initPhysics();
 
 /** Replays a shot recorded in the browser with the same core and returns the hash Bun gets. */
 async function verify(request: Request): Promise<Response> {

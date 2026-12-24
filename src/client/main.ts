@@ -8,6 +8,7 @@ import {
   SITUATIONS,
   TEAM_RODS,
   TICK_RATE,
+  initPhysics,
   resetTune,
   toMm,
 } from '../core/index.ts';
@@ -385,6 +386,7 @@ function frame(): void {
   requestAnimationFrame(frame);
 }
 
+await initPhysics();
 resetTune();
 buildDev();
 refresh();
