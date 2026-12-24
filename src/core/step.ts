@@ -220,17 +220,19 @@ function resolveFigure(
   const approach = ball.vx * nx + (ball.vy - slide) * ny - spinN;
   const footSpeed = Math.abs(moveA[rod]) * LEG_LENGTH * ratio;
   const ballN = ball.vx * nx + ball.vy * ny;
-  const slowDrive = footSpeed < TRAP_SPEED && Math.abs(slideReal) < TRAP_SPEED;
-  if (slowDrive && Math.abs(ballN) * scale <= TRAP_SPEED) {
-    // A pixel-slow turn, or a figure that has just stopped, keeps the ball with
-    // the body instead of letting it roll away. The turn uses the same linear
-    // mouse travel as a slide: one count moves the ball the same distance.
+  const angleNow = poseA[rod] + moveA[rod] * t;
+  // The ball is held only on the face, and only while the figure is near upright.
+  const hold =
+    Math.abs(ny) < PIN_NORMAL && Math.abs(cos(angleNow)) >= cos(SMALL_TILT);
+  const slowBall = Math.abs(ballN) * scale <= TRAP_SPEED;
+  const shooting = spinN > 0 && footSpeed >= TRAP_SPEED;
+  if (hold && !shooting && slowBall && footSpeed < SHOT_MIN_SPEED) {
+    // In front of the body, moving the figure moves the ball with it.
     ball.vx = fromRod(moveA[rod] * LEG_LENGTH * ratio);
     ball.vy = slide;
   } else if (approach < 0) {
-    if (spinN > 0 && footSpeed >= TRAP_SPEED) {
-      const angle = poseA[rod] + moveA[rod] * t;
-      if (cos(angle) > cos(SMALL_TILT) && footSpeed < SHOT_MIN_SPEED) {
+    if (shooting) {
+      if (hold && footSpeed < SHOT_MIN_SPEED) {
         // A small tilt and a slight touch give the ball the same linear mouse
         // travel as a slide. A faster swing still shoots.
         ball.vx = fromRod(moveA[rod] * LEG_LENGTH * ratio);
@@ -246,10 +248,9 @@ function resolveFigure(
         ball.vy = out * ny + slideReal;
       }
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
-    } else {
-      // A foot that is only sliding carries the ball at the slide speed. A bounce
-      // would send a slow pass off faster than the mouse that made it. A ball that
-      // flies into a still or sliding foot faster than trap speed still rebounds.
+    } else if (!(Math.abs(ny) >= PIN_NORMAL && Math.abs(slideReal) > 0 && slowBall)) {
+      // A ball that flies into a still or sliding foot faster than trap speed rebounds.
+      // A slow ball beside the figure is not carried: the slide slips past it.
       const incomingX = ball.vx;
       const bounce =
         -approach * scale > TRAP_SPEED && ballN * scale < -TRAP_SPEED ? FOOT_BOUNCE : 0;
@@ -261,14 +262,14 @@ function resolveFigure(
       const grip = clamp(slip * FOOT_GRIP, -FOOT_FRICTION * push, FOOT_FRICTION * push);
       ball.vx -= grip * uy;
       ball.vy += grip * ux;
-      const footN = slide * ny;
-      const afterN = ball.vx * nx + ball.vy * ny;
-      if (footN > afterN) {
-        ball.vx += (footN - afterN) * nx;
-        ball.vy += (footN - afterN) * ny;
+      if (hold) {
+        const footN = slide * ny;
+        const afterN = ball.vx * nx + ball.vy * ny;
+        if (footN > afterN) {
+          ball.vx += (footN - afterN) * nx;
+          ball.vy += (footN - afterN) * ny;
+        }
       }
-      // Sliding into a ball on the leg carries it along the rod. The corner may
-      // add a little speed across the table, but not a shot's worth.
       if (Math.abs(slideReal) >= TRAP_SPEED) {
         const squirt = 0.25 * Math.abs(slide);
         if (Math.abs(incomingX) <= squirt) {
@@ -279,8 +280,29 @@ function resolveFigure(
     }
   }
   if (contact.gap < 0) {
-    ball.x -= (contact.gap / h) * ux;
-    ball.y -= (contact.gap / h) * uy;
+    if (!hold && Math.abs(ny) >= PIN_NORMAL && Math.abs(slideReal) > 0 && slowBall && !againstWall(slideReal)) {
+      slipBeside(rod, i, t);
+    } else {
+      ball.x -= (contact.gap / h) * ux;
+      ball.y -= (contact.gap / h) * uy;
+    }
+  }
+}
+
+/** True when a slide is pushing the ball into the side wall. */
+function againstWall(slideReal: number): boolean {
+  const room = FIELD_HALF_Y - BALL_R - 40;
+  return (slideReal > 0 && ball.y > room) || (slideReal < 0 && ball.y < -room);
+}
+
+/** Moves a slow ball off the side of a sliding figure, so the rod can pass it. */
+function slipBeside(rod: number, i: number, t: number): void {
+  const side = ball.x >= RODS[rod].x ? 1 : -1;
+  for (let n = 0; n < 24; n++) {
+    touchFigure(rod, i, t);
+    // Leave the ball past the face, so the sliding figure can pass it.
+    if (contact.gap >= 2) return;
+    ball.x += side * Math.max(1, 2 - contact.gap);
   }
 }
 

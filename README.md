@@ -32,16 +32,16 @@ moving it left and right turns it: pull left, flick right. No mouse button is ne
 
 The rod picked before keeps its place, so you can lift attack, pick midfield and
 shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
-for, so it follows the mouse closely. A foot that is only sliding carries the ball
-at that same speed, so a slow pass stays slow. One mouse count moves the ball the
-same distance up, down, left or right. A turn gives the ball that same mouse
-travel, the same way a slide does, instead of the slower speed of the touching
-point on the rotating body. A pixel-slow turn keeps the ball with the
-figure instead of kicking it away. On a small tilt, a slight touch passes that
-same mouse travel to the ball. At the end of the body's range the
-figure loses contact and leaves the ball where it can still be reached, instead
-of kicking it further out. Sliding with the ball on the leg carries
-it along the rod and adds only a little speed the other way. A hit on the corner
+for, so it follows the mouse closely. When the ball is in front of the figure,
+and the figure is tilted less than 35 degrees, sliding or turning the rod carries
+the ball along. A ball beside the figure is not carried by a slide: the rod slips
+past it. One mouse count moves the ball the same distance up, down, left or right.
+A turn gives the ball that same mouse travel, the same way a slide does, instead
+of the slower speed of the touching point on the rotating body. A pixel-slow turn
+keeps the ball with the figure instead of kicking it away. On a small tilt, a
+slight touch passes that same mouse travel to the ball. At the end of the body's
+range the figure loses contact and leaves the ball where it can still be reached,
+instead of kicking it further out. A hit on the corner
 of the leg sends the ball toward that corner. A rod can turn a full 360 degrees in one
 swing, including past the top. A wall takes a little speed off the ball.
 
