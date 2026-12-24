@@ -18,6 +18,7 @@ import {
   S,
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
+  SPIN_INPUT_SHIFT,
   SITUATIONS,
   step,
   type SimState,
@@ -234,13 +235,13 @@ describe('ball and figures', () => {
       for (let i = 0; i < 40; i++) step(s, holdRod(rod, 0));
       const reach = sign * (ballX(s) - RODS[rod].x);
       expect(reach).toBeGreaterThan(60);
-      expect(reach).toBeLessThan(74);
+      expect(reach).toBeLessThan(75);
       expect(speed(s)).toBeLessThan(20);
       expect(figureGap(s)).toBeGreaterThan(1);
     }
   });
 
-  test('a small tilt transfers the touching speed instead of kicking', () => {
+  test('a small tilt gives the ball the same mouse travel as the turn', () => {
     const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
     for (let i = 0; i < 200; i++) {
       const now = (s[rodBase(5) + R.angle] / 2 ** 24) * 360;
@@ -250,9 +251,29 @@ describe('ball and figures', () => {
     const omega = spin * 256 * RAD_PER_UNIT;
     step(s, holdRod(5, spin));
     const ball = Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY]));
-    const sole = LEG_LENGTH * omega;
-    expect(ball).toBeLessThan(sole * 0.98);
-    expect(ball).toBeGreaterThan(sole * 0.7);
+    const travel = LEG_LENGTH * omega;
+    expect(ball).toBeGreaterThan(travel * 0.95);
+    expect(ball).toBeLessThan(travel * 1.05);
+  });
+
+  test('the same mouse travel gives the same ball speed from a slide and from a turn', () => {
+    const travel = 0.4;
+    const slide = createState({ ball: [210, 20], rods: { 5: 0 } });
+    const turn = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    const slideInput = Math.round((travel / SLIDE_MAX) * SLIDE_INPUT_ONE);
+    const turnInput = Math.round(travel / (SPIN_INPUT_SHIFT * RAD_PER_UNIT * LEG_LENGTH));
+    let slidePeak = 0;
+    let turnPeak = 0;
+    for (let i = 0; i < 8; i++) {
+      step(slide, holdRod(5, 0, slideInput));
+      step(turn, holdRod(5, turnInput));
+      slidePeak = Math.max(slidePeak, Math.hypot(toMm(slide[S.ballVX]), toMm(slide[S.ballVY])));
+      turnPeak = Math.max(turnPeak, Math.hypot(toMm(turn[S.ballVX]), toMm(turn[S.ballVY])));
+    }
+    expect(slidePeak).toBeGreaterThan(travel * 0.95);
+    expect(turnPeak).toBeGreaterThan(travel * 0.95);
+    expect(turnPeak).toBeLessThan(slidePeak * 1.08);
+    expect(slidePeak).toBeLessThan(turnPeak * 1.08);
   });
 
   test('a corner hit sends the ball toward that corner', () => {

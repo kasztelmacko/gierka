@@ -4,6 +4,9 @@ import {
   CORNER_X,
   CORNER_Y,
   FIELD_HALF_X,
+  FIELD_HALF_Y,
+  GOAL_DEPTH,
+  GOAL_HALF_Y,
   BALL_MAX_SPEED,
   FOOT_BOUNCE,
   FOOT_FRICTION,
@@ -205,16 +208,17 @@ function resolveFigure(
   const slowDrive = footSpeed < TRAP_SPEED && Math.abs(slide) < TRAP_SPEED;
   if (slowDrive && Math.abs(ballN) <= TRAP_SPEED) {
     // A pixel-slow turn, or a figure that has just stopped, keeps the ball with
-    // the body instead of letting it roll away.
-    ball.vx = contact.spinX * moveA[rod] * ratio;
+    // the body instead of letting it roll away. The turn uses the same linear
+    // mouse travel as a slide: one count moves the ball the same distance.
+    ball.vx = moveA[rod] * LEG_LENGTH * ratio;
     ball.vy = slide;
   } else if (approach < 0) {
     if (spinN > 0 && footSpeed >= TRAP_SPEED) {
       const angle = poseA[rod] + moveA[rod] * t;
       if (cos(angle) > cos(SMALL_TILT) && footSpeed < SHOT_MIN_SPEED) {
-        // A small tilt and a slight touch transfer the speed of the point that
-        // meets the ball. A faster swing still shoots.
-        ball.vx = contact.spinX * moveA[rod] * ratio;
+        // A small tilt and a slight touch give the ball the same linear mouse
+        // travel as a slide. A faster swing still shoots.
+        ball.vx = moveA[rod] * LEG_LENGTH * ratio;
         ball.vy = slide;
       } else {
         // A harder swing leaves along the contact, so a corner sends the ball
@@ -327,7 +331,7 @@ function releaseLostRange(): void {
         // Stay a hair inside the pose, so the next tick still counts as a touch.
         ball.x = RODS[rod].x + sign * Math.max(0, reach - TOUCH);
         touchFigure(rod, i, 1);
-        ball.vx = contact.spinX * moveA[rod] * ratio;
+        ball.vx = moveA[rod] * LEG_LENGTH * ratio;
         return;
       }
 
@@ -344,6 +348,43 @@ function releaseLostRange(): void {
       if (out > kept) ball.x = RODS[rod].x + sign * kept;
       ball.vx = 0;
       return;
+    }
+  }
+}
+
+/** Keeps a ball that was placed back in reach from being left through a wall. */
+function keepOnTable(): void {
+  const wide = Math.abs(ball.y) > GOAL_HALF_Y - BALL_R;
+  const maxX = (wide ? FIELD_HALF_X : FIELD_HALF_X + GOAL_DEPTH) - BALL_R;
+  if (ball.x > maxX) ball.x = maxX;
+  if (ball.x < -maxX) ball.x = -maxX;
+  const maxY = (Math.abs(ball.x) > FIELD_HALF_X ? GOAL_HALF_Y : FIELD_HALF_Y) - BALL_R;
+  if (ball.y > maxY) ball.y = maxY;
+  if (ball.y < -maxY) ball.y = -maxY;
+}
+
+/** Pushes the ball out of figures and walls without giving it a new hit. */
+function separateOverlap(): void {
+  for (let n = 0; n < 4; n++) {
+    for (let rod = 0; rod < ROD_COUNT; rod++) {
+      if (!canReach(rod, 0)) continue;
+      for (let i = 0; i < RODS[rod].count; i++) {
+        if (!figureInScope(rod, i)) continue;
+        touchFigure(rod, i, 1);
+        if (contact.gap >= 0) continue;
+        const flat = sqrt(contact.nx * contact.nx + contact.ny * contact.ny);
+        const h = flat < PIN_NORMAL ? PIN_NORMAL : flat;
+        const ux = flat > 0 ? contact.nx / flat : 1;
+        const uy = flat > 0 ? contact.ny / flat : 0;
+        ball.x -= (contact.gap / h) * ux;
+        ball.y -= (contact.gap / h) * uy;
+      }
+    }
+    for (let wall = 0; wall < WALL_COUNT; wall++) {
+      wallContact(wall, ball.x, ball.y, contact);
+      if (contact.gap >= 0) continue;
+      ball.x -= contact.gap * contact.nx;
+      ball.y -= contact.gap * contact.ny;
     }
   }
 }
@@ -449,7 +490,11 @@ function moveBall(s: SimState): void {
     ball.vx -= ball.x > 0 ? CORNER_ACCEL : -CORNER_ACCEL;
     ball.vy -= ball.y > 0 ? CORNER_ACCEL : -CORNER_ACCEL;
   }
+  const placedX = ball.x;
+  const placedY = ball.y;
   releaseLostRange();
+  keepOnTable();
+  if (ball.x !== placedX || ball.y !== placedY) separateOverlap();
 
   const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
   if (speed > 0) {
