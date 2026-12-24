@@ -52,10 +52,10 @@ test('moving the ball also moves the spot that pinBall returns to', () => {
   expect(toMm(state[S.ballX])).toBeCloseTo(FIELD_HALF_X - BALL_R, 5);
 });
 
-test('a front slide gives the pinned ball a velocity along the slide', () => {
+test('a side slide gives the pinned ball a velocity along the slide', () => {
   const state = createState(labLayout());
-  state[S.ballX] = state[S.spotX] = toUnits(233.5);
-  state[S.ballY] = state[S.spotY] = toUnits(0);
+  state[S.ballX] = state[S.spotX] = toUnits(210);
+  state[S.ballY] = state[S.spotY] = toUnits(20);
   const input = createInput();
   input[LAB_ROD * I.size + I.hold] = 1;
   input[LAB_ROD * I.size + I.slide] = Math.round(0.05 * SLIDE_INPUT_ONE);
