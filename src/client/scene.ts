@@ -35,6 +35,7 @@ const PICKED_COLOR = 0xffa526;
 const PREVIOUS_COLOR = 0x35c6ff;
 const BAR_COLOR = 0xc9ced4;
 const TRAIL_POINTS = 40;
+const PATH_POINTS = 960;
 
 const standard = (color: number, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -151,6 +152,7 @@ export class TableScene {
   private readonly rods: RodView[] = [];
   private readonly ball: THREE.Mesh;
   private readonly trail: THREE.Line;
+  private readonly path: THREE.Line;
   private readonly labels = new Map<string, THREE.Texture>();
   private lastBall = { x: 0, y: 0 };
   private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
@@ -202,6 +204,19 @@ export class TableScene {
     );
     this.trail.frustumCulled = false;
     this.scene.add(this.trail);
+
+    const pathGeometry = new THREE.BufferGeometry();
+    pathGeometry.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(PATH_POINTS * 3), 3),
+    );
+    pathGeometry.setDrawRange(0, 0);
+    this.path = new THREE.Line(
+      pathGeometry,
+      new THREE.LineBasicMaterial({ color: 0x7ec8ff, transparent: true, opacity: 0.9 }),
+    );
+    this.path.frustumCulled = false;
+    this.scene.add(this.path);
 
     this.setTeam(BLACK);
     window.addEventListener('resize', () => this.resize());
@@ -485,5 +500,40 @@ export class TableScene {
   /** Starts the trail afresh after the ball was placed somewhere. */
   resetTrail(s: SimState): void {
     for (let i = 0; i < TRAIL_POINTS; i++) this.pushTrail(s);
+  }
+
+  /** Draws where the ball would go, including wall bounces. Points are mm. */
+  showPath(points: readonly (readonly [number, number])[]): void {
+    const count = Math.min(points.length, PATH_POINTS);
+    const attribute = this.path.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const p = attribute.array as Float32Array;
+    for (let i = 0; i < count; i++) {
+      p[i * 3] = points[i][0];
+      p[i * 3 + 1] = BALL_R;
+      p[i * 3 + 2] = points[i][1];
+    }
+    attribute.needsUpdate = true;
+    this.path.geometry.setDrawRange(0, count);
+  }
+
+  clearPath(): void {
+    this.path.geometry.setDrawRange(0, 0);
+  }
+
+  /** Millimetres on the table that cover one CSS pixel along x and along y. */
+  mmPerPixel(ballX: number, ballY: number): { x: number; y: number } {
+    const el = this.renderer.domElement;
+    const w = el.clientWidth || 1;
+    const h = el.clientHeight || 1;
+    const project = (x: number, y: number) => {
+      const v = new THREE.Vector3(x, BALL_R, y).project(this.camera);
+      return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
+    };
+    const origin = project(ballX, ballY);
+    const alongX = project(ballX + 10, ballY);
+    const alongY = project(ballX, ballY + 10);
+    const pxX = Math.hypot(alongX.x - origin.x, alongX.y - origin.y);
+    const pxY = Math.hypot(alongY.x - origin.x, alongY.y - origin.y);
+    return { x: pxX > 0 ? 10 / pxX : 1, y: pxY > 0 ? 10 / pxY : 1 };
   }
 }

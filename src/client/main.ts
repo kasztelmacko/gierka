@@ -12,7 +12,7 @@ import {
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
-import { LAB_ROD, LAB_SLOT } from './lab.ts';
+import { LAB_ROD, LAB_SCOPE, LAB_SLOT, predictPath } from './lab.ts';
 import { TableScene } from './scene.ts';
 import { mmPerCount, MouseStroke, MouseVelocity } from './input/mouse-velocity.ts';
 import {
@@ -142,7 +142,7 @@ game.onTick = (state) => {
     quietTicks = 0;
     flickPeak = Math.max(flickPeak, fastest);
   }
-  if (figureGap(state) > 0.02) awaitingHit = true;
+  if (figureGap(state, LAB_SCOPE) > 0.02) awaitingHit = true;
 };
 game.onHit = (vx, vy) => {
   const speed = metresPerSecond(Math.hypot(toMm(vx), toMm(vy)));
@@ -157,6 +157,8 @@ game.onHit = (vx, vy) => {
   hitStrokeMm = stroke.mm;
   hitStrokeMs = stroke.ms;
   scene.showHit(toMm(vx), toMm(vy), speed);
+  if (game.vectorMode) scene.showPath(predictPath(game.state, vx, vy));
+  else scene.clearPath();
 };
 game.onPlaced = (state) => {
   scene.resetTrail(state);
@@ -166,6 +168,7 @@ game.onPlaced = (state) => {
   hitStrokeMs = 0;
   awaitingHit = true;
   scene.showHit(0, 0, 0);
+  scene.clearPath();
 };
 scene.setGraphics(settings.graphics);
 scene.resetTrail(game.state);
@@ -187,6 +190,7 @@ function updateReadout(): void {
   $('r-tick').textContent = String(s[S.tick]);
   const now = performance.now();
   const stroke = mouseStroke.read(now, settings.mouseDpi);
+  $('r-mode').textContent = game.vectorMode ? 'vector' : 'kick';
   $('r-ball').textContent = hitSpeed > 0 ? `${hitSpeed.toFixed(2)} m/s` : 'none yet';
   $('r-mouse-speed').textContent = `${mouseSpeedNow(now).toFixed(2)} m/s`;
   $('r-mouse-dist').textContent = `${stroke.mm.toFixed(1)} mm`;
@@ -237,6 +241,18 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
     run: () => {
       devOpen = !devOpen;
       refresh();
+    },
+  },
+  KeyV: {
+    key: 'V',
+    text: 'vector / kick',
+    run: () => {
+      game.setVectorMode(!game.vectorMode);
+      hitSpeed = 0;
+      awaitingHit = true;
+      scene.showHit(0, 0, 0);
+      scene.clearPath();
+      toast(game.vectorMode ? 'Vector mode' : 'Kick mode');
     },
   },
 };
@@ -313,7 +329,8 @@ function refresh(): void {
     ...rows([
       ['Mouse up / down', 'slide the rod'],
       ['Mouse left / right', 'turn the rod'],
-      ['Arrow keys', 'move the ball on the field'],
+      ['Arrow keys', 'move the ball one pixel'],
+      ['V', 'vector mode or kick mode'],
     ]),
   );
   $('help-common').replaceChildren(
@@ -376,7 +393,6 @@ document.addEventListener('pointerlockchange', () => {
   } else {
     ignoreMenuEsc = true;
     game.pause();
-    heldArrows.clear();
     mouseVelocity.reset();
     mouseStroke.reset();
     $('r-mouse').textContent = 'not captured';
@@ -414,19 +430,16 @@ for (const type of ['mousedown', 'mouseup'] as const) {
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 
 const ARROWS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
-const heldArrows = new Set<string>();
-/** Ball travel while an arrow is held, in mm per tick. */
-const BALL_STEP = 1.2;
 
-function syncBallMove(): void {
-  const x = (heldArrows.has('ArrowRight') ? 1 : 0) - (heldArrows.has('ArrowLeft') ? 1 : 0);
+function nudgeFromArrow(code: string): void {
+  const px = scene.mmPerPixel(toMm(game.state[S.ballX]), toMm(game.state[S.ballY]));
+  const x = (code === 'ArrowRight' ? 1 : 0) - (code === 'ArrowLeft' ? 1 : 0);
   // Up the screen is −y for the black side, matching mouse-up slide.
-  const y = (heldArrows.has('ArrowDown') ? 1 : 0) - (heldArrows.has('ArrowUp') ? 1 : 0);
-  game.setBallMove(x * BALL_STEP, y * BALL_STEP);
-  if (x !== 0 || y !== 0) {
-    hitSpeed = 0;
-    scene.showHit(0, 0, 0);
-  }
+  const y = (code === 'ArrowDown' ? 1 : 0) - (code === 'ArrowUp' ? 1 : 0);
+  game.nudgeBall(x * px.x, y * px.y);
+  hitSpeed = 0;
+  scene.showHit(0, 0, 0);
+  scene.clearPath();
 }
 
 document.addEventListener('keydown', (event) => {
@@ -447,8 +460,7 @@ document.addEventListener('keydown', (event) => {
   if (!playing || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
   if (ARROWS.has(event.code)) {
-    heldArrows.add(event.code);
-    syncBallMove();
+    nudgeFromArrow(event.code);
     return;
   }
   if (event.repeat) return;
@@ -462,10 +474,6 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('keyup', (event) => {
   if (event.code === 'Escape') ignoreMenuEsc = false;
-  if (ARROWS.has(event.code)) {
-    heldArrows.delete(event.code);
-    syncBallMove();
-  }
   if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
 });
 window.addEventListener('blur', () => {

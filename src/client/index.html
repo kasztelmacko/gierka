@@ -11,6 +11,7 @@
     <canvas id="table"></canvas>
 
     <dl id="readout" class="panel">
+      <div><dt>Mode</dt><dd id="r-mode">vector</dd></div>
       <div><dt>Hit</dt><dd id="r-ball">none yet</dd></div>
       <div><dt>Mouse</dt><dd id="r-mouse-speed">0.00 m/s</dd></div>
       <div><dt>Stroke</dt><dd id="r-mouse-dist">0.0 mm</dd></div>
@@ -39,13 +40,13 @@
     <main id="menu">
       <div class="card">
         <h1>pilkarzyk</h1>
-        <p class="lead">One row, one figure. The ball stays still. A hit only draws the velocity it would have had.</p>
+        <p class="lead">One row, one figure. Vector mode keeps the ball still and draws the hit. Kick mode lets the ball go.</p>
         <button id="play" type="button">Play</button>
         <fieldset>
           <legend>Controls</legend>
           <p class="note">
             Move the mouse up and down to slide the rod, and left and right to turn it.
-            Arrow keys move the ball around the field. No mouse button is needed.
+            Arrow keys move the ball one pixel. V switches vector mode and kick mode. No mouse button is needed.
           </p>
         </fieldset>
         <fieldset>

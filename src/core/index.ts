@@ -6,4 +6,4 @@ export * from './replay.ts';
 export * from './situations.ts';
 export * from './state.ts';
 export * from './tune.ts';
-export { figureGap, step } from './step.ts';
+export { figureGap, step, type StepScope } from './step.ts';

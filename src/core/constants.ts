@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 14;
+export const PHYSICS_VERSION = 15;
 
 export const TICK_RATE = 240;
 
@@ -106,6 +106,9 @@ export const GOAL_BACK_BOUNCE = 0.05;
 export const FOOT_BOUNCE = 0.35;
 /** Below this approach speed a foot traps the ball instead of bouncing it. */
 export const TRAP_SPEED = perTick(200);
+/** Share of the foot's sideways speed the ball picks up, and its friction limit. */
+export const FOOT_GRIP = 0.4;
+export const FOOT_FRICTION = 0.3;
 /** Contacts steeper than this (horizontal part of the normal) pin the ball. */
 export const PIN_NORMAL = 0.45;
 

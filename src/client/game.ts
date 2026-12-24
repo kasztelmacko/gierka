@@ -1,6 +1,7 @@
 import {
   createInput,
   createState,
+  figureGap,
   LEG_LENGTH,
   RAD_PER_UNIT,
   S,
@@ -12,7 +13,7 @@ import {
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import { mmPerCount } from './input/mouse-velocity.ts';
-import { labLayout, moveBall, pinBall } from './lab.ts';
+import { LAB_SCOPE, labLayout, moveBall, pinBall } from './lab.ts';
 import { MOUSE_DPI_DEFAULT, type Settings } from './settings.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -39,6 +40,8 @@ export class Game {
   private running = false;
   private ballDx = 0;
   private ballDy = 0;
+  /** Vector mode pins the ball and only reports the hit. Kick mode lets the ball go. */
+  vectorMode = true;
 
   constructor(
     private readonly queue: InputQueue,
@@ -80,10 +83,15 @@ export class Game {
     this.ballDy = 0;
   }
 
-  /** Arrow keys set how far the ball should travel this tick, in mm. */
-  setBallMove(dx: number, dy: number): void {
-    this.ballDx = dx;
-    this.ballDy = dy;
+  /** Queues one ball step, in mm. A later tick applies it once. */
+  nudgeBall(dx: number, dy: number): void {
+    this.ballDx += dx;
+    this.ballDy += dy;
+  }
+
+  setVectorMode(on: boolean): void {
+    this.vectorMode = on;
+    if (on) pinBall(this.state);
   }
 
   /** Puts everything back to the start of the chosen situation. */
@@ -121,14 +129,27 @@ export class Game {
     this.input.fill(0);
     this.sampleControls(this.clock);
     this.before.set(this.state);
-    step(this.state, this.input);
-    const hit = pinBall(this.state);
-    if (hit.vx !== 0 || hit.vy !== 0) this.onHit(hit.vx, hit.vy);
-    if (this.ballDx !== 0 || this.ballDy !== 0) moveBall(this.state, this.ballDx, this.ballDy);
+    step(this.state, this.input, LAB_SCOPE);
+    if (this.vectorMode) {
+      const hit = pinBall(this.state);
+      if (hit.vx !== 0 || hit.vy !== 0) this.onHit(hit.vx, hit.vy);
+    } else if (
+      (this.state[S.ballVX] !== 0 || this.state[S.ballVY] !== 0) &&
+      figureGap(this.state, LAB_SCOPE) <= 0.02
+    ) {
+      this.onHit(this.state[S.ballVX], this.state[S.ballVY]);
+    }
+    if (this.ballDx !== 0 || this.ballDy !== 0) {
+      moveBall(this.state, this.ballDx, this.ballDy);
+      this.ballDx = 0;
+      this.ballDy = 0;
+    }
     this.before[S.ballX] = this.state[S.ballX];
     this.before[S.ballY] = this.state[S.ballY];
-    this.before[S.ballVX] = 0;
-    this.before[S.ballVY] = 0;
+    if (this.vectorMode) {
+      this.before[S.ballVX] = 0;
+      this.before[S.ballVY] = 0;
+    }
     this.onTick(this.state);
   }
 
