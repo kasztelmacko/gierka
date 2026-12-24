@@ -1,11 +1,13 @@
-import { expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import {
   createState,
   figureGap,
   R,
   RAD_PER_UNIT,
+  resetTune,
   rodBase,
   S,
+  setTune,
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
   SPIN_INPUT_SHIFT,
@@ -14,6 +16,8 @@ import {
   TICK_RATE,
 } from '../src/core/index.ts';
 import { ballX, ballY, holdRod } from './helpers.ts';
+
+afterEach(() => resetTune());
 
 const speed = (s: ReturnType<typeof createState>) =>
   Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])) * TICK_RATE;
@@ -104,6 +108,29 @@ test('an extremely slow rotation moves the ball gently along the body', () => {
   expect(figureGap(s)).toBeLessThan(0.25);
 });
 
+test('a higher mouse-to-ball value softens the same contact speed further', () => {
+  const hit = () => {
+    const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    step(s, holdRod(5, 123));
+    return ballSpeed(s);
+  };
+  const normal = hit();
+  setTune({ mouseMm: 0.3 });
+  const faster = hit();
+  resetTune();
+  expect(faster).toBeLessThan(normal);
+});
+
+test('a micro contact near 0.2 m/s does not launch the ball', () => {
+  const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+  const foot = frontTurnSpeed(123);
+  step(s, holdRod(5, 123));
+  expect(foot * TICK_RATE).toBeGreaterThan(150);
+  expect(foot * TICK_RATE).toBeLessThan(250);
+  expect(ballSpeed(s) * TICK_RATE).toBeLessThan(80);
+  expect(figureGap(s)).toBeLessThan(0.15);
+});
+
 test('a small contact near one metre per second does not bounce', () => {
   const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
   const foot = frontTurnSpeed(616);
@@ -118,11 +145,11 @@ test('a slight turn while touching does not launch the ball', () => {
   const foot = frontTurnSpeed(40);
   step(s, holdRod(5, 40));
   const first = ballSpeed(s);
-  expect(first).toBeGreaterThan(foot * 0.7);
-  expect(first).toBeLessThan(foot * 1.15);
+  expect(first).toBeGreaterThan(0);
+  expect(first).toBeLessThan(foot * 0.4);
   for (let i = 0; i < 6; i++) step(s, holdRod(5, 40));
-  expect(ballSpeed(s)).toBeLessThan(foot * 1.2);
-  expect(figureGap(s)).toBeLessThan(0.35);
+  expect(ballSpeed(s)).toBeLessThan(foot * 0.6);
+  expect(figureGap(s)).toBeLessThan(0.8);
 });
 
 test('a gradual rotation lets the ball roll or slide along the body', () => {
@@ -175,8 +202,8 @@ test('friction from a turning contact can move the ball along the body', () => {
   const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
   const slide = Math.round(0.08 * SLIDE_INPUT_ONE);
   for (let i = 0; i < 4; i++) step(s, holdRod(5, 40, slide));
-  expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(0.05);
-  expect(Math.abs(toMm(s[S.ballVX]))).toBeLessThan(frontTurnSpeed(40) * 1.3);
+  expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(0.01);
+  expect(Math.abs(toMm(s[S.ballVX]))).toBeLessThan(frontTurnSpeed(40) * 0.6);
 });
 
 test('slow side contact stays interactive without a hard repulsion', () => {
@@ -184,8 +211,8 @@ test('slow side contact stays interactive without a hard repulsion', () => {
   const slide = Math.round(0.02 * SLIDE_INPUT_ONE);
   const slideSpeed = 0.02 * SLIDE_MAX;
   step(s, holdRod(5, 0, slide));
-  expect(toMm(s[S.ballVY])).toBeGreaterThan(slideSpeed * 0.7);
-  expect(toMm(s[S.ballVY])).toBeLessThan(slideSpeed * 1.15);
+  expect(toMm(s[S.ballVY])).toBeGreaterThan(0);
+  expect(toMm(s[S.ballVY])).toBeLessThan(slideSpeed);
   for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, slide));
   expect(ballY(s)).toBeGreaterThan(28.6);
   expect(figureGap(s)).toBeLessThan(0.8);

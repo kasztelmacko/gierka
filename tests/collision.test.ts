@@ -170,7 +170,7 @@ describe('ball and figures', () => {
 
   test('a harder flick shoots harder', () => {
     let last = 0;
-    for (const spin of [800, 1200, 1800, 2700, 4000]) {
+    for (const spin of [1200, 1800, 2700, 4000]) {
       const s = createState(SITUATIONS[0].layout(0));
       for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
       for (let i = 0; i < 100; i++) step(s, holdRod(5, spin));

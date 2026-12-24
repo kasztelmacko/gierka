@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 20;
+export const PHYSICS_VERSION = 21;
 
 export const TICK_RATE = 240;
 
@@ -111,6 +111,13 @@ export const FOOT_BOUNCE = 0.35;
 export const FOOT_BOUNCE_START = perTick(1200);
 /** Closing speed at which a foot contact reaches full bounce, in mm/tick. */
 export const FOOT_BOUNCE_FULL = perTick(3000);
+/**
+ * Closing speed, at the default mouse-to-ball of 0.15 mm, below which a contact
+ * stays soft. The limit scales with the mouse-to-ball setting.
+ */
+export const FOOT_SOFT_SPEED = perTick(600);
+/** Mouse-to-ball value those foot speeds are calibrated for, in mm per count. */
+export const FOOT_SOFT_MOUSE_MM = 0.15;
 /** Coulomb friction limit as a share of the normal impulse. */
 export const FOOT_FRICTION = 0.4;
 /** Smallest horizontal share used when pushing an overlapping ball out of a figure. */

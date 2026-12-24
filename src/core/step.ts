@@ -12,6 +12,8 @@ import {
   FOOT_BOUNCE_FULL,
   FOOT_BOUNCE_START,
   FOOT_FRICTION,
+  FOOT_SOFT_MOUSE_MM,
+  FOOT_SOFT_SPEED,
   FOOT_HALF_THICKNESS,
   GOAL_BACK_BOUNCE,
   GOAL_DRAG,
@@ -64,6 +66,8 @@ const poseY = new Float64Array(ROD_COUNT);
 const poseA = new Float64Array(ROD_COUNT);
 const moveY = new Float64Array(ROD_COUNT);
 const moveA = new Float64Array(ROD_COUNT);
+/** Soft contacts already given their impulse this tick, so later passes do not stack it. */
+const softHit = new Uint8Array(ROD_COUNT * 8);
 /** When set, only this rod, and optionally one figure, can touch the ball. */
 let scopeRod = -1;
 let scopeFigure = -1;
@@ -173,11 +177,30 @@ function canReach(rod: number, margin: number): boolean {
   return Math.abs(ball.x - RODS[rod].x) <= REACH + BALL_R + margin;
 }
 
+/** Soft-contact and bounce speeds follow the mouse-to-ball setting. */
+function mouseScale(): number {
+  return getTune().mouseMm / FOOT_SOFT_MOUSE_MM;
+}
+
 /** Bounce grows with closing speed, and stays off for a gentle touch. */
 function footBounce(closing: number): number {
-  if (closing <= FOOT_BOUNCE_START) return 0;
-  if (closing >= FOOT_BOUNCE_FULL) return FOOT_BOUNCE;
-  return (FOOT_BOUNCE * (closing - FOOT_BOUNCE_START)) / (FOOT_BOUNCE_FULL - FOOT_BOUNCE_START);
+  const scale = mouseScale();
+  const start = FOOT_BOUNCE_START * scale;
+  const full = FOOT_BOUNCE_FULL * scale;
+  if (closing <= start) return 0;
+  if (closing >= full) return FOOT_BOUNCE;
+  return (FOOT_BOUNCE * (closing - start)) / (full - start);
+}
+
+/**
+ * Normal impulse for one contact. Below the soft limit the push grows with the
+ * square of closing speed, so a micro touch stays small. Above it the contact
+ * matches the foot, then bounce comes in.
+ */
+function footPush(closing: number): number {
+  const soft = FOOT_SOFT_SPEED * mouseScale();
+  if (closing <= soft) return (closing * closing) / soft;
+  return (1 + footBounce(closing)) * closing;
 }
 
 /**
@@ -200,10 +223,18 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
   const approach = rvx * nx + rvy * ny + rvz * nz;
   let push = 0;
   if (approach < 0) {
-    push = -(1 + footBounce(-approach)) * approach;
-    ball.vx += push * nx;
-    ball.vy += push * ny;
-    recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
+    const closing = -approach;
+    const soft = FOOT_SOFT_SPEED * mouseScale();
+    const id = rod * 8 + i;
+    if (closing <= soft && softHit[id]) {
+      // The soft impulse for this figure was already applied this tick.
+    } else {
+      if (closing <= soft) softHit[id] = 1;
+      push = footPush(closing);
+      ball.vx += push * nx;
+      ball.vy += push * ny;
+      recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
+    }
   }
   // Friction uses the normal impulse. A bounce may already be leaving, but the
   // hit still had sliding contact, so the tangent is solved from that impulse.
@@ -320,6 +351,7 @@ function moveBall(s: SimState): void {
   ball.y = toMm(s[S.ballY]);
   ball.vx = toMm(s[S.ballVX]);
   ball.vy = toMm(s[S.ballVY]);
+  softHit.fill(0);
 
   let t = 0;
   let prevT = 0;

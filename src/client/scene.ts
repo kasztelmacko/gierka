@@ -467,7 +467,7 @@ export class TableScene {
     this.hitArrow.visible = true;
     this.hitLabel.visible = true;
     this.hitArrow.setDirection(new THREE.Vector3(vx / length, 0, vy / length));
-    this.hitArrow.setLength(Math.min(260, Math.max(80, speed * 36)), 22, 12);
+    this.hitArrow.setLength(Math.min(260, Math.max(12, speed * 48)), 16, 8);
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 80;

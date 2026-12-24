@@ -54,6 +54,7 @@ function sensitivityLabel(): string {
 
 function setSensitivity(value: number): void {
   settings.mouseMm = Math.round(Math.min(MOUSE_MM_MAX, Math.max(MOUSE_MM_MIN, value)) * 100) / 100;
+  setTune({ mouseMm: settings.mouseMm });
   saveSettings(settings);
   refreshSensitivity();
 }
@@ -129,7 +130,7 @@ function buildDev(): void {
     const previous = settings.maxBallSpeed;
     settings.maxBallSpeed = 10;
     resetTune();
-    setTune({ maxSpeed: 10 });
+    setTune({ maxSpeed: 10, mouseMm: 0.15 });
     game.rescaleBall(previous, 10);
     saveSettings(settings);
     refreshDev();
@@ -553,7 +554,7 @@ function frame(): void {
 }
 
 resetTune();
-setTune({ maxSpeed: settings.maxBallSpeed });
+setTune({ maxSpeed: settings.maxBallSpeed, mouseMm: settings.mouseMm });
 buildDev();
 refresh();
 requestAnimationFrame(frame);
