@@ -34,8 +34,10 @@ The rod picked before keeps its place, so you can lift attack, pick midfield and
 shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
 for, so it follows the mouse closely. The figure hits the ball as a solid body:
 the contact direction and the relative speed set the impulse, and the ball then
-rolls on its own. A hit on the side, the corner, or the front can all send the
-ball away. Holding the figure against the ball does not drag it along. A rod can
+rolls on its own. A gentle touch stays soft and can slide along the figure.
+A harder hit bounces more. Friction follows the normal impulse, so a graze is
+not treated as a kick. A hit on the side, the corner, or the front can all send
+the ball away. Holding the figure against the ball does not drag it along. A rod can
 turn a full 360 degrees in one swing, including past the top. A wall takes a
 little speed off the ball.
 

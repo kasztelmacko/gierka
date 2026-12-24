@@ -186,6 +186,7 @@ describe('ball and figures', () => {
       for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, slide));
       expect(ballY(s)).toBeGreaterThan(20);
       expect(toMm(s[S.ballVY])).toBeGreaterThan(0);
+      for (let i = 0; i < 10; i++) step(s, holdRod(5, 0));
       expect(figureGap(s)).toBeGreaterThan(1);
     }
   });
@@ -244,6 +245,10 @@ describe('ball and figures', () => {
     }
     expect(Math.hypot(toMm(slide[S.ballVX]), toMm(slide[S.ballVY]))).toBeGreaterThan(0);
     expect(Math.hypot(toMm(turn[S.ballVX]), toMm(turn[S.ballVY]))).toBeGreaterThan(0);
+    for (let i = 0; i < 10; i++) {
+      step(slide, holdRod(5, 0));
+      step(turn, holdRod(5, 0));
+    }
     expect(figureGap(slide)).toBeGreaterThan(1);
     expect(figureGap(turn)).toBeGreaterThan(0.5);
   });
@@ -276,12 +281,13 @@ describe('ball and figures', () => {
     expect(toMm(s[S.ballVY])).toBeGreaterThan(0.3);
   });
 
-  test('a slow ball bounces off a still figure instead of sticking', () => {
+  test('a slow ball meets a still figure without bouncing away or sticking', () => {
     const s = createState({ ball: [210 - 40, 0] });
     shoot(s, 0.8, 0);
     for (let i = 0; i < 80; i++) step(s, createInput());
-    expect(toMm(s[S.ballVX])).toBeLessThan(0);
-    expect(figureGap(s)).toBeGreaterThan(1);
+    expect(toMm(s[S.ballVX])).toBeGreaterThanOrEqual(0);
+    expect(toMm(s[S.ballVX])).toBeLessThan(0.2);
+    expect(ballX(s)).toBeLessThan(210);
   });
 
   test('a fast ball bounces off a still figure instead of sticking to it', () => {

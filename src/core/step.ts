@@ -9,6 +9,8 @@ import {
   GOAL_HALF_Y,
   BALL_MAX_SPEED,
   FOOT_BOUNCE,
+  FOOT_BOUNCE_FULL,
+  FOOT_BOUNCE_START,
   FOOT_FRICTION,
   FOOT_HALF_THICKNESS,
   GOAL_BACK_BOUNCE,
@@ -171,14 +173,24 @@ function canReach(rod: number, margin: number): boolean {
   return Math.abs(ball.x - RODS[rod].x) <= REACH + BALL_R + margin;
 }
 
-/** Resolves one figure contact with an impulse along the contact normal. */
+/** Bounce grows with closing speed, and stays off for a gentle touch. */
+function footBounce(closing: number): number {
+  if (closing <= FOOT_BOUNCE_START) return 0;
+  if (closing >= FOOT_BOUNCE_FULL) return FOOT_BOUNCE;
+  return (FOOT_BOUNCE * (closing - FOOT_BOUNCE_START)) / (FOOT_BOUNCE_FULL - FOOT_BOUNCE_START);
+}
+
+/**
+ * Resolves one figure contact.
+ * The normal impulse follows the closing speed. Friction is limited by that
+ * impulse, so a graze is not treated as a kick and a push can roll the ball.
+ */
 function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
   touchFigure(rod, i, t);
   if (contact.gap >= TOUCH) return;
   const ratio = getTune().mouseBall;
   const { nx, ny, nz } = contact;
-  // Contact-point velocity stays in real millimetres. The tick scales the
-  // resulting ball speed into the chosen max-speed range afterwards.
+  // Contact-point velocity stays in real millimetres, including the turn of the rod.
   const cvx = contact.spinX * moveA[rod] * ratio;
   const cvy = moveY[rod] * ratio;
   const cvz = contact.spinZ * moveA[rod] * ratio;
@@ -186,24 +198,29 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
   let rvy = ball.vy - cvy;
   let rvz = -cvz;
   const approach = rvx * nx + rvy * ny + rvz * nz;
+  let push = 0;
   if (approach < 0) {
-    const push = -(1 + FOOT_BOUNCE) * approach;
+    push = -(1 + footBounce(-approach)) * approach;
     ball.vx += push * nx;
     ball.vy += push * ny;
-    rvx = ball.vx - cvx;
-    rvy = ball.vy - cvy;
-    rvz = -cvz;
-    const closing = rvx * nx + rvy * ny + rvz * nz;
-    const tx = rvx - closing * nx;
-    const ty = rvy - closing * ny;
-    const tz = rvz - closing * nz;
+    recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
+  }
+  // Friction uses the normal impulse. A bounce may already be leaving, but the
+  // hit still had sliding contact, so the tangent is solved from that impulse.
+  rvx = ball.vx - cvx;
+  rvy = ball.vy - cvy;
+  rvz = -cvz;
+  const normal = rvx * nx + rvy * ny + rvz * nz;
+  if (push > 0) {
+    const tx = rvx - normal * nx;
+    const ty = rvy - normal * ny;
+    const tz = rvz - normal * nz;
     const slip = sqrt(tx * tx + ty * ty + tz * tz);
     if (slip > 1e-8) {
       const grip = Math.min(slip, FOOT_FRICTION * push);
       ball.vx -= (grip * tx) / slip;
       ball.vy -= (grip * ty) / slip;
     }
-    recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
   }
   if (contact.gap < 0) {
     const flat = sqrt(nx * nx + ny * ny);
