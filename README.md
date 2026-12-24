@@ -44,8 +44,8 @@ of the leg sends the ball toward that corner. A rod can turn a full 360 degrees 
 swing, including past the top. A wall takes a little speed off the ball.
 
 This branch is a measurement setup: one row, one figure, and a ball that stays
-still. When the figure hits the ball, the game draws the velocity the ball would
-have had and shows its value. The top left shows the current mouse speed, the
+still. Arrow keys move the ball around the field. When the figure hits the ball,
+the game draws the velocity the ball would have had and shows its value. The top left shows the current mouse speed, the
 distance of the current stroke, and how long that stroke has taken. At a hit it
 also keeps the mouse speed, distance, and time from that stroke. The menu has a
 sensitivity slider and a Mouse DPI field. `D` opens the dev center.

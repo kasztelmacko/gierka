@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
-import { labLayout, pinBall } from '../src/client/lab.ts';
+import { labLayout, moveBall, pinBall } from '../src/client/lab.ts';
 import { MouseStroke } from '../src/client/input/mouse-velocity.ts';
 import {
+  BALL_R,
   createInput,
   createState,
+  FIELD_HALF_X,
   I,
   S,
   SPIN_INPUT_SHIFT,
@@ -31,6 +33,21 @@ test('a hit gives the ball a velocity, then the ball is put back at rest', () =>
   expect(state[S.ballY]).toBe(startY);
   expect(state[S.ballVX]).toBe(0);
   expect(state[S.ballVY]).toBe(0);
+});
+
+test('moving the ball also moves the spot that pinBall returns to', () => {
+  const state = createState(labLayout());
+  const startX = toMm(state[S.ballX]);
+  const startY = toMm(state[S.ballY]);
+  moveBall(state, 12, -8);
+  expect(toMm(state[S.ballX])).toBeCloseTo(startX + 12, 5);
+  expect(toMm(state[S.ballY])).toBeCloseTo(startY - 8, 5);
+  state[S.ballVX] = 100;
+  pinBall(state);
+  expect(toMm(state[S.ballX])).toBeCloseTo(startX + 12, 5);
+  expect(toMm(state[S.ballY])).toBeCloseTo(startY - 8, 5);
+  moveBall(state, 10000, 0);
+  expect(toMm(state[S.ballX])).toBeCloseTo(FIELD_HALF_X - BALL_R, 5);
 });
 
 test('a mouse stroke reports the distance and the time it took', () => {

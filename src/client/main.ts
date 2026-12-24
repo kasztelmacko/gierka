@@ -313,6 +313,7 @@ function refresh(): void {
     ...rows([
       ['Mouse up / down', 'slide the rod'],
       ['Mouse left / right', 'turn the rod'],
+      ['Arrow keys', 'move the ball on the field'],
     ]),
   );
   $('help-common').replaceChildren(
@@ -375,6 +376,7 @@ document.addEventListener('pointerlockchange', () => {
   } else {
     ignoreMenuEsc = true;
     game.pause();
+    heldArrows.clear();
     mouseVelocity.reset();
     mouseStroke.reset();
     $('r-mouse').textContent = 'not captured';
@@ -411,6 +413,22 @@ for (const type of ['mousedown', 'mouseup'] as const) {
 }
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 
+const ARROWS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
+const heldArrows = new Set<string>();
+/** Ball travel while an arrow is held, in mm per tick. */
+const BALL_STEP = 1.2;
+
+function syncBallMove(): void {
+  const x = (heldArrows.has('ArrowRight') ? 1 : 0) - (heldArrows.has('ArrowLeft') ? 1 : 0);
+  // Up the screen is −y for the black side, matching mouse-up slide.
+  const y = (heldArrows.has('ArrowDown') ? 1 : 0) - (heldArrows.has('ArrowUp') ? 1 : 0);
+  game.setBallMove(x * BALL_STEP, y * BALL_STEP);
+  if (x !== 0 || y !== 0) {
+    hitSpeed = 0;
+    scene.showHit(0, 0, 0);
+  }
+}
+
 document.addEventListener('keydown', (event) => {
   if (!playing && event.code === 'Escape' && !event.repeat) {
     event.preventDefault();
@@ -428,6 +446,11 @@ document.addEventListener('keydown', (event) => {
   }
   if (!playing || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
+  if (ARROWS.has(event.code)) {
+    heldArrows.add(event.code);
+    syncBallMove();
+    return;
+  }
   if (event.repeat) return;
   if (event.code === 'Escape') {
     document.exitPointerLock();
@@ -439,6 +462,10 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('keyup', (event) => {
   if (event.code === 'Escape') ignoreMenuEsc = false;
+  if (ARROWS.has(event.code)) {
+    heldArrows.delete(event.code);
+    syncBallMove();
+  }
   if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
 });
 window.addEventListener('blur', () => {

@@ -1,4 +1,14 @@
-import { RODS, S, type SimState, TEAM_RODS } from '../core/index.ts';
+import {
+  BALL_R,
+  FIELD_HALF_X,
+  FIELD_HALF_Y,
+  RODS,
+  S,
+  type SimState,
+  TEAM_RODS,
+  toMm,
+  toUnits,
+} from '../core/index.ts';
 
 /** Black attack rod: one row for the mouse-to-ball measurement. */
 export const LAB_ROD = TEAM_RODS[0][3];
@@ -12,6 +22,18 @@ export function labLayout() {
     ball: [RODS[LAB_ROD].x + IN_FRONT, 0] as [number, number],
     rods: { [LAB_ROD]: 0 },
   };
+}
+
+/** Moves the resting ball and makes that place its new spot. Distances are mm. */
+export function moveBall(state: SimState, dx: number, dy: number): void {
+  const maxX = FIELD_HALF_X - BALL_R;
+  const maxY = FIELD_HALF_Y - BALL_R;
+  const x = Math.min(maxX, Math.max(-maxX, toMm(state[S.ballX]) + dx));
+  const y = Math.min(maxY, Math.max(-maxY, toMm(state[S.ballY]) + dy));
+  state[S.ballX] = state[S.spotX] = toUnits(x);
+  state[S.ballY] = state[S.spotY] = toUnits(y);
+  state[S.ballVX] = 0;
+  state[S.ballVY] = 0;
 }
 
 /** Puts the ball back on its spot at rest and returns the velocity the hit gave it. */

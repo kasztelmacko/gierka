@@ -12,7 +12,7 @@ import {
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import { mmPerCount } from './input/mouse-velocity.ts';
-import { labLayout, pinBall } from './lab.ts';
+import { labLayout, moveBall, pinBall } from './lab.ts';
 import { MOUSE_DPI_DEFAULT, type Settings } from './settings.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -37,6 +37,8 @@ export class Game {
   private situation: SimState;
   private clock = 0;
   private running = false;
+  private ballDx = 0;
+  private ballDy = 0;
 
   constructor(
     private readonly queue: InputQueue,
@@ -74,6 +76,14 @@ export class Game {
     this.running = false;
     this.queue.clear();
     this.controls.release();
+    this.ballDx = 0;
+    this.ballDy = 0;
+  }
+
+  /** Arrow keys set how far the ball should travel this tick, in mm. */
+  setBallMove(dx: number, dy: number): void {
+    this.ballDx = dx;
+    this.ballDy = dy;
   }
 
   /** Puts everything back to the start of the chosen situation. */
@@ -114,6 +124,7 @@ export class Game {
     step(this.state, this.input);
     const hit = pinBall(this.state);
     if (hit.vx !== 0 || hit.vy !== 0) this.onHit(hit.vx, hit.vy);
+    if (this.ballDx !== 0 || this.ballDy !== 0) moveBall(this.state, this.ballDx, this.ballDy);
     this.before[S.ballX] = this.state[S.ballX];
     this.before[S.ballY] = this.state[S.ballY];
     this.before[S.ballVX] = 0;
