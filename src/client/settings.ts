@@ -12,6 +12,8 @@ export interface Settings {
   mouseDpi: number;
   /** Raw mouse movement, without the system's acceleration. */
   mouseRaw: boolean;
+  /** Top of the ball-speed range, in m/s. */
+  maxBallSpeed: number;
 }
 
 export const MOUSE_MM_MIN = 0.05;
@@ -30,6 +32,7 @@ const DEFAULTS: Settings = {
   mouseMm: 0.25,
   mouseDpi: MOUSE_DPI_DEFAULT,
   mouseRaw: true,
+  maxBallSpeed: 20,
 };
 
 /** Reads saved settings, leaving out what this version does not know or cannot use. */
@@ -46,6 +49,7 @@ export function parseSettings(text: string | null): Settings {
       MOUSE_DPI_MAX,
       Math.max(MOUSE_DPI_MIN, Math.round(settings.mouseDpi) || MOUSE_DPI_DEFAULT),
     );
+    settings.maxBallSpeed = Math.min(20, Math.max(5, settings.maxBallSpeed || 20));
     return settings;
   } catch {
     return { ...DEFAULTS };

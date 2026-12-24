@@ -111,7 +111,7 @@ export class Playback {
   constructor(recording: Recording) {
     this.recording = recording;
     this.state = Int32Array.from(recording.start);
-    setTune(recording.tune ?? DEFAULT_TUNE);
+    setTune(recording.tune ? (readTune(recording.tune) ?? DEFAULT_TUNE) : DEFAULT_TUNE);
   }
 
   get done(): boolean {

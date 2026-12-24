@@ -7,6 +7,7 @@ import {
   S,
   TICK_RATE,
   resetTune,
+  setTune,
   toMm,
 } from '../core/index.ts';
 import { Game } from './game.ts';
@@ -76,6 +77,17 @@ function setDpi(value: number): void {
 function refreshDev(): void {
   $('dev').hidden = !devOpen;
   refreshSensitivity();
+  $<HTMLInputElement>('tune-speed').value = String(settings.maxBallSpeed);
+  $('tune-speed-value').textContent = `0 to ${settings.maxBallSpeed} m/s`;
+}
+
+function setMaxBallSpeed(value: number): void {
+  const previous = settings.maxBallSpeed;
+  settings.maxBallSpeed = Math.round(Math.min(20, Math.max(5, value)) * 2) / 2;
+  setTune({ maxSpeed: settings.maxBallSpeed });
+  game.rescaleBall(previous, settings.maxBallSpeed);
+  saveSettings(settings);
+  refreshDev();
 }
 
 function buildDev(): void {
@@ -94,10 +106,31 @@ function buildDev(): void {
     setSensitivity(Number(input.value));
   });
   label.append(name, output, input);
-  $('dev-sliders').replaceChildren(label);
+
+  const speedLabel = document.createElement('label');
+  const speedName = document.createElement('span');
+  const speedOutput = document.createElement('output');
+  const speedInput = document.createElement('input');
+  speedName.textContent = 'Max ball speed';
+  speedOutput.id = 'tune-speed-value';
+  speedInput.id = 'tune-speed';
+  speedInput.type = 'range';
+  speedInput.min = '5';
+  speedInput.max = '20';
+  speedInput.step = '0.5';
+  speedInput.addEventListener('input', () => {
+    setMaxBallSpeed(Number(speedInput.value));
+  });
+  speedLabel.append(speedName, speedOutput, speedInput);
+
+  $('dev-sliders').replaceChildren(label, speedLabel);
   $('dev-reset').addEventListener('click', () => {
     setSensitivity(0.25);
+    const previous = settings.maxBallSpeed;
+    settings.maxBallSpeed = 20;
     resetTune();
+    game.rescaleBall(previous, 20);
+    saveSettings(settings);
     refreshDev();
   });
 }
@@ -491,6 +524,7 @@ function frame(): void {
 }
 
 resetTune();
+setTune({ maxSpeed: settings.maxBallSpeed });
 buildDev();
 refresh();
 requestAnimationFrame(frame);

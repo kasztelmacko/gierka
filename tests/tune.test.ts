@@ -32,6 +32,21 @@ test('a higher mouse-ball ratio sends the ball faster than the foot', () => {
   expect(toMm(faster[S.shotSpeed])).toBeGreaterThan(toMm(even[S.shotSpeed]) * 1.5);
 });
 
+test('a lower max ball speed scales a hit into that range', () => {
+  const shot = () => {
+    const s = createState(SITUATIONS[0].layout(0));
+    for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
+    for (let i = 0; i < 100; i++) step(s, holdRod(5, 1800));
+    return toMm(s[S.shotSpeed]);
+  };
+  const full = shot();
+  setTune({ maxSpeed: 10 });
+  const scaled = shot();
+  expect(full).toBeGreaterThan(0);
+  expect(scaled).toBeGreaterThan(full * 0.45);
+  expect(scaled).toBeLessThan(full * 0.55);
+});
+
 test('a recorded tune replays to the same hash', () => {
   setTune({ mouseBall: 1.5 });
   const s = createState({ ball: [210, 85], rods: { 5: 55 } });

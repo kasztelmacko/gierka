@@ -31,11 +31,12 @@ import {
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
   SPIN_INPUT_SHIFT,
+  TICK_RATE,
   TRAP_SPEED,
   WALL_BOUNCE,
   WALL_SPEED_KEEP,
 } from './constants.ts';
-import { getTune } from './tune.ts';
+import { DEFAULT_TUNE, getTune } from './tune.ts';
 import { createContact, figureContact, FIRST_GOAL_BACK, WALL_COUNT, wallContact } from './collision.ts';
 import { I, type TickInput } from './input.ts';
 import { clamp, cos, PI, round, sin, sqrt } from './math.ts';
@@ -146,7 +147,7 @@ function blockSlide(s: SimState, rod: number, t: number): void {
 
 function recordShot(s: SimState, rod: number, speed: number, spin: number): void {
   if (speed < SHOT_MIN_SPEED) return;
-  const units = toUnits(speed);
+  const units = toUnits(speed * (getTune().maxSpeed / DEFAULT_TUNE.maxSpeed));
   const merge = s[S.shotRod] === rod && s[S.tick] - s[S.shotTick] < SHOT_MERGE_TICKS;
   if (s[S.shotCount] > 0 && merge) {
     if (units <= s[S.shotSpeed]) return;
@@ -438,8 +439,11 @@ function safeAdvance(t: number): number {
 function moveBall(s: SimState): void {
   ball.x = toMm(s[S.ballX]);
   ball.y = toMm(s[S.ballY]);
-  ball.vx = toMm(s[S.ballVX]);
-  ball.vy = toMm(s[S.ballVY]);
+  // Stored speed is already scaled into the chosen range. Physics runs in the
+  // default 0 to 20 m/s world, then the result is scaled back.
+  const scale = getTune().maxSpeed / DEFAULT_TUNE.maxSpeed;
+  ball.vx = toMm(s[S.ballVX]) / scale;
+  ball.vy = toMm(s[S.ballVY]) / scale;
 
   let t = 0;
   let prevT = 0;
@@ -506,8 +510,17 @@ function moveBall(s: SimState): void {
 
   s[S.ballX] = toUnits(ball.x);
   s[S.ballY] = toUnits(ball.y);
-  s[S.ballVX] = toUnits(ball.vx);
-  s[S.ballVY] = toUnits(ball.vy);
+  const outScale = getTune().maxSpeed / DEFAULT_TUNE.maxSpeed;
+  let vx = ball.vx * outScale;
+  let vy = ball.vy * outScale;
+  const scaled = sqrt(vx * vx + vy * vy);
+  const cap = (getTune().maxSpeed * 1000) / TICK_RATE;
+  if (scaled > cap) {
+    vx *= cap / scaled;
+    vy *= cap / scaled;
+  }
+  s[S.ballVX] = toUnits(vx);
+  s[S.ballVY] = toUnits(vy);
 }
 
 /**

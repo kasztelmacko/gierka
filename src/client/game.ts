@@ -9,6 +9,8 @@ import {
   SPIN_INPUT_SHIFT,
   step,
   TICK_RATE,
+  toMm,
+  toUnits,
 } from '../core/index.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
@@ -92,6 +94,24 @@ export class Game {
   setVectorMode(on: boolean): void {
     this.vectorMode = on;
     if (on) pinBall(this.state);
+  }
+
+  /** Moves a ball already in play onto the new speed range. */
+  rescaleBall(fromMax: number, toMax: number): void {
+    if (fromMax === toMax || fromMax <= 0) return;
+    const factor = toMax / fromMax;
+    const cap = toUnits((toMax * 1000) / TICK_RATE);
+    for (const state of [this.state, this.before]) {
+      let vx = toUnits(toMm(state[S.ballVX]) * factor);
+      let vy = toUnits(toMm(state[S.ballVY]) * factor);
+      const speed = Math.hypot(vx, vy);
+      if (speed > cap) {
+        vx = Math.round((vx * cap) / speed);
+        vy = Math.round((vy * cap) / speed);
+      }
+      state[S.ballVX] = vx;
+      state[S.ballVY] = vy;
+    }
   }
 
   /** Puts everything back to the start of the chosen situation. */
