@@ -47,6 +47,40 @@ test('a lower max ball speed scales a hit into that range', () => {
   expect(scaled).toBeLessThan(full * 0.55);
 });
 
+test('a lower max ball speed also slows the ball on the table', () => {
+  const run = () => {
+    const s = createState(SITUATIONS[0].layout(0));
+    for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
+    let startX = 0;
+    let startY = 0;
+    let moving = 0;
+    for (let i = 0; i < 80; i++) {
+      const x = toMm(s[S.ballX]);
+      const y = toMm(s[S.ballY]);
+      step(s, holdRod(5, 1800));
+      if (moving === 0 && Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])) > 1) {
+        startX = x;
+        startY = y;
+        moving = 1;
+        continue;
+      }
+      if (moving > 0) {
+        moving++;
+        if (moving === 20) {
+          return Math.hypot(toMm(s[S.ballX]) - startX, toMm(s[S.ballY]) - startY);
+        }
+      }
+    }
+    return 0;
+  };
+  const full = run();
+  setTune({ maxSpeed: 10 });
+  const scaled = run();
+  expect(full).toBeGreaterThan(50);
+  expect(scaled).toBeGreaterThan(full * 0.4);
+  expect(scaled).toBeLessThan(full * 0.6);
+});
+
 test('a recorded tune replays to the same hash', () => {
   setTune({ mouseBall: 1.5 });
   const s = createState({ ball: [210, 85], rods: { 5: 55 } });

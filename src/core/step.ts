@@ -423,14 +423,16 @@ function safeAdvance(t: number): number {
       if (!figureInScope(rod, i)) continue;
       touchFigure(rod, i, t);
       const ratio = getTune().mouseBall;
-      const along = ball.vx * contact.nx + (ball.vy - moveY[rod] * ratio) * contact.ny;
+      const scale = getTune().maxSpeed / DEFAULT_TUNE.maxSpeed;
+      const along = ball.vx * scale * contact.nx + (ball.vy * scale - moveY[rod] * ratio) * contact.ny;
       const closing = Math.max(0, -along) + Math.abs(moveA[rod] * ratio) * REACH;
       if (closing > 0) advance = Math.min(advance, contact.gap / closing);
     }
   }
   for (let wall = 0; wall < WALL_COUNT; wall++) {
     wallContact(wall, ball.x, ball.y, contact);
-    const closing = -(ball.vx * contact.nx + ball.vy * contact.ny);
+    const scale = getTune().maxSpeed / DEFAULT_TUNE.maxSpeed;
+    const closing = -(ball.vx * scale * contact.nx + ball.vy * scale * contact.ny);
     if (closing > 0) advance = Math.min(advance, contact.gap / closing);
   }
   return Math.min(Math.max(advance, MIN_ADVANCE), 1 - t);
@@ -483,8 +485,9 @@ function moveBall(s: SimState): void {
     prevX = ball.x;
     prevY = ball.y;
     const advance = safeAdvance(t);
-    ball.x += ball.vx * advance;
-    ball.y += ball.vy * advance;
+    // Contacts stay in the 0 to 20 world. The ball itself travels at the scaled speed.
+    ball.x += ball.vx * scale * advance;
+    ball.y += ball.vy * scale * advance;
     // Land on 1 exactly instead of leaving a rounding remainder.
     t = advance === 1 - t ? 1 : t + advance;
   }
