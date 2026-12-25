@@ -50,6 +50,8 @@ import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
 /** Gaps below this count as touching, in mm. */
 const TOUCH = 0.02;
+/** Contact normal this far downward means the sole is pressing the ball into the table. */
+const PINCH_NZ = -0.9;
 /** Overlap that cannot be pushed out means the ball is jammed. */
 const JAM = 0.3;
 /**
@@ -319,22 +321,29 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
   const held = heldRod[rod] !== 0;
   const slideYield = 1 - resist(held, true);
   const spinYield = 1 - resist(held, false);
-  if (approach < 0) {
-    const closing = -approach;
-    const soft = FOOT_SOFT_SPEED * mouseScale();
-    const id = rod * 8 + i;
-    if (closing > soft || !softHit[id]) {
-      if (closing <= soft) softHit[id] = 1;
-      const lever = contact.spinX * nx + contact.spinZ * nz;
-      // Resistance decides how much of the rod can yield. The ball only feels that yield.
-      const invRod = (slideYield * ny * ny) / ROD_MASS + (spinYield * lever * lever) / ROD_INERTIA;
-      const push = footPush(closing);
-      normalImpulse = push / (1 / BALL_MASS + invRod);
-      ball.vx += (normalImpulse / BALL_MASS) * nx;
-      ball.vy += (normalImpulse / BALL_MASS) * ny;
-      pushRod(rod, normalImpulse, ny, lever, t);
-      recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
+    if (approach < 0) {
+      const closing = -approach;
+      const soft = FOOT_SOFT_SPEED * mouseScale();
+      const id = rod * 8 + i;
+      if (closing > soft || !softHit[id]) {
+        if (closing <= soft) softHit[id] = 1;
+        const lever = contact.spinX * nx + contact.spinZ * nz;
+        // Resistance decides how much of the rod can yield. The ball only feels that yield.
+        const invRod = (slideYield * ny * ny) / ROD_MASS + (spinYield * lever * lever) / ROD_INERTIA;
+        const push = footPush(closing);
+        normalImpulse = push / (1 / BALL_MASS + invRod);
+        ball.vx += (normalImpulse / BALL_MASS) * nx;
+        ball.vy += (normalImpulse / BALL_MASS) * ny;
+        pushRod(rod, normalImpulse, ny, lever, t);
+        recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
+      }
     }
+  // A held sole on top of the ball keeps a contact load, so friction can act while
+  // the ball stays between the foot and the table. Side hits never get this load.
+  if (held && contact.nz <= PINCH_NZ && moveA[rod] === 0) {
+    const press = Math.max(0, TOUCH - contact.gap);
+    const rest = 0.9 + press * 1.4;
+    if (normalImpulse < rest) normalImpulse = rest;
   }
   // Friction uses the normal impulse and the slip at the contact point, including ball spin.
   [bvx, bvy, bvz] = ballContactVelocity(nx, ny, nz);
@@ -354,7 +363,8 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
       const leverT = contact.spinX * ux + contact.spinZ * uz;
       const invBall = 1 / BALL_MASS + (BALL_R * BALL_R) / BALL_INERTIA;
       const invRod = (slideYield * uy * uy) / ROD_MASS + (spinYield * leverT * leverT) / ROD_INERTIA;
-      const grip = Math.min(slip / (invBall + invRod), FOOT_FRICTION * normalImpulse);
+      const friction = contact.nz <= PINCH_NZ ? 1 : FOOT_FRICTION;
+      const grip = Math.min(slip / (invBall + invRod), friction * normalImpulse);
       ball.vx -= (grip / BALL_MASS) * ux;
       ball.vy -= (grip / BALL_MASS) * uy;
       const rx = -BALL_R * nx;
@@ -369,13 +379,42 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
       pushRod(rod, -grip, uy, leverT, t);
     }
   }
+  // The table holds the ball up. While the sole presses down, table friction
+  // lets the ball roll instead of only spinning in place.
+  if (held && contact.nz <= PINCH_NZ && normalImpulse > 0 && moveA[rod] === 0) {
+    const [tvx, tvy] = ballContactVelocity(0, 0, 1);
+    const slip = sqrt(tvx * tvx + tvy * tvy);
+    if (slip > 1e-8) {
+      const ux = tvx / slip;
+      const uy = tvy / slip;
+      const invBall = 1 / BALL_MASS + (BALL_R * BALL_R) / BALL_INERTIA;
+      const grip = Math.min(slip / invBall, normalImpulse);
+      ball.vx -= (grip / BALL_MASS) * ux;
+      ball.vy -= (grip / BALL_MASS) * uy;
+      const rz = -BALL_R;
+      ball.wx += (-rz * -grip * uy) / BALL_INERTIA;
+      ball.wy += (rz * -grip * ux) / BALL_INERTIA;
+    }
+  }
   if (contact.gap < 0) {
     const flat = sqrt(nx * nx + ny * ny);
-    const h = flat < PIN_NORMAL ? PIN_NORMAL : flat;
-    const ux = flat > 0 ? nx / flat : 1;
-    const uy = flat > 0 ? ny / flat : 0;
-    ball.x -= (contact.gap / h) * ux;
-    ball.y -= (contact.gap / h) * uy;
+    // A sole seated on the ball cannot be cleared by shoving the ball sideways.
+    if (!(contact.nz <= PINCH_NZ && flat < 0.55)) {
+      const h = flat < PIN_NORMAL ? PIN_NORMAL : flat;
+      const ux = flat > 0 ? nx / flat : 1;
+      const uy = flat > 0 ? ny / flat : 0;
+      // Once a slow lean is climbing onto the ball, stop shoving it to the toe
+      // so the sole can come down on the ball.
+      const climbing =
+        heldRod[rod] !== 0 &&
+        contact.nz < -0.35 &&
+        Math.abs(moveA[rod]) < 0.01 &&
+        moveA[rod] * (ball.x - RODS[rod].x) > 0;
+      if (!climbing) {
+        ball.x -= (contact.gap / h) * ux;
+        ball.y -= (contact.gap / h) * uy;
+      }
+    }
   }
 }
 
@@ -400,6 +439,7 @@ function separateOverlap(): void {
         touchFigure(rod, i, 1);
         if (contact.gap >= 0) continue;
         const flat = sqrt(contact.nx * contact.nx + contact.ny * contact.ny);
+        if (contact.nz <= PINCH_NZ && flat < 0.55) continue;
         const h = flat < PIN_NORMAL ? PIN_NORMAL : flat;
         const ux = flat > 0 ? contact.nx / flat : 1;
         const uy = flat > 0 ? contact.ny / flat : 0;
@@ -488,6 +528,7 @@ function moveBall(s: SimState): void {
     }
     for (let wall = 0; wall < WALL_COUNT; wall++) resolveWall(wall);
 
+    blockPinchedRods(s, t);
     if (jams < MAX_JAMS && blockJammedRods(s, t, prevT)) {
       jams++;
       t = prevT;
@@ -570,6 +611,33 @@ function moveBall(s: SimState): void {
  * A ball squeezed between a moving foot and something solid stops that foot, the
  * way it stops a real rod. Returns whether a rod was stopped.
  */
+/** A sole pressed into the ball stops turning further, without freezing the ball. */
+function blockPinchedRods(s: SimState, t: number): boolean {
+  let blocked = false;
+  for (let rod = 0; rod < ROD_COUNT; rod++) {
+    if (!canReach(rod, 0) || moveA[rod] === 0) continue;
+    for (let i = 0; i < RODS[rod].count; i++) {
+      if (!figureInScope(rod, i)) continue;
+      touchFigure(rod, i, t);
+      // A slow lean seats the sole on the ball. Further rotation would lift off,
+      // so the rod stops there until the player turns back or drives through.
+      const seated =
+        heldRod[rod] !== 0 &&
+        Math.abs(moveA[rod]) < 0.003 &&
+        contact.nz <= -0.9 &&
+        contact.gap < 0.3 &&
+        contact.gap > -1.2;
+      if (!seated && (contact.gap > -0.05 || contact.nz > -0.9)) continue;
+      const spinN = (contact.spinX * contact.nx + contact.spinZ * contact.nz) * moveA[rod];
+      if (seated ? spinN < 0 : spinN > 0) {
+        blockSpin(s, rod, t);
+        blocked = true;
+      }
+    }
+  }
+  return blocked;
+}
+
 function blockJammedRods(s: SimState, t: number, prevT: number): boolean {
   let blocked = false;
   for (let rod = 0; rod < ROD_COUNT; rod++) {
@@ -579,6 +647,13 @@ function blockJammedRods(s: SimState, t: number, prevT: number): boolean {
       if (moveA[rod] === 0 && moveY[rod] === 0) break;
       touchFigure(rod, i, t);
       if (contact.gap > -JAM) continue;
+      if (
+        heldRod[rod] !== 0 &&
+        contact.nz < -0.35 &&
+        Math.abs(moveA[rod]) < 0.01 &&
+        moveA[rod] * (ball.x - RODS[rod].x) > 0
+      )
+        continue;
       const spinN = (contact.spinX * contact.nx + contact.spinZ * contact.nz) * moveA[rod];
       const slideN = moveY[rod] * contact.ny;
       if (spinN > 0) blockSpin(s, rod, prevT);
