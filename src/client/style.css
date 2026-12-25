@@ -33,44 +33,10 @@ body {
   height: 100vh;
 }
 
-#score {
-  position: fixed;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 6px 18px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  pointer-events: none;
-}
-
-#score strong {
-  font-size: 24px;
-}
-
-.team {
-  min-width: 96px;
-  font-size: 14px;
-  color: var(--dim);
-}
-
-.team.team-1 {
-  color: var(--team-1);
-}
-
-.team.team-2 {
-  text-align: right;
-  color: var(--team-2);
-}
-
 #toast {
   position: fixed;
   left: 50%;
-  top: 64px;
+  top: 10px;
   transform: translateX(-50%);
   padding: 9px 18px;
   border-radius: 999px;
