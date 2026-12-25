@@ -31,17 +31,6 @@ body {
   height: 100vh;
 }
 
-.panel {
-  position: fixed;
-  margin: 0;
-  padding: 10px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font-size: 13px;
-  pointer-events: none;
-}
-
 #score {
   position: fixed;
   top: 10px;
@@ -69,64 +58,6 @@ body {
 
 .team.green {
   text-align: right;
-}
-
-#help dl div {
-  display: flex;
-  gap: 10px;
-  padding: 2px 0;
-}
-
-#help dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-#help {
-  left: 10px;
-  right: 10px;
-  bottom: 10px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 20px;
-  padding: 8px 14px;
-  font-size: 12px;
-}
-
-#help h2 {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 13px;
-}
-
-#help dl {
-  margin: 0;
-  columns: 2;
-  column-gap: 16px;
-}
-
-#help dl div {
-  break-inside: avoid;
-}
-
-#help #help-common {
-  columns: 3;
-}
-
-#help dl + dl {
-  padding-left: 20px;
-  border-left: 1px solid var(--line);
-}
-
-#help dt {
-  flex: 0 0 auto;
-  min-width: 26px;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-#help dd {
-  color: #d5dae0;
 }
 
 #toast {

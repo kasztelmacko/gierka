@@ -1,4 +1,4 @@
-import { S, SITUATIONS, setTune } from '../core/index.ts';
+import { S, setTune } from '../core/index.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
@@ -16,7 +16,6 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getEl
 const PLAY_MAX_SPEED = 10;
 
 const settings = loadSettings();
-if (!SITUATIONS[settings.situation]) settings.situation = 0;
 
 const canvas = byId<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
@@ -60,7 +59,7 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
     text: 'reset ball',
     run: () => {
       game.resetSituation();
-      toast(SITUATIONS[settings.situation].name);
+      toast('Reset');
     },
   },
   KeyF: {
@@ -71,27 +70,7 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
       toast('Saved. R returns here');
     },
   },
-  KeyH: {
-    key: 'H',
-    text: 'hide help',
-    run: () => {
-      settings.help = !settings.help;
-      refresh();
-    },
-  },
 };
-
-function rows(pairs: readonly (readonly [string, string])[]): HTMLElement[] {
-  return pairs.map(([key, text]) => {
-    const row = document.createElement('div');
-    const dt = document.createElement('dt');
-    const dd = document.createElement('dd');
-    dt.textContent = key;
-    dd.textContent = text;
-    row.append(dt, dd);
-    return row;
-  });
-}
 
 function choice(
   host: string,
@@ -117,7 +96,6 @@ function choice(
 }
 
 function refresh(): void {
-  byId('help').hidden = !settings.help;
   refreshSensitivity();
   choice(
     'choose-team',
@@ -131,28 +109,6 @@ function refresh(): void {
       settings.team = team as 0 | 1;
       game.resetSituation();
     },
-  );
-  choice(
-    'choose-situation',
-    SITUATIONS.map((situation, i) => [i, situation.name] as const),
-    () => settings.situation,
-    (situation) => {
-      settings.situation = situation;
-      game.resetSituation();
-    },
-  );
-  byId('situation-hint').textContent = SITUATIONS[settings.situation].hint;
-  byId('help-controls').replaceChildren(
-    ...rows([
-      ['1 to 4', 'pick a rod'],
-      ['Mouse up / down', 'slide the rod'],
-      ['Mouse left / right', 'turn the rod'],
-      ['Shift', 'move the previous rod too'],
-    ]),
-  );
-  byId('help-common').replaceChildren(
-    ...rows(Object.values(ACTIONS).map((action) => [action.key, action.text] as const)),
-    ...rows([['Esc', 'menu / play']]),
   );
   byId('name-black').textContent = settings.team === 0 ? 'Black (you)' : 'Black';
   byId('name-green').textContent = settings.team === 1 ? 'Green (you)' : 'Green';
@@ -254,7 +210,7 @@ window.addEventListener('blur', () => {
 
 function frame(): void {
   const alpha = game.advance(performance.now());
-  scene.setHeld(controls.held());
+  scene.setHeld(controls.held(), game.state);
   scene.render(game.before, game.state, alpha);
   requestAnimationFrame(frame);
 }

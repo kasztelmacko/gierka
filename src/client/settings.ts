@@ -2,8 +2,6 @@ import type { Team } from '../core/index.ts';
 
 export interface Settings {
   team: Team;
-  situation: number;
-  help: boolean;
   /** Rod travel in mm for one mouse count. */
   sensitivity: number;
 }
@@ -15,8 +13,6 @@ const KEY = 'pilkarzyk-settings';
 
 const DEFAULTS: Settings = {
   team: 0,
-  situation: 0,
-  help: true,
   sensitivity: 0.15,
 };
 
@@ -30,8 +26,6 @@ export function parseSettings(text: string | null): Settings {
     const saved = JSON.parse(text ?? '{}') ?? {};
     const settings = { ...DEFAULTS };
     if (saved.team === 0 || saved.team === 1) settings.team = saved.team;
-    if (Number.isInteger(saved.situation)) settings.situation = saved.situation;
-    if (typeof saved.help === 'boolean') settings.help = saved.help;
     const sensitivity = typeof saved.sensitivity === 'number' ? saved.sensitivity : saved.mouseMm;
     if (typeof sensitivity === 'number' && Number.isFinite(sensitivity)) {
       settings.sensitivity = clampSensitivity(sensitivity);

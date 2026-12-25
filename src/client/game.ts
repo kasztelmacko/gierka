@@ -4,7 +4,7 @@ import {
   LEG_LENGTH,
   RAD_PER_UNIT,
   S,
-  SITUATIONS,
+  START_LAYOUT,
   type SimState,
   SPIN_INPUT_SHIFT,
   step,
@@ -47,8 +47,7 @@ export class Game {
   }
 
   private freshSituation(): SimState {
-    const index = SITUATIONS[this.settings.situation] ? this.settings.situation : 0;
-    return createState(SITUATIONS[index].layout(this.settings.team));
+    return createState(START_LAYOUT);
   }
 
   private place(from: SimState): void {
@@ -74,7 +73,7 @@ export class Game {
     this.controls.release();
   }
 
-  /** Puts everything back to the start of the chosen situation. */
+  /** Puts the ball back on the black middle attacker. */
   resetSituation(): void {
     this.situation = this.freshSituation();
     this.place(this.situation);
