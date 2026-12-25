@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import {
   attackSign,
   BALL_R,
-  BLACK,
+  team_1,
   CORNER_X,
   CORNER_Y,
   FIELD_HALF_X,
@@ -23,13 +23,14 @@ import {
   type SimState,
   type Team,
   TEAM_RODS,
+  team_2,
   toMm,
   TURN,
 } from '../core/index.ts';
 import type { HeldRod } from './input/rod-controls.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
-// so black stands at +z and green at -z, each with the enemy goal on the right.
+// so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.
 
 const RAIL = 58;
 const RAIL_TOP = 104;
@@ -186,7 +187,7 @@ export class TableScene {
   private readonly goalFloors: THREE.MeshStandardMaterial[] = [];
   private lastBall = { x: 0, y: 0 };
   private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
-  private team: Team = BLACK;
+  private team: Team = team_1;
   private colors: [string, string] = ['#17181b', '#7df02a'];
 
   constructor(canvas: HTMLCanvasElement) {
@@ -208,7 +209,7 @@ export class TableScene {
     this.ball.castShadow = true;
     this.scene.add(this.ball);
 
-    this.setTeam(BLACK);
+    this.setTeam(team_1);
     this.setTeamColors(this.colors);
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -288,7 +289,7 @@ export class TableScene {
     plastic: THREE.Material,
     trims: THREE.MeshStandardMaterial[],
   ): void {
-    const trim = standard(team === BLACK ? 0xe8e8e8 : 0x0f3d12, 0.5);
+    const trim = standard(team === team_1 ? 0xe8e8e8 : 0x0f3d12, 0.5);
     trims.push(trim);
     const part = (mesh: THREE.Mesh, y: number, material = plastic) => {
       mesh.material = material;
@@ -323,14 +324,14 @@ export class TableScene {
     barMesh.castShadow = true;
     spinner.add(barMesh);
 
-    const grip = standard(team === BLACK ? 0x1b1c1f : 0x55c41a, 0.7);
+    const grip = standard(team === team_1 ? 0x1b1c1f : 0x55c41a, 0.7);
     const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(15, 13, 110, 20), grip);
     gripMesh.rotation.x = Math.PI / 2;
     gripMesh.position.z = near * (barEnd + 50);
     gripMesh.castShadow = true;
     spinner.add(gripMesh);
 
-    const plastic = standard(team === BLACK ? 0x17181b : 0x7df02a, 0.38);
+    const plastic = standard(team === team_1 ? 0x17181b : 0x7df02a, 0.38);
     const trims: THREE.MeshStandardMaterial[] = [];
     for (let i = 0; i < count; i++) {
       this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic, trims);
@@ -414,7 +415,7 @@ export class TableScene {
           view.grip.emissive.setHex(0);
           return;
         }
-        const enemySlot = TEAM_RODS[this.team === 0 ? 1 : 0].indexOf(index);
+        const enemySlot = TEAM_RODS[this.team === team_1 ? team_2 : team_1].indexOf(index);
         const material = view.label.material;
         const texture = this.label(String(enemySlot + 1), ENEMY_HELD_COLOR);
         if (material.map !== texture) {

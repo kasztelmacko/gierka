@@ -10,7 +10,7 @@ const perTick = (v: number) => v / TICK_RATE;
 /** Converts mm/s^2 to mm/tick^2. */
 const perTick2 = (a: number) => a / (TICK_RATE * TICK_RATE);
 
-// Lengths are millimetres. x runs from the black goal (-) to the green goal (+),
+// Lengths are millimetres. x runs from the team_1 goal (-) to the team_2 goal (+),
 // y across the table, z up from the pitch.
 export const FIELD_HALF_X = 560;
 export const FIELD_HALF_Y = 340;
@@ -29,8 +29,8 @@ export const FOOT_HALF_THICKNESS = 6;
 export const FOOT_EDGE = 2;
 
 export type Team = 0 | 1;
-export const BLACK: Team = 0;
-export const GREEN: Team = 1;
+export const team_1: Team = 0;
+export const team_2: Team = 1;
 
 export interface RodSpec {
   readonly team: Team;
@@ -47,14 +47,14 @@ const midfield = { count: 5, spacing: 120, travel: 80 };
 const attack = { count: 3, spacing: 190, travel: 130 };
 
 export const RODS: readonly RodSpec[] = [
-  { team: BLACK, x: -490, ...goalkeeper },
-  { team: BLACK, x: -350, ...defence },
-  { team: GREEN, x: -210, ...attack },
-  { team: BLACK, x: -70, ...midfield },
-  { team: GREEN, x: 70, ...midfield },
-  { team: BLACK, x: 210, ...attack },
-  { team: GREEN, x: 350, ...defence },
-  { team: GREEN, x: 490, ...goalkeeper },
+  { team: team_1, x: -490, ...goalkeeper },
+  { team: team_1, x: -350, ...defence },
+  { team: team_2, x: -210, ...attack },
+  { team: team_1, x: -70, ...midfield },
+  { team: team_2, x: 70, ...midfield },
+  { team: team_1, x: 210, ...attack },
+  { team: team_2, x: 350, ...defence },
+  { team: team_2, x: 490, ...goalkeeper },
 ];
 export const ROD_COUNT = RODS.length;
 
@@ -65,7 +65,7 @@ export const TEAM_RODS: readonly (readonly number[])[] = [
 ];
 
 /** Direction of the goal a team attacks: +1 is +x. */
-export const attackSign = (team: Team): 1 | -1 => (team === BLACK ? 1 : -1);
+export const attackSign = (team: Team): 1 | -1 => (team === team_1 ? 1 : -1);
 
 // Fixed-point scales of the stored state.
 /** Units per mm (positions) and per mm/tick (velocities). */

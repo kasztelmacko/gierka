@@ -11,9 +11,9 @@
     <canvas id="table"></canvas>
 
     <div id="score" aria-label="Score">
-      <span class="team black" id="name-black">Black</span>
-      <strong><span id="score-black">0</span> : <span id="score-green">0</span></strong>
-      <span class="team green" id="name-green">Green</span>
+      <span class="team team-1" id="name-team-1">Team 1</span>
+      <strong><span id="score-team-1">0</span> : <span id="score-team-2">0</span></strong>
+      <span class="team team-2" id="name-team-2">Team 2</span>
     </div>
 
     <div id="toast" role="status"></div>
@@ -45,19 +45,19 @@
         <fieldset>
           <legend>Team colors</legend>
           <div class="team-colors">
-            <div class="team-color" data-team="0">
-              <span class="team-color-name">Black</span>
-              <input id="color-0" type="color" value="#17181b" aria-label="Black team color" />
-              <label>R <input id="color-0-r" type="number" min="0" max="255" step="1" /></label>
-              <label>G <input id="color-0-g" type="number" min="0" max="255" step="1" /></label>
-              <label>B <input id="color-0-b" type="number" min="0" max="255" step="1" /></label>
+            <div class="team-color" data-team="team_1">
+              <span class="team-color-name">Team 1</span>
+              <input id="color-team-1" type="color" value="#17181b" aria-label="Team 1 color" />
+              <label>R <input id="color-team-1-r" type="number" min="0" max="255" step="1" /></label>
+              <label>G <input id="color-team-1-g" type="number" min="0" max="255" step="1" /></label>
+              <label>B <input id="color-team-1-b" type="number" min="0" max="255" step="1" /></label>
             </div>
-            <div class="team-color" data-team="1">
-              <span class="team-color-name">Green</span>
-              <input id="color-1" type="color" value="#7df02a" aria-label="Green team color" />
-              <label>R <input id="color-1-r" type="number" min="0" max="255" step="1" /></label>
-              <label>G <input id="color-1-g" type="number" min="0" max="255" step="1" /></label>
-              <label>B <input id="color-1-b" type="number" min="0" max="255" step="1" /></label>
+            <div class="team-color" data-team="team_2">
+              <span class="team-color-name">Team 2</span>
+              <input id="color-team-2" type="color" value="#7df02a" aria-label="Team 2 color" />
+              <label>R <input id="color-team-2-r" type="number" min="0" max="255" step="1" /></label>
+              <label>G <input id="color-team-2-g" type="number" min="0" max="255" step="1" /></label>
+              <label>B <input id="color-team-2-b" type="number" min="0" max="255" step="1" /></label>
             </div>
           </div>
         </fieldset>

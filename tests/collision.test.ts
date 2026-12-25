@@ -59,8 +59,8 @@ describe('ball and walls', () => {
 
   test('a ball at the goal mouth scores for the attacking team', () => {
     for (const [dir, score, other] of [
-      [1, S.scoreBlack, S.scoreGreen],
-      [-1, S.scoreGreen, S.scoreBlack],
+      [1, S.score_team_1, S.score_team_2],
+      [-1, S.score_team_2, S.score_team_1],
     ]) {
       const s = createState({ ball: [dir * 530, 60] });
       shoot(s, dir * BALL_MAX_SPEED, 0);
@@ -86,7 +86,7 @@ describe('ball and walls', () => {
     const s = createState({ ball: [530, 105] });
     shoot(s, BALL_MAX_SPEED, 0);
     step(s, createInput());
-    expect(s[S.scoreBlack]).toBe(0);
+    expect(s[S.score_team_1]).toBe(0);
     expect(s[S.ballVX]).toBeLessThan(0);
   });
 
@@ -101,7 +101,7 @@ describe('ball and walls', () => {
     const s = createState({ ball: [530, 60] });
     shoot(s, 40, 0);
     for (let i = 0; i < 400; i++) step(s, createInput());
-    expect(s[S.scoreBlack]).toBe(1);
+    expect(s[S.score_team_1]).toBe(1);
     expect(s[S.goalTimer]).toBe(0);
     expect(ballX(s)).toBeCloseTo(530, 0);
     expect(speed(s)).toBe(0);

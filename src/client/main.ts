@@ -1,4 +1,4 @@
-import { S, setTune } from '../core/index.ts';
+import { S, setTune, team_1, team_2, type Team } from '../core/index.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
@@ -65,8 +65,8 @@ function readableTeamColor(hex: string): string {
 
 function applyTeamColors(): void {
   const root = document.documentElement;
-  root.style.setProperty('--team-0', readableTeamColor(settings.colors[0]));
-  root.style.setProperty('--team-1', readableTeamColor(settings.colors[1]));
+  root.style.setProperty('--team-1', readableTeamColor(settings.colors[team_1]));
+  root.style.setProperty('--team-2', readableTeamColor(settings.colors[team_2]));
   const yours = settings.colors[settings.team];
   const play = readableTeamColor(yours);
   root.style.setProperty('--accent', play);
@@ -74,16 +74,21 @@ function applyTeamColors(): void {
   scene.setTeamColors(settings.colors);
 }
 
-function fillColorInputs(team: 0 | 1): void {
-  const hex = settings.colors[team];
-  const { r, g, b } = hexToRgb(hex);
-  byId<HTMLInputElement>(`color-${team}`).value = hex;
-  byId<HTMLInputElement>(`color-${team}-r`).value = String(r);
-  byId<HTMLInputElement>(`color-${team}-g`).value = String(g);
-  byId<HTMLInputElement>(`color-${team}-b`).value = String(b);
+function teamKey(team: Team): 'team-1' | 'team-2' {
+  return team === team_1 ? 'team-1' : 'team-2';
 }
 
-function setTeamColor(team: 0 | 1, hex: string): void {
+function fillColorInputs(team: Team): void {
+  const hex = settings.colors[team];
+  const { r, g, b } = hexToRgb(hex);
+  const key = teamKey(team);
+  byId<HTMLInputElement>(`color-${key}`).value = hex;
+  byId<HTMLInputElement>(`color-${key}-r`).value = String(r);
+  byId<HTMLInputElement>(`color-${key}-g`).value = String(g);
+  byId<HTMLInputElement>(`color-${key}-b`).value = String(b);
+}
+
+function setTeamColor(team: Team, hex: string): void {
   const color = parseHexColor(hex);
   if (!color) return;
   settings.colors[team] = color;
@@ -92,17 +97,19 @@ function setTeamColor(team: 0 | 1, hex: string): void {
   saveSettings(settings);
 }
 
-function readRgb(team: 0 | 1): void {
-  const channel = (name: string) => Number(byId<HTMLInputElement>(`color-${team}-${name}`).value);
+function readRgb(team: Team): void {
+  const key = teamKey(team);
+  const channel = (name: string) => Number(byId<HTMLInputElement>(`color-${key}-${name}`).value);
   setTeamColor(team, rgbToHex(channel('r'), channel('g'), channel('b')));
 }
 
-for (const team of [0, 1] as const) {
-  byId(`color-${team}`).addEventListener('input', () => {
-    setTeamColor(team, byId<HTMLInputElement>(`color-${team}`).value);
+for (const team of [team_1, team_2] as const) {
+  const key = teamKey(team);
+  byId(`color-${key}`).addEventListener('input', () => {
+    setTeamColor(team, byId<HTMLInputElement>(`color-${key}`).value);
   });
   for (const channel of ['r', 'g', 'b'] as const) {
-    byId(`color-${team}-${channel}`).addEventListener('input', () => readRgb(team));
+    byId(`color-${key}-${channel}`).addEventListener('input', () => readRgb(team));
   }
 }
 
@@ -152,7 +159,7 @@ function choice(
         write(value);
         refresh();
       });
-      label.dataset.team = String(value);
+      label.dataset.team = value === team_1 ? 'team_1' : 'team_2';
       label.append(input, text);
       return label;
     }),
@@ -161,38 +168,38 @@ function choice(
 
 function refresh(): void {
   refreshSensitivity();
-  fillColorInputs(0);
-  fillColorInputs(1);
+  fillColorInputs(team_1);
+  fillColorInputs(team_2);
   applyTeamColors();
   choice(
     'choose-team',
     [
-      [0, 'Black'],
-      [1, 'Green'],
+      [team_1, 'Team 1'],
+      [team_2, 'Team 2'],
     ],
     () => settings.team,
     (team) => {
       if (team === settings.team) return;
-      settings.team = team as 0 | 1;
+      settings.team = team as Team;
       game.resetSituation();
     },
   );
-  byId('name-black').textContent = settings.team === 0 ? 'Black (you)' : 'Black';
-  byId('name-green').textContent = settings.team === 1 ? 'Green (you)' : 'Green';
-  byId('score-black').textContent = String(game.state[S.scoreBlack]);
-  byId('score-green').textContent = String(game.state[S.scoreGreen]);
+  byId('name-team-1').textContent = settings.team === team_1 ? 'Team 1 (you)' : 'Team 1';
+  byId('name-team-2').textContent = settings.team === team_2 ? 'Team 2 (you)' : 'Team 2';
+  byId('score-team-1').textContent = String(game.state[S.score_team_1]);
+  byId('score-team-2').textContent = String(game.state[S.score_team_2]);
   scene.setTeam(settings.team);
   applyTeamColors();
   saveSettings(settings);
 }
 
 game.onTick = (state) => {
-  byId('score-black').textContent = String(state[S.scoreBlack]);
-  byId('score-green').textContent = String(state[S.scoreGreen]);
+  byId('score-team-1').textContent = String(state[S.score_team_1]);
+  byId('score-team-2').textContent = String(state[S.score_team_2]);
 };
 game.onPlaced = () => {
-  byId('score-black').textContent = String(game.state[S.scoreBlack]);
-  byId('score-green').textContent = String(game.state[S.scoreGreen]);
+  byId('score-team-1').textContent = String(game.state[S.score_team_1]);
+  byId('score-team-2').textContent = String(game.state[S.score_team_2]);
 };
 
 let toastTimer = 0;

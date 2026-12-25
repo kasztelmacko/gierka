@@ -683,7 +683,7 @@ function updateGoal(s: SimState): void {
   }
   const x = toMm(s[S.ballX]);
   if (Math.abs(x) <= FIELD_HALF_X + BALL_R) return;
-  s[x > 0 ? S.scoreBlack : S.scoreGreen]++;
+  s[x > 0 ? S.score_team_1 : S.score_team_2]++;
   s[S.goalTimer] = GOAL_PAUSE_TICKS;
 }
 

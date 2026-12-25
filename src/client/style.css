@@ -5,8 +5,8 @@
   --panel: rgb(14 17 21 / 0.78);
   --line: rgb(255 255 255 / 0.12);
   --accent: #7df02a;
-  --team-0: #17181b;
-  --team-1: #7df02a;
+  --team-1: #17181b;
+  --team-2: #7df02a;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--ink);
 }
@@ -53,18 +53,18 @@ body {
 }
 
 .team {
-  min-width: 88px;
+  min-width: 96px;
   font-size: 14px;
   color: var(--dim);
 }
 
-.team.black {
-  color: var(--team-0);
+.team.team-1 {
+  color: var(--team-1);
 }
 
-.team.green {
+.team.team-2 {
   text-align: right;
-  color: var(--team-1);
+  color: var(--team-2);
 }
 
 #toast {
@@ -201,12 +201,12 @@ input:focus-visible {
   gap: 6px;
 }
 
-.choices label[data-team='0'] {
-  color: var(--team-0);
+.choices label[data-team='team_1'] {
+  color: var(--team-1);
 }
 
-.choices label[data-team='1'] {
-  color: var(--team-1);
+.choices label[data-team='team_2'] {
+  color: var(--team-2);
 }
 
 .team-colors {
@@ -223,16 +223,16 @@ input:focus-visible {
 }
 
 .team-color-name {
-  min-width: 52px;
+  min-width: 58px;
   font-weight: 650;
 }
 
-.team-color[data-team='0'] .team-color-name {
-  color: var(--team-0);
+.team-color[data-team='team_1'] .team-color-name {
+  color: var(--team-1);
 }
 
-.team-color[data-team='1'] .team-color-name {
-  color: var(--team-1);
+.team-color[data-team='team_2'] .team-color-name {
+  color: var(--team-2);
 }
 
 .team-color input[type='color'] {

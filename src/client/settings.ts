@@ -1,4 +1,4 @@
-import type { Team } from '../core/index.ts';
+import { team_1, team_2, type Team } from '../core/index.ts';
 
 export interface Settings {
   team: Team;
@@ -16,7 +16,7 @@ const KEY = 'pilkarzyk-settings';
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 const DEFAULTS: Settings = {
-  team: 0,
+  team: team_1,
   sensitivity: 0.15,
   colors: [...DEFAULT_TEAM_COLORS],
 };
@@ -55,7 +55,7 @@ export function parseSettings(text: string | null): Settings {
   try {
     const saved = JSON.parse(text ?? '{}') ?? {};
     const settings: Settings = { ...DEFAULTS, colors: [...DEFAULT_TEAM_COLORS] };
-    if (saved.team === 0 || saved.team === 1) settings.team = saved.team;
+    if (saved.team === team_1 || saved.team === team_2) settings.team = saved.team;
     const sensitivity = typeof saved.sensitivity === 'number' ? saved.sensitivity : saved.mouseMm;
     if (typeof sensitivity === 'number' && Number.isFinite(sensitivity)) {
       settings.sensitivity = clampSensitivity(sensitivity);

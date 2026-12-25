@@ -19,8 +19,8 @@ export const S = {
   tick: 0,
   /** Ticks left until the ball returns to its spot after a goal, else 0. */
   goalTimer: 1,
-  scoreBlack: 2,
-  scoreGreen: 3,
+  score_team_1: 2,
+  score_team_2: 3,
   ballX: 4,
   ballY: 5,
   ballVX: 6,
