@@ -41,8 +41,8 @@ ball does not drag it along. A rod can
 turn a full 360 degrees in one swing, including past the top. A wall takes a
 little speed off the ball.
 
-The ball rolls after a hit. The menu has a sensitivity slider and a Mouse DPI
-field. The ball speed is capped at 10 m/s.
+The ball rolls after a hit. The menu has a sensitivity slider. The ball speed is
+capped at 10 m/s.
 
 ## How it works
 
@@ -50,7 +50,7 @@ field. The ball speed is capped at 10 m/s.
 | --- | --- |
 | `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and in Bun |
 | `src/client` | three.js view, input, controls, practice features |
-| `src/server` | Bun server: serves the page and re-runs recorded shots at `/api/verify` |
+| `src/server` | Bun server that serves the page |
 
 **Ticks.** The simulation advances at 240 Hz from the previous state and one
 `TickInput`: slide, spin and hold for each of the 8 rods, as 16-bit integers. The
@@ -70,8 +70,7 @@ to, so a flick is the same on a 60 Hz and a 240 Hz display. A held rod turns as 
 as the mouse asked in that tick, so the foot keeps up with the mouse.
 
 **Replays.** A recording is a start state, the inputs of each tick and the final state's
-hash. A saved shot can be checked with `bun run replay <file>`.
-Raise `PHYSICS_VERSION` when a change alters results.
+hash. Tests replay those recordings. Raise `PHYSICS_VERSION` when a change alters results.
 
 ## Room for online play
 
@@ -81,5 +80,5 @@ every rod in the same tick, so holding Shift can move two rods together.
 
 Input addresses rods rather than players, so up to four players can each send the
 commands of the rods they own. The state is small (63 integers), cheap to copy and
-hashable, which is what a server-authoritative game with rollback needs. The server
-already runs the same core. None of the networking exists yet.
+hashable, which is what a server-authoritative game with rollback needs. None of
+the networking exists yet.

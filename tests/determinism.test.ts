@@ -3,7 +3,6 @@ import { Glob } from 'bun';
 import {
   createState,
   hashState,
-  patternOpponent,
   parseRecording,
   Playback,
   Recorder,
@@ -13,7 +12,7 @@ import {
   step,
 } from '../src/core/index.ts';
 import { cos, sin, sqrt } from '../src/core/math.ts';
-import { holdRod, random, wildInputs } from './helpers.ts';
+import { holdRod, patternOpponent, random, wildInputs } from './helpers.ts';
 
 function wildRun(seed: number, ticks: number): string {
   const s = createState(SITUATIONS[seed % SITUATIONS.length].layout(0));

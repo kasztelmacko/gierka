@@ -242,24 +242,29 @@ describe('saved settings', () => {
   test('of earlier versions still load, without what this version dropped', () => {
     for (const scheme of ['selected', 'hands', 42]) {
       const settings = parseSettings(
-        JSON.stringify({ scheme, team: 1, sensitivity: 0.3, rowAcceleration: true }),
+        JSON.stringify({ scheme, team: 1, rowAcceleration: true }),
       );
       expect(settings).not.toHaveProperty('scheme');
       expect(settings).not.toHaveProperty('rowAcceleration');
       expect(settings).not.toHaveProperty('graphics');
       expect(settings).not.toHaveProperty('mouseRaw');
+      expect(settings).not.toHaveProperty('mouseDpi');
       expect(settings).toMatchObject({
         team: 1,
-        mouseMm: 0.15,
+        sensitivity: 0.15,
       });
     }
   });
 
+  test('an older mouseMm value still loads as sensitivity', () => {
+    expect(parseSettings(JSON.stringify({ mouseMm: 0.3 })).sensitivity).toBe(0.3);
+  });
+
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
-    expect(defaults.mouseMm).toBe(0.15);
+    expect(defaults.sensitivity).toBe(0.15);
     expect(defaults.situation).toBe(0);
-    for (const text of ['', '{', 'null', '7', '[]', '{"mouseMm":"fast","help":null}']) {
+    for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }
   });

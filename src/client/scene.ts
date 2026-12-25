@@ -398,21 +398,4 @@ export class TableScene {
     this.ball.position.set(x, BALL_R, y);
     this.renderer.render(this.scene, this.camera);
   }
-
-  /** Millimetres on the table that cover one CSS pixel along x and along y. */
-  mmPerPixel(ballX: number, ballY: number): { x: number; y: number } {
-    const el = this.renderer.domElement;
-    const w = el.clientWidth || 1;
-    const h = el.clientHeight || 1;
-    const project = (x: number, y: number) => {
-      const v = new THREE.Vector3(x, BALL_R, y).project(this.camera);
-      return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
-    };
-    const origin = project(ballX, ballY);
-    const alongX = project(ballX + 10, ballY);
-    const alongY = project(ballX, ballY + 10);
-    const pxX = Math.hypot(alongX.x - origin.x, alongX.y - origin.y);
-    const pxY = Math.hypot(alongY.x - origin.x, alongY.y - origin.y);
-    return { x: pxX > 0 ? 10 / pxX : 1, y: pxY > 0 ? 10 / pxY : 1 };
-  }
 }

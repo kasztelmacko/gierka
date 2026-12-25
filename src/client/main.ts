@@ -3,18 +3,14 @@ import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
-import { mmPerCount } from './input/mouse-velocity.ts';
 import {
   loadSettings,
-  MOUSE_DPI_DEFAULT,
-  MOUSE_DPI_MAX,
-  MOUSE_DPI_MIN,
-  MOUSE_MM_MAX,
-  MOUSE_MM_MIN,
+  SENSITIVITY_MAX,
+  SENSITIVITY_MIN,
   saveSettings,
 } from './settings.ts';
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** Play uses the tested defaults: 0.15 mm per count and a 10 m/s ball cap. */
 const PLAY_MAX_SPEED = 10;
@@ -22,7 +18,7 @@ const PLAY_MAX_SPEED = 10;
 const settings = loadSettings();
 if (!SITUATIONS[settings.situation]) settings.situation = 0;
 
-const canvas = $<HTMLCanvasElement>('table');
+const canvas = byId<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
 const queue = new InputQueue();
 const controls = new RodControls();
@@ -33,41 +29,28 @@ let playing = false;
 let ignoreMenuEsc = false;
 
 function sensitivityLabel(): string {
-  const travel = mmPerCount(settings.mouseMm, settings.mouseDpi, MOUSE_DPI_DEFAULT);
-  return `${travel.toFixed(2)} mm per count`;
+  return `${settings.sensitivity.toFixed(2)} mm per count`;
 }
 
 function setSensitivity(value: number): void {
-  settings.mouseMm = Math.round(Math.min(MOUSE_MM_MAX, Math.max(MOUSE_MM_MIN, value)) * 100) / 100;
-  setTune({ mouseMm: settings.mouseMm });
+  settings.sensitivity = Math.round(Math.min(SENSITIVITY_MAX, Math.max(SENSITIVITY_MIN, value)) * 100) / 100;
+  setTune({ mouseMm: settings.sensitivity });
   saveSettings(settings);
   refreshSensitivity();
 }
 
 function refreshSensitivity(): void {
-  $<HTMLInputElement>('menu-sensitivity').value = String(settings.mouseMm);
-  $('menu-sensitivity-value').textContent = sensitivityLabel();
-  $<HTMLInputElement>('menu-dpi').value = String(settings.mouseDpi);
-  $('menu-dpi-value').textContent = `${settings.mouseDpi} DPI`;
+  byId<HTMLInputElement>('menu-sensitivity').value = String(settings.sensitivity);
+  byId('menu-sensitivity-value').textContent = sensitivityLabel();
 }
 
-function setDpi(value: number): void {
-  const dpi = Math.round(value);
-  settings.mouseDpi = Math.min(MOUSE_DPI_MAX, Math.max(MOUSE_DPI_MIN, dpi || settings.mouseDpi));
-  saveSettings(settings);
-  refreshSensitivity();
-}
-
-$('menu-sensitivity').addEventListener('input', () => {
-  setSensitivity(Number($<HTMLInputElement>('menu-sensitivity').value));
-});
-$('menu-dpi').addEventListener('input', () => {
-  setDpi(Number($<HTMLInputElement>('menu-dpi').value));
+byId('menu-sensitivity').addEventListener('input', () => {
+  setSensitivity(Number(byId<HTMLInputElement>('menu-sensitivity').value));
 });
 
 function retry(): void {
   game.retry();
-  $('toast').classList.remove('show');
+  byId('toast').classList.remove('show');
 }
 
 const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = {
@@ -116,7 +99,7 @@ function choice(
   read: () => number,
   write: (value: number) => void,
 ): void {
-  $(host).replaceChildren(
+  byId(host).replaceChildren(
     ...options.map(([value, text]) => {
       const label = document.createElement('label');
       const input = document.createElement('input');
@@ -134,7 +117,7 @@ function choice(
 }
 
 function refresh(): void {
-  $('help').hidden = !settings.help;
+  byId('help').hidden = !settings.help;
   refreshSensitivity();
   choice(
     'choose-team',
@@ -158,8 +141,8 @@ function refresh(): void {
       game.resetSituation();
     },
   );
-  $('situation-hint').textContent = SITUATIONS[settings.situation].hint;
-  $('help-controls').replaceChildren(
+  byId('situation-hint').textContent = SITUATIONS[settings.situation].hint;
+  byId('help-controls').replaceChildren(
     ...rows([
       ['1 to 4', 'pick a rod'],
       ['Mouse up / down', 'slide the rod'],
@@ -167,33 +150,33 @@ function refresh(): void {
       ['Shift', 'move the previous rod too'],
     ]),
   );
-  $('help-common').replaceChildren(
+  byId('help-common').replaceChildren(
     ...rows(Object.values(ACTIONS).map((action) => [action.key, action.text] as const)),
     ...rows([['Esc', 'menu / play']]),
   );
-  $('name-black').textContent = settings.team === 0 ? 'Black (you)' : 'Black';
-  $('name-green').textContent = settings.team === 1 ? 'Green (you)' : 'Green';
-  $('score-black').textContent = String(game.state[S.scoreBlack]);
-  $('score-green').textContent = String(game.state[S.scoreGreen]);
+  byId('name-black').textContent = settings.team === 0 ? 'Black (you)' : 'Black';
+  byId('name-green').textContent = settings.team === 1 ? 'Green (you)' : 'Green';
+  byId('score-black').textContent = String(game.state[S.scoreBlack]);
+  byId('score-green').textContent = String(game.state[S.scoreGreen]);
   scene.setTeam(settings.team);
   saveSettings(settings);
 }
 
 game.onTick = (state) => {
-  $('score-black').textContent = String(state[S.scoreBlack]);
-  $('score-green').textContent = String(state[S.scoreGreen]);
+  byId('score-black').textContent = String(state[S.scoreBlack]);
+  byId('score-green').textContent = String(state[S.scoreGreen]);
 };
 game.onPlaced = () => {
-  $('score-black').textContent = String(game.state[S.scoreBlack]);
-  $('score-green').textContent = String(game.state[S.scoreGreen]);
+  byId('score-black').textContent = String(game.state[S.scoreBlack]);
+  byId('score-green').textContent = String(game.state[S.scoreGreen]);
 };
 
 let toastTimer = 0;
 function toast(text: string): void {
-  $('toast').textContent = text;
-  $('toast').classList.add('show');
+  byId('toast').textContent = text;
+  byId('toast').classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => $('toast').classList.remove('show'), 1400);
+  toastTimer = window.setTimeout(() => byId('toast').classList.remove('show'), 1400);
 }
 
 async function captureMouse(): Promise<void> {
@@ -214,11 +197,11 @@ function startPlay(): void {
   captureMouse().catch(() => toast('The browser is not ready, press Esc or Play again'));
 }
 
-$('play').addEventListener('click', startPlay);
+byId('play').addEventListener('click', startPlay);
 
 document.addEventListener('pointerlockchange', () => {
   playing = document.pointerLockElement === canvas;
-  $('menu').hidden = playing;
+  byId('menu').hidden = playing;
   if (playing) {
     (document.activeElement as HTMLElement | null)?.blur();
     game.start(performance.now());
@@ -276,6 +259,6 @@ function frame(): void {
   requestAnimationFrame(frame);
 }
 
-setTune({ maxSpeed: PLAY_MAX_SPEED, mouseMm: settings.mouseMm });
+setTune({ maxSpeed: PLAY_MAX_SPEED, mouseMm: settings.sensitivity });
 refresh();
 requestAnimationFrame(frame);
