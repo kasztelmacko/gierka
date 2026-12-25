@@ -46,7 +46,8 @@ const SCORE_UNUSED = 0x4a4f55;
 const SCORE_SLIDE_MS = 280;
 const SCORE_PACK = MAX_SCORE * SCORE_CUBE + (MAX_SCORE - 1) * SCORE_GAP;
 const SCORE_SPAN = SCORE_PACK + 70;
-const SCORE_X = FIELD_HALF_X + 32;
+const SCORE_SHELF = 28;
+const SCORE_X = FIELD_HALF_X + GOAL_DEPTH + 26;
 const SCORE_Y = RAIL_TOP + 24;
 
 const standard = (color: number, roughness = 0.6, metalness = 0) =>
@@ -85,7 +86,7 @@ interface RodView {
 interface ScoreCube {
   readonly root: THREE.Group;
   readonly material: THREE.MeshStandardMaterial;
-  readonly label: THREE.Sprite;
+  readonly label: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   readonly team: Team;
   readonly index: number;
 }
@@ -260,8 +261,8 @@ export class TableScene {
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     const c = sun.shadow.camera;
-    c.left = -760;
-    c.right = 760;
+    c.left = -820;
+    c.right = 820;
     c.top = 620;
     c.bottom = -620;
     c.near = 600;
@@ -288,7 +289,7 @@ export class TableScene {
     const bodyDepth = 150;
     const railH = RAIL_TOP + bodyDepth;
     const railY = RAIL_TOP - railH / 2;
-    const endWidth = GOAL_DEPTH + 40;
+    const endWidth = GOAL_DEPTH + 40 + SCORE_SHELF;
     const fullLength = (FIELD_HALF_X + endWidth) * 2;
     for (const side of [1, -1]) {
       add(box(fullLength, railH, RAIL, frame), 0, railY, side * (FIELD_HALF_Y + RAIL / 2));
@@ -335,11 +336,12 @@ export class TableScene {
         const material = standard(SCORE_UNUSED, 0.45);
         const mesh = new THREE.Mesh(geometry, material);
         mesh.castShadow = mesh.receiveShadow = true;
-        const label = new THREE.Sprite(
-          new THREE.SpriteMaterial({ depthTest: true, transparent: true }),
+        const label = new THREE.Mesh(
+          new THREE.PlaneGeometry(SCORE_CUBE * 0.7, SCORE_CUBE * 0.7),
+          new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
         );
-        label.scale.setScalar(18);
-        label.position.y = SCORE_CUBE / 2 + 1;
+        label.rotation.x = -Math.PI / 2;
+        label.position.y = SCORE_CUBE / 2 + 0.35;
         label.visible = false;
         const root = new THREE.Group();
         root.add(mesh, label);
@@ -538,7 +540,7 @@ export class TableScene {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Keeps the full length of the table in view on narrower windows.
-    const halfWidth = 0.6;
+    const halfWidth = 0.65;
     const halfHeight = Math.max(halfWidth / this.camera.aspect, 0.335);
     this.camera.fov = (2 * Math.atan(halfHeight) * 180) / Math.PI;
     const near = attackSign(this.team);
