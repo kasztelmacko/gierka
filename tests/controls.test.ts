@@ -259,6 +259,8 @@ describe('saved settings', () => {
     expect(defaults.mouseMm).toBe(0.15);
     expect(defaults.maxBallSpeed).toBe(10);
     expect(defaults.enemyHeld).toBe(true);
+    expect(defaults.heldSlideResist).toBe(0.92);
+    expect(defaults.freeDamping).toBe(0.12);
     for (const text of ['', '{', 'null', '7', '[]', '{"mouseMm":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }

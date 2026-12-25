@@ -1,12 +1,16 @@
 import { afterEach, expect, test } from 'bun:test';
 import {
+  createInput,
   createState,
   figureGap,
   getTune,
   LEG_LENGTH,
+  R,
   RAD_PER_UNIT,
+  readTune,
   resetTune,
   PHYSICS_VERSION,
+  rodBase,
   RODS,
   runReplay,
   S,
@@ -16,6 +20,7 @@ import {
   SLIDE_MAX,
   step,
   toMm,
+  toUnits,
 } from '../src/core/index.ts';
 import { holdRod } from './helpers.ts';
 
@@ -118,6 +123,29 @@ test('a lower max ball speed does not snap the ball onto the rod', () => {
     prevY = y;
   }
   expect(figureGap(s, scope)).toBeGreaterThan(1);
+});
+
+test('lower unheld slide resistance lets a hit slide the row farther', () => {
+  const peak = () => {
+    const s = createState({ ball: [210, 22], rods: { 5: 0 } });
+    s[S.ballVY] = -toUnits(12);
+    let lowest = 0;
+    for (let i = 0; i < 16; i++) {
+      step(s, createInput());
+      lowest = Math.min(lowest, toMm(s[rodBase(5) + R.y]));
+    }
+    return lowest;
+  };
+  const normal = peak();
+  setTune({ freeSlideResist: 0 });
+  const loose = peak();
+  expect(loose).toBeLessThan(normal - 0.2);
+});
+
+test('an older tune without hold values still loads', () => {
+  const loaded = readTune({ mouseBall: 1, maxSpeed: 10 });
+  expect(loaded?.heldSlideResist).toBe(0.92);
+  expect(loaded?.freeDamping).toBe(0.12);
 });
 
 test('a recorded tune replays to the same hash', () => {

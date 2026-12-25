@@ -16,15 +16,9 @@ import {
   FOOT_SOFT_SPEED,
   BALL_MASS,
   FOOT_HALF_THICKNESS,
-  FREE_DAMPING,
-  FREE_SLIDE_RESIST,
-  FREE_SPIN_RESIST,
   GOAL_BACK_BOUNCE,
   GOAL_DRAG,
   GOAL_PAUSE_TICKS,
-  HELD_DAMPING,
-  HELD_SLIDE_RESIST,
-  HELD_SPIN_RESIST,
   LEG_LENGTH,
   PIN_NORMAL,
   RAD_PER_UNIT,
@@ -94,12 +88,14 @@ function figureInScope(rod: number, i: number): boolean {
 }
 
 function resist(held: boolean, slide: boolean): number {
-  if (held) return slide ? HELD_SLIDE_RESIST : HELD_SPIN_RESIST;
-  return slide ? FREE_SLIDE_RESIST : FREE_SPIN_RESIST;
+  const tune = getTune();
+  if (held) return slide ? tune.heldSlideResist : tune.heldSpinResist;
+  return slide ? tune.freeSlideResist : tune.freeSpinResist;
 }
 
 function damping(held: boolean): number {
-  return held ? HELD_DAMPING : FREE_DAMPING;
+  const tune = getTune();
+  return held ? tune.heldDamping : tune.freeDamping;
 }
 
 function moveRods(s: SimState, input: TickInput): void {
@@ -119,12 +115,12 @@ function moveRods(s: SimState, input: TickInput): void {
       if (command === 0) command = target - angle;
       commandA[rod] = command * RAD_PER_UNIT;
       // A grab keeps part of the free spin, then the hand sets the turn.
-      spin = wasHeld ? command : round(spin * (1 - HELD_SPIN_RESIST) + command);
+      spin = wasHeld ? command : round(spin * (1 - getTune().heldSpinResist) + command);
     } else {
       commandA[rod] = 0;
       const nearest = round(angle / TURN) * TURN;
       const pull = clamp(nearest - angle, -ROD_LEVEL_SPIN, ROD_LEVEL_SPIN);
-      spin = round((spin + pull) * (1 - FREE_DAMPING));
+      spin = round((spin + pull) * (1 - getTune().freeDamping));
       target = angle + spin;
     }
     spin = clamp(spin, -ROD_MAX_SPIN, ROD_MAX_SPIN);
@@ -147,10 +143,10 @@ function moveRods(s: SimState, input: TickInput): void {
     if (held || slide !== 0) {
       const wanted = (slide / SLIDE_INPUT_ONE) * SLIDE_MAX;
       commandY[rod] = wanted;
-      vy = held && !wasHeld ? vy * (1 - HELD_SLIDE_RESIST) + wanted : wanted;
+      vy = held && !wasHeld ? vy * (1 - getTune().heldSlideResist) + wanted : wanted;
     } else {
       commandY[rod] = 0;
-      vy *= 1 - FREE_DAMPING;
+      vy *= 1 - getTune().freeDamping;
     }
     const nextY = clamp(y + vy, -travel, travel);
     vy = nextY - y;
@@ -191,8 +187,8 @@ function pushRod(rod: number, j: number, ny: number, lever: number, t: number): 
     moveY[rod] = commandY[rod] + (moveY[rod] - commandY[rod]) * slideKeep * damp;
     moveA[rod] = commandA[rod] + (moveA[rod] - commandA[rod]) * spinKeep * damp;
   } else {
-    moveY[rod] *= (1 - FREE_SLIDE_RESIST) * damp;
-    moveA[rod] *= (1 - FREE_SPIN_RESIST) * damp;
+    moveY[rod] *= (1 - getTune().freeSlideResist) * damp;
+    moveA[rod] *= (1 - getTune().freeSpinResist) * damp;
   }
   const left = 1 - t;
   const { travel } = RODS[rod];

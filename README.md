@@ -51,7 +51,8 @@ current mouse speed, the distance of the current stroke, and how long that
 stroke has taken. At a hit it also keeps the mouse speed, distance, and time
 from that stroke. The menu has a sensitivity slider, a Mouse DPI field, and the
 enemy-row hold choice. `D` opens the dev center, where Max ball speed caps the
-ball. The default cap is 10 m/s.
+ball and the held and unheld resistance and damping sliders set how a hit moves
+a row. The default cap is 10 m/s.
 
 ## How it works
 

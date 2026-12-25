@@ -6,9 +6,12 @@ import {
   rodBase,
   S,
   TICK_RATE,
+  DEFAULT_TUNE,
   resetTune,
   setTune,
   toMm,
+  HOLD_PARAM_MAX,
+  HOLD_PARAM_MIN,
 } from '../core/index.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
@@ -74,11 +77,35 @@ function setDpi(value: number): void {
   refreshSensitivity();
 }
 
+const HOLD_SLIDERS = [
+  ['heldSlideResist', 'Held slide resistance'],
+  ['heldSpinResist', 'Held turn resistance'],
+  ['heldDamping', 'Held damping'],
+  ['freeSlideResist', 'Unheld slide resistance'],
+  ['freeSpinResist', 'Unheld turn resistance'],
+  ['freeDamping', 'Unheld damping'],
+] as const;
+
+function holdTune() {
+  return {
+    heldSlideResist: settings.heldSlideResist,
+    heldSpinResist: settings.heldSpinResist,
+    heldDamping: settings.heldDamping,
+    freeSlideResist: settings.freeSlideResist,
+    freeSpinResist: settings.freeSpinResist,
+    freeDamping: settings.freeDamping,
+  };
+}
+
 function refreshDev(): void {
   $('dev').hidden = !devOpen;
   refreshSensitivity();
   $<HTMLInputElement>('tune-speed').value = String(settings.maxBallSpeed);
   $('tune-speed-value').textContent = `0 to ${settings.maxBallSpeed} m/s`;
+  for (const [key] of HOLD_SLIDERS) {
+    $<HTMLInputElement>(`tune-${key}`).value = String(settings[key]);
+    $(`tune-${key}-value`).textContent = settings[key].toFixed(2);
+  }
 }
 
 function setMaxBallSpeed(value: number): void {
@@ -123,13 +150,41 @@ function buildDev(): void {
   });
   speedLabel.append(speedName, speedOutput, speedInput);
 
-  $('dev-sliders').replaceChildren(label, speedLabel);
+  const holdLabels = HOLD_SLIDERS.map(([key, title]) => {
+    const holdLabel = document.createElement('label');
+    const holdName = document.createElement('span');
+    const holdOutput = document.createElement('output');
+    const holdInput = document.createElement('input');
+    holdName.textContent = title;
+    holdOutput.id = `tune-${key}-value`;
+    holdInput.id = `tune-${key}`;
+    holdInput.type = 'range';
+    holdInput.min = String(HOLD_PARAM_MIN);
+    holdInput.max = String(HOLD_PARAM_MAX);
+    holdInput.step = '0.01';
+    holdInput.addEventListener('input', () => {
+      settings[key] = Math.round(Number(holdInput.value) * 100) / 100;
+      setTune({ [key]: settings[key] });
+      saveSettings(settings);
+      refreshDev();
+    });
+    holdLabel.append(holdName, holdOutput, holdInput);
+    return holdLabel;
+  });
+
+  $('dev-sliders').replaceChildren(label, speedLabel, ...holdLabels);
   $('dev-reset').addEventListener('click', () => {
     setSensitivity(0.15);
     const previous = settings.maxBallSpeed;
     settings.maxBallSpeed = 10;
     resetTune();
     setTune({ maxSpeed: 10, mouseMm: 0.15 });
+    settings.heldSlideResist = DEFAULT_TUNE.heldSlideResist;
+    settings.heldSpinResist = DEFAULT_TUNE.heldSpinResist;
+    settings.heldDamping = DEFAULT_TUNE.heldDamping;
+    settings.freeSlideResist = DEFAULT_TUNE.freeSlideResist;
+    settings.freeSpinResist = DEFAULT_TUNE.freeSpinResist;
+    settings.freeDamping = DEFAULT_TUNE.freeDamping;
     game.rescaleBall(previous, 10);
     saveSettings(settings);
     refreshDev();
@@ -518,7 +573,7 @@ function frame(): void {
 }
 
 resetTune();
-setTune({ maxSpeed: settings.maxBallSpeed, mouseMm: settings.mouseMm });
+setTune({ maxSpeed: settings.maxBallSpeed, mouseMm: settings.mouseMm, ...holdTune() });
 buildDev();
 refresh();
 requestAnimationFrame(frame);
