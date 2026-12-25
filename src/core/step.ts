@@ -14,8 +14,10 @@ import {
   FOOT_FRICTION,
   FOOT_SOFT_MOUSE_MM,
   FOOT_SOFT_SPEED,
+  BALL_INERTIA,
   BALL_MASS,
   FOOT_HALF_THICKNESS,
+  POS_ONE,
   GOAL_BACK_BOUNCE,
   GOAL_DRAG,
   GOAL_PAUSE_TICKS,
@@ -240,7 +242,9 @@ function recordShot(s: SimState, rod: number, speed: number, spin: number): void
 }
 
 /** Ball position and velocity while a tick is being solved, in mm and mm/tick. */
-const ball = { x: 0, y: 0, vx: 0, vy: 0 };
+const ball = { x: 0, y: 0, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0 };
+
+const fromSpin = (units: number) => units / POS_ONE;
 
 /** Measures the ball against figure i of a rod at time t of the tick. */
 function touchFigure(rod: number, i: number, t: number): void {
@@ -285,6 +289,18 @@ function footPush(closing: number): number {
  * The normal impulse follows the closing speed. Friction is limited by that
  * impulse, so a graze is not treated as a kick and a push can roll the ball.
  */
+/** Velocity of the ball's contact point, including its spin. */
+function ballContactVelocity(nx: number, ny: number, nz: number): [number, number, number] {
+  const rx = -BALL_R * nx;
+  const ry = -BALL_R * ny;
+  const rz = -BALL_R * nz;
+  return [
+    ball.vx + ball.wy * rz - ball.wz * ry,
+    ball.vy + ball.wz * rx - ball.wx * rz,
+    ball.wx * ry - ball.wy * rx,
+  ];
+}
+
 function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
   touchFigure(rod, i, t);
   if (contact.gap >= TOUCH) return;
@@ -294,11 +310,15 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
   const cvx = contact.spinX * moveA[rod] * ratio;
   const cvy = moveY[rod] * ratio;
   const cvz = contact.spinZ * moveA[rod] * ratio;
-  let rvx = ball.vx - cvx;
-  let rvy = ball.vy - cvy;
-  let rvz = -cvz;
+  let [bvx, bvy, bvz] = ballContactVelocity(nx, ny, nz);
+  let rvx = bvx - cvx;
+  let rvy = bvy - cvy;
+  let rvz = bvz - cvz;
   const approach = rvx * nx + rvy * ny + rvz * nz;
-  let push = 0;
+  let normalImpulse = 0;
+  const held = heldRod[rod] !== 0;
+  const slideYield = 1 - resist(held, true);
+  const spinYield = 1 - resist(held, false);
   if (approach < 0) {
     const closing = -approach;
     const soft = FOOT_SOFT_SPEED * mouseScale();
@@ -307,35 +327,46 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
       if (closing <= soft) softHit[id] = 1;
       const lever = contact.spinX * nx + contact.spinZ * nz;
       // Resistance decides how much of the rod can yield. The ball only feels that yield.
-      const held = heldRod[rod] !== 0;
-      const slideYield = 1 - resist(held, true);
-      const spinYield = 1 - resist(held, false);
       const invRod = (slideYield * ny * ny) / ROD_MASS + (spinYield * lever * lever) / ROD_INERTIA;
-      push = footPush(closing);
-      const j = push / (1 / BALL_MASS + invRod);
-      ball.vx += (j / BALL_MASS) * nx;
-      ball.vy += (j / BALL_MASS) * ny;
-      pushRod(rod, j, ny, lever, t);
+      const push = footPush(closing);
+      normalImpulse = push / (1 / BALL_MASS + invRod);
+      ball.vx += (normalImpulse / BALL_MASS) * nx;
+      ball.vy += (normalImpulse / BALL_MASS) * ny;
+      pushRod(rod, normalImpulse, ny, lever, t);
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
     }
   }
-  // Friction uses the normal impulse. A bounce may already be leaving, but the
-  // hit still had sliding contact, so the tangent is solved from that impulse.
-  rvx = ball.vx - cvx;
-  rvy = ball.vy - cvy;
-  rvz = -cvz;
+  // Friction uses the normal impulse and the slip at the contact point, including ball spin.
+  [bvx, bvy, bvz] = ballContactVelocity(nx, ny, nz);
+  rvx = bvx - cvx;
+  rvy = bvy - cvy;
+  rvz = bvz - cvz;
   const normal = rvx * nx + rvy * ny + rvz * nz;
-  if (push > 0) {
+  if (normalImpulse > 0) {
     const tx = rvx - normal * nx;
     const ty = rvy - normal * ny;
     const tz = rvz - normal * nz;
     const slip = sqrt(tx * tx + ty * ty + tz * tz);
     if (slip > 1e-8) {
-      const grip = Math.min(slip, FOOT_FRICTION * push);
-      ball.vx -= (grip * tx) / slip;
-      ball.vy -= (grip * ty) / slip;
-      const leverT = contact.spinX * tx + contact.spinZ * tz;
-      pushRod(rod, -grip, ty / slip, leverT, t);
+      const ux = tx / slip;
+      const uy = ty / slip;
+      const uz = tz / slip;
+      const leverT = contact.spinX * ux + contact.spinZ * uz;
+      const invBall = 1 / BALL_MASS + (BALL_R * BALL_R) / BALL_INERTIA;
+      const invRod = (slideYield * uy * uy) / ROD_MASS + (spinYield * leverT * leverT) / ROD_INERTIA;
+      const grip = Math.min(slip / (invBall + invRod), FOOT_FRICTION * normalImpulse);
+      ball.vx -= (grip / BALL_MASS) * ux;
+      ball.vy -= (grip / BALL_MASS) * uy;
+      const rx = -BALL_R * nx;
+      const ry = -BALL_R * ny;
+      const rz = -BALL_R * nz;
+      const jx = -grip * ux;
+      const jy = -grip * uy;
+      const jz = -grip * uz;
+      ball.wx += (ry * jz - rz * jy) / BALL_INERTIA;
+      ball.wy += (rz * jx - rx * jz) / BALL_INERTIA;
+      ball.wz += (rx * jy - ry * jx) / BALL_INERTIA;
+      pushRod(rod, -grip, uy, leverT, t);
     }
   }
   if (contact.gap < 0) {
@@ -436,6 +467,9 @@ function moveBall(s: SimState): void {
   ball.y = toMm(s[S.ballY]);
   ball.vx = toMm(s[S.ballVX]);
   ball.vy = toMm(s[S.ballVY]);
+  ball.wx = fromSpin(s[S.ballWX]);
+  ball.wy = fromSpin(s[S.ballWY]);
+  ball.wz = fromSpin(s[S.ballWZ]);
   softHit.fill(0);
 
   let t = 0;
@@ -461,14 +495,21 @@ function moveBall(s: SimState): void {
       ball.y = prevY;
       ball.vx = 0;
       ball.vy = 0;
+      ball.wx = 0;
+      ball.wy = 0;
+      ball.wz = 0;
       continue;
     }
 
     const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
     const maxSpeed = Math.min(BALL_MAX_SPEED, (getTune().maxSpeed * 1000) / TICK_RATE);
     if (speed > maxSpeed) {
-      ball.vx *= maxSpeed / speed;
-      ball.vy *= maxSpeed / speed;
+      const keep = maxSpeed / speed;
+      ball.vx *= keep;
+      ball.vy *= keep;
+      ball.wx *= keep;
+      ball.wy *= keep;
+      ball.wz *= keep;
     }
     if (t === 1) break;
 
@@ -498,6 +539,9 @@ function moveBall(s: SimState): void {
     const slower = Math.max(0, speed - ROLL_FRICTION - drag * speed) / speed;
     ball.vx *= slower;
     ball.vy *= slower;
+    ball.wx *= slower;
+    ball.wy *= slower;
+    ball.wz *= slower;
   }
 
   storeRods(s);
@@ -508,11 +552,18 @@ function moveBall(s: SimState): void {
   const scaled = sqrt(vx * vx + vy * vy);
   const cap = Math.min(BALL_MAX_SPEED, (getTune().maxSpeed * 1000) / TICK_RATE);
   if (scaled > cap) {
-    vx *= cap / scaled;
-    vy *= cap / scaled;
+    const keep = cap / scaled;
+    vx *= keep;
+    vy *= keep;
+    ball.wx *= keep;
+    ball.wy *= keep;
+    ball.wz *= keep;
   }
   s[S.ballVX] = toUnits(vx);
   s[S.ballVY] = toUnits(vy);
+  s[S.ballWX] = round(ball.wx * POS_ONE);
+  s[S.ballWY] = round(ball.wy * POS_ONE);
+  s[S.ballWZ] = round(ball.wz * POS_ONE);
 }
 
 /**
@@ -546,6 +597,9 @@ function updateGoal(s: SimState): void {
       s[S.ballY] = s[S.spotY];
       s[S.ballVX] = 0;
       s[S.ballVY] = 0;
+      s[S.ballWX] = 0;
+      s[S.ballWY] = 0;
+      s[S.ballWZ] = 0;
     }
     return;
   }

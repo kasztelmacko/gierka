@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 23;
+export const PHYSICS_VERSION = 24;
 
 export const TICK_RATE = 240;
 
@@ -125,8 +125,14 @@ export const PIN_NORMAL = 0.45;
  * Ball mass is 1. Lengths are mm, so inertia is mass times mm squared.
  */
 export const BALL_MASS = 1;
+/** Solid sphere. */
+export const BALL_INERTIA = (2 / 5) * BALL_MASS * BALL_R * BALL_R;
 export const ROD_MASS = 14;
-export const ROD_INERTIA = 14 * 70 * 70;
+/**
+ * Shaft and handles sit on the axis, so they add little to the turn.
+ * The figures hang off the axis, with their mass spread along the leg.
+ */
+export const ROD_INERTIA = 10 * 8 * 8 + (4 * LEG_LENGTH * LEG_LENGTH) / 3;
 
 /** Held handle: high resistance to slide and turn, and firm damping. */
 export const HELD_SLIDE_RESIST = 0.92;

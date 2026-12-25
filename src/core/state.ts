@@ -25,15 +25,19 @@ export const S = {
   ballY: 5,
   ballVX: 6,
   ballVY: 7,
-  spotX: 8,
-  spotY: 9,
+  /** Ball angular velocity, in units of POS_ONE per radian/tick. */
+  ballWX: 8,
+  ballWY: 9,
+  ballWZ: 10,
+  spotX: 11,
+  spotY: 12,
   /** Last shot: number of shots, tick, rod, top ball speed, rod spin at that contact. */
-  shotCount: 10,
-  shotTick: 11,
-  shotRod: 12,
-  shotSpeed: 13,
-  shotSpin: 14,
-  rods: 15,
+  shotCount: 13,
+  shotTick: 14,
+  shotRod: 15,
+  shotSpeed: 16,
+  shotSpin: 17,
+  rods: 18,
 } as const;
 
 export const R = { y: 0, vy: 1, angle: 2, target: 3, spin: 4, held: 5, size: 6 } as const;

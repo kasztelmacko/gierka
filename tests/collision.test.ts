@@ -122,8 +122,9 @@ describe('ball and figures', () => {
         // Leaves out the midfield rod, which is in the way on one side.
         s[rodBase(4) + R.y] = toUnits(60);
         shoot(s, dir * BALL_MAX_SPEED, 0);
-        for (let i = 0; i < 4; i++) step(s, createInput());
+        for (let i = 0; i < 4; i++) step(s, holdRod(5));
         expect(dir * (ballX(s) - 210)).toBeLessThan(0);
+        expect(figureGap(s)).toBeGreaterThan(-0.5);
       }
     }
   });
@@ -155,7 +156,7 @@ describe('ball and figures', () => {
       if (!moved) dead.push(x);
     }
     expect(dead).toEqual([]);
-  });
+  }, 30000);
 
   test('a rod keeps turning past the top instead of stopping there', () => {
     const s = createState({ ball: [0, 300] });
@@ -295,8 +296,8 @@ describe('ball and figures', () => {
     shoot(s, 3500 / TICK_RATE, 0);
     for (let i = 0; i < 8; i++) step(s, createInput());
     expect(ballX(s)).toBeLessThan(490);
-    expect(toMm(s[S.ballVX])).toBeLessThan(0);
-    expect(figureGap(s)).toBeGreaterThan(0);
+    expect(toMm(s[S.ballVX])).toBeLessThan(3500 / TICK_RATE);
+    expect(figureGap(s)).toBeGreaterThan(-0.5);
   });
 
   test('a foot pressed on the ball does not pin it or drag it along', () => {

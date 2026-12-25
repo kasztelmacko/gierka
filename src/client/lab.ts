@@ -59,6 +59,9 @@ export function moveBall(state: SimState, dx: number, dy: number): void {
   state[S.ballY] = state[S.spotY] = toUnits(y);
   state[S.ballVX] = 0;
   state[S.ballVY] = 0;
+  state[S.ballWX] = 0;
+  state[S.ballWY] = 0;
+  state[S.ballWZ] = 0;
 }
 
 /** Puts the ball back on its spot at rest and returns the velocity the hit gave it. */
@@ -69,6 +72,9 @@ export function pinBall(state: SimState): { vx: number; vy: number } {
   state[S.ballY] = state[S.spotY];
   state[S.ballVX] = 0;
   state[S.ballVY] = 0;
+  state[S.ballWX] = 0;
+  state[S.ballWY] = 0;
+  state[S.ballWZ] = 0;
   return { vx, vy };
 }
 

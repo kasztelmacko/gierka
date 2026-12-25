@@ -106,12 +106,17 @@ export class Game {
       let vx = toUnits(toMm(state[S.ballVX]) * factor);
       let vy = toUnits(toMm(state[S.ballVY]) * factor);
       const speed = Math.hypot(vx, vy);
+      let spinFactor = factor;
       if (speed > cap) {
+        spinFactor *= cap / speed;
         vx = Math.round((vx * cap) / speed);
         vy = Math.round((vy * cap) / speed);
       }
       state[S.ballVX] = vx;
       state[S.ballVY] = vy;
+      state[S.ballWX] = Math.round(state[S.ballWX] * spinFactor);
+      state[S.ballWY] = Math.round(state[S.ballWY] * spinFactor);
+      state[S.ballWZ] = Math.round(state[S.ballWZ] * spinFactor);
     }
   }
 

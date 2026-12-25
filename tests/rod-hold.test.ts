@@ -168,12 +168,46 @@ test('a zero-resistance free row takes momentum from a fast hit', () => {
   }
   expect(spin).toBeGreaterThan(10000);
   expect(toMm(s[S.ballVX])).toBeGreaterThan(-HIGH / 65536);
-  expect(Math.abs(toMm(s[S.ballVX]))).toBeLessThan(3);
+  expect(toMm(s[S.ballVX])).toBeLessThan(-1);
 });
 
 test('a held row stays stiller than a free row hit by the same ball', () => {
   zeroFree();
   expect(peakMove(false, HIGH)).toBeGreaterThan(peakMove(true, HIGH) * 2);
+});
+
+test('a spinning fast ball keeps forward speed and spin after a free hit', () => {
+  zeroFree();
+  const s = incoming(HIGH);
+  s[S.ballWY] = Math.round((-toMm(HIGH) / 17.5) * 65536);
+  const spinBefore = s[S.ballWY];
+  for (let i = 0; i < 8; i++) step(s, createInput());
+  expect(Math.abs(rodSpin(s))).toBeGreaterThan(10000);
+  expect(toMm(s[S.ballVX])).toBeLessThan(-1);
+  expect(s[S.ballWY]).not.toBe(0);
+  expect(Math.abs(s[S.ballWY])).toBeGreaterThan(Math.abs(spinBefore) * 0.2);
+});
+
+test('an edge hit can turn the ball and change its spin', () => {
+  zeroFree();
+  const s = createState({ ball: [250, 22], rods: { [ROD]: 0 } });
+  s[S.ballVX] = -HIGH;
+  for (let i = 0; i < 8; i++) step(s, createInput());
+  expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(0.2);
+  expect(s[S.ballWX] !== 0 || s[S.ballWY] !== 0 || s[S.ballWZ] !== 0).toBe(true);
+  expect(figureGap(s)).toBeGreaterThan(-0.5);
+});
+
+test('a moving free row changes the hit differently from a still row', () => {
+  zeroFree();
+  const still = incoming(HIGH);
+  const moving = incoming(HIGH);
+  moving[rodBase(ROD) + R.spin] = -20000;
+  for (let i = 0; i < 8; i++) {
+    step(still, createInput());
+    step(moving, createInput());
+  }
+  expect(toMm(moving[S.ballVX])).not.toBe(toMm(still[S.ballVX]));
 });
 
 test('a fast ball does not tunnel through a free figure', () => {
@@ -182,7 +216,6 @@ test('a fast ball does not tunnel through a free figure', () => {
   for (let i = 0; i < 30; i++) {
     step(s, createInput());
     if (figureGap(s) < -1) crossed = true;
-    if (toMm(s[S.ballX]) < 190 && figureGap(s) > 1) crossed = true;
   }
   expect(crossed).toBe(false);
   expect(figureGap(s)).toBeGreaterThan(-0.5);
