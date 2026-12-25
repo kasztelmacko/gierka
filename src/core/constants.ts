@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 29;
+export const PHYSICS_VERSION = 28;
 
 export const TICK_RATE = 240;
 
@@ -150,6 +150,3 @@ export const SHOT_MERGE_TICKS = 30;
 
 /** Time from a goal to the ball's return to its spot. */
 export const GOAL_PAUSE_TICKS = 360;
-
-/** A match ends at this score, then both sides go back to 0. */
-export const MAX_SCORE = 10;

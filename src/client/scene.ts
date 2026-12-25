@@ -14,7 +14,6 @@ import {
   GOAL_DEPTH,
   GOAL_HALF_Y,
   LEG_LENGTH,
-  MAX_SCORE,
   R,
   RAD_PER_UNIT,
   ROD_HEIGHT,
@@ -39,10 +38,6 @@ const PICKED_COLOR = 0xffa526;
 const PREVIOUS_COLOR = 0x35c6ff;
 const ENEMY_HELD_COLOR = 0xff4d8d;
 const BAR_COLOR = 0xc9ced4;
-const SCORE_CUBE = 26;
-const SCORE_GAP = 6;
-const SCORE_EDGE = 3;
-const SCORE_SLIDE_MS = 280;
 
 const standard = (color: number, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -75,15 +70,6 @@ interface RodView {
   readonly trims: THREE.MeshStandardMaterial[];
   readonly team: Team;
   readonly label: THREE.Sprite;
-}
-
-interface ScoreCube {
-  readonly root: THREE.Group;
-  readonly material: THREE.MeshStandardMaterial;
-  readonly label: THREE.Sprite;
-  readonly team: Team;
-  readonly index: number;
-  readonly side: 1 | -1;
 }
 
 function pitchTexture(): THREE.Texture {
@@ -156,21 +142,6 @@ function ballTexture(): THREE.Texture {
 }
 
 /** A ring and a number mark a rod. Only the disc behind them is transparent. */
-function scoreTexture(text: string, color: string): THREE.Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const g = canvas.getContext('2d')!;
-  g.clearRect(0, 0, 128, 128);
-  g.fillStyle = color;
-  g.font = '700 84px system-ui, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(text, 64, 70);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 function labelTexture(text: string, color: string): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
@@ -214,10 +185,6 @@ export class TableScene {
   private readonly ball: THREE.Mesh;
   private readonly labels = new Map<string, THREE.Texture>();
   private readonly goalFloors: THREE.MeshStandardMaterial[] = [];
-  private readonly scoreCubes: ScoreCube[] = [];
-  private readonly scoreShown = [0, 0];
-  private readonly scoreSlide = [1, 1];
-  private lastScoreTick = 0;
   private lastBall = { x: 0, y: 0 };
   private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
   private team: Team = team_1;
@@ -242,7 +209,6 @@ export class TableScene {
     this.ball.castShadow = true;
     this.scene.add(this.ball);
 
-    this.addScoreboard();
     this.setTeam(team_1);
     this.setTeamColors(this.colors);
     window.addEventListener('resize', () => this.resize());
@@ -314,110 +280,6 @@ export class TableScene {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), standard(0x3a3f47, 0.95));
     floor.rotation.x = -Math.PI / 2;
     add(floor, 0, -850, 0);
-  }
-
-  private addScoreboard(): void {
-    const track = standard(0x3a4048, 0.7);
-    const span = MAX_SCORE * SCORE_CUBE + (MAX_SCORE - 1) * SCORE_GAP + 16;
-    for (const side of [1, -1] as const) {
-      const shelf = box(span, 6, 52, track);
-      shelf.position.set(0, RAIL_TOP + 3, side * (FIELD_HALF_Y + 29));
-      this.scene.add(shelf);
-    }
-    const geometry = new RoundedBoxGeometry(SCORE_CUBE, SCORE_CUBE, SCORE_CUBE, 3, SCORE_EDGE);
-    for (const side of [1, -1] as const) {
-      for (const team of [team_1, team_2] as const) {
-        for (let index = 0; index < MAX_SCORE; index++) {
-          const material = standard(team === team_1 ? 0x17181b : 0x7df02a, 0.42);
-          const mesh = new THREE.Mesh(geometry, material);
-          mesh.castShadow = mesh.receiveShadow = true;
-          const label = new THREE.Sprite(
-            new THREE.SpriteMaterial({ depthTest: true, transparent: true }),
-          );
-          label.scale.setScalar(18);
-          label.position.y = SCORE_CUBE / 2 + 1;
-          const root = new THREE.Group();
-          root.add(mesh, label);
-          root.visible = false;
-          this.scene.add(root);
-          this.scoreCubes.push({ root, material, label, team, index, side });
-        }
-      }
-    }
-    this.placeScoreCubes();
-  }
-
-  private scoreSlot(side: 1 | -1, team: Team, index: number): { x: number; z: number } {
-    const span = MAX_SCORE * SCORE_CUBE + (MAX_SCORE - 1) * SCORE_GAP;
-    const step = SCORE_CUBE + SCORE_GAP;
-    // Each seated player sees their cubes fill from left to right.
-    const start = side > 0 ? -span / 2 + SCORE_CUBE / 2 : span / 2 - SCORE_CUBE / 2;
-    const dir = side > 0 ? 1 : -1;
-    const x = start + dir * index * step;
-    const z = side * (FIELD_HALF_Y + (team === team_1 ? 16 : 42));
-    return { x, z };
-  }
-
-  private placeScoreCubes(): void {
-    for (const cube of this.scoreCubes) {
-      const score = this.scoreShown[cube.team];
-      const sliding = score > 0 && cube.index === score - 1 && this.scoreSlide[cube.team] < 1;
-      cube.root.visible = cube.index < score;
-      if (!cube.root.visible) continue;
-      const slot = this.scoreSlot(cube.side, cube.team, cube.index);
-      const from = this.scoreSlot(cube.side, cube.team, cube.index - 1);
-      const t = sliding ? this.scoreSlide[cube.team] : 1;
-      const eased = 1 - (1 - t) * (1 - t);
-      cube.root.position.set(
-        from.x + (slot.x - from.x) * eased,
-        RAIL_TOP + 6 + SCORE_CUBE / 2,
-        slot.z,
-      );
-      const last = cube.index === score - 1;
-      cube.label.visible = last;
-    }
-  }
-
-  /** Moves the bead cubes to the current score, sliding a new cube in from the left. */
-  setScore(team1: number, team2: number): void {
-    const next = [Math.min(MAX_SCORE, Math.max(0, team1)), Math.min(MAX_SCORE, Math.max(0, team2))];
-    const now = performance.now();
-    const dt = this.lastScoreTick === 0 ? 0 : now - this.lastScoreTick;
-    this.lastScoreTick = now;
-    for (const team of [team_1, team_2] as const) {
-      if (next[team] > this.scoreShown[team]) {
-        this.scoreShown[team] = next[team];
-        this.scoreSlide[team] = 0;
-      } else if (next[team] < this.scoreShown[team]) {
-        this.scoreShown[team] = next[team];
-        this.scoreSlide[team] = 1;
-      } else if (this.scoreSlide[team] < 1) {
-        this.scoreSlide[team] = Math.min(1, this.scoreSlide[team] + dt / SCORE_SLIDE_MS);
-      }
-    }
-    this.placeScoreCubes();
-    this.paintScoreLabels();
-  }
-
-  private paintScoreLabels(): void {
-    for (const cube of this.scoreCubes) {
-      if (!cube.label.visible) continue;
-      const hex = this.colors[cube.team];
-      const ink = luminance(hex) > 0.55 ? '#14171b' : '#f4f7f2';
-      const texture = this.scoreLabel(String(this.scoreShown[cube.team]), ink);
-      const material = cube.label.material;
-      if (material.map !== texture) {
-        material.map = texture;
-        material.needsUpdate = true;
-      }
-    }
-  }
-
-  private scoreLabel(text: string, color: string): THREE.Texture {
-    const key = `score:${text}:${color}`;
-    let texture = this.labels.get(key);
-    if (!texture) this.labels.set(key, (texture = scoreTexture(text, color)));
-    return texture;
   }
 
   private addFigure(
@@ -522,10 +384,6 @@ export class TableScene {
     this.goalFloors.forEach((material, team) => {
       material.color.setHex(mixHex(this.colors[team]!, 0x1a1d22, 0.35));
     });
-    for (const cube of this.scoreCubes) {
-      cube.material.color.setHex(hexNumber(this.colors[cube.team]));
-    }
-    this.paintScoreLabels();
   }
 
   private resize(): void {

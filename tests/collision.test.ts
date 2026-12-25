@@ -10,8 +10,6 @@ import {
   figureGap,
   GOAL_DEPTH,
   GOAL_HALF_Y,
-  GOAL_PAUSE_TICKS,
-  MAX_SCORE,
   I,
   LEG_LENGTH,
   RAD_PER_UNIT,
@@ -107,20 +105,6 @@ describe('ball and walls', () => {
     expect(s[S.goalTimer]).toBe(0);
     expect(ballX(s)).toBeCloseTo(530, 0);
     expect(speed(s)).toBe(0);
-  });
-
-  test('the tenth goal stays at 10 until the ball returns, then the score resets', () => {
-    const s = createState({ ball: [530, 60] });
-    s[S.score_team_1] = MAX_SCORE - 1;
-    s[S.score_team_2] = 4;
-    shoot(s, 40, 0);
-    for (let i = 0; i < 5; i++) step(s, createInput());
-    expect(s[S.score_team_1]).toBe(MAX_SCORE);
-    expect(s[S.score_team_2]).toBe(4);
-    for (let i = 0; i < GOAL_PAUSE_TICKS + 2; i++) step(s, createInput());
-    expect(s[S.goalTimer]).toBe(0);
-    expect(s[S.score_team_1]).toBe(0);
-    expect(s[S.score_team_2]).toBe(0);
   });
 
   test('the raised corners bring the ball back into reach', () => {

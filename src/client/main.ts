@@ -184,10 +184,23 @@ function refresh(): void {
       game.resetSituation();
     },
   );
+  byId('name-team-1').textContent = settings.team === team_1 ? 'Team 1 (you)' : 'Team 1';
+  byId('name-team-2').textContent = settings.team === team_2 ? 'Team 2 (you)' : 'Team 2';
+  byId('score-team-1').textContent = String(game.state[S.score_team_1]);
+  byId('score-team-2').textContent = String(game.state[S.score_team_2]);
   scene.setTeam(settings.team);
   applyTeamColors();
   saveSettings(settings);
 }
+
+game.onTick = (state) => {
+  byId('score-team-1').textContent = String(state[S.score_team_1]);
+  byId('score-team-2').textContent = String(state[S.score_team_2]);
+};
+game.onPlaced = () => {
+  byId('score-team-1').textContent = String(game.state[S.score_team_1]);
+  byId('score-team-2').textContent = String(game.state[S.score_team_2]);
+};
 
 let toastTimer = 0;
 function toast(text: string): void {
@@ -273,7 +286,6 @@ window.addEventListener('blur', () => {
 function frame(): void {
   const alpha = game.advance(performance.now());
   scene.setHeld(controls.held(), game.state);
-  scene.setScore(game.state[S.score_team_1], game.state[S.score_team_2]);
   scene.render(game.before, game.state, alpha);
   requestAnimationFrame(frame);
 }
