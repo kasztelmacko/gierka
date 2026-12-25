@@ -118,21 +118,20 @@ function ballTexture(): THREE.Texture {
   return texture;
 }
 
-type LabelStyle = 'plain' | 'selected' | 'enemy';
+type LabelStyle = 'plain' | 'enemy';
 
-/** A ring and a number mark a rod. Selected and enemy-held badges stay open so the ball shows through. */
+/** A ring and a number mark a rod. Enemy-held badges stay open so the ball shows through. */
 function labelTexture(text: string, color: string, style: LabelStyle): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d')!;
-  const open = style !== 'plain';
-  if (!open) {
+  if (style === 'plain') {
     g.fillStyle = '#14171b';
     g.beginPath();
     g.arc(64, 64, 58, 0, Math.PI * 2);
     g.fill();
   }
-  g.strokeStyle = style === 'selected' ? '#ffffff' : color;
+  g.strokeStyle = color;
   g.lineWidth = 9;
   g.beginPath();
   g.arc(64, 64, 58, 0, Math.PI * 2);
@@ -392,13 +391,13 @@ export class TableScene {
       const color = mine ? (mine.selected ? PICKED_COLOR : PREVIOUS_COLOR) : 0x8d949c;
       const material = view.label.material;
       const selected = mine?.selected ?? false;
-      const texture = this.label(String(slot + 1), color, selected ? 'selected' : 'plain');
+      const texture = this.label(String(slot + 1), color, 'plain');
       if (material.map !== texture) {
         material.map = texture;
         material.needsUpdate = true;
       }
       material.opacity = mine ? 1 : 0.55;
-      view.label.scale.setScalar(selected ? 68 : 46);
+      view.label.scale.setScalar(46);
       view.bar.color.setHex(selected ? color : BAR_COLOR);
       view.bar.emissive.setHex(selected ? color : 0);
       view.bar.emissiveIntensity = 0.8;
