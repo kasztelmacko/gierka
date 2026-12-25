@@ -41,11 +41,33 @@ const BAR_COLOR = 0xc9ced4;
 const standard = (color: number, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
+function hexNumber(hex: string): number {
+  return Number.parseInt(hex.slice(1), 16);
+}
+
+function mixHex(hex: string, toward: number, amount: number): number {
+  const from = hexNumber(hex);
+  const mix = (shift: number) => {
+    const a = (from >> shift) & 255;
+    const b = (toward >> shift) & 255;
+    return Math.round(a + (b - a) * amount);
+  };
+  return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+}
+
+function luminance(hex: string): number {
+  const n = hexNumber(hex);
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+}
+
 interface RodView {
   readonly root: THREE.Group;
   readonly spinner: THREE.Group;
   readonly bar: THREE.MeshStandardMaterial;
   readonly grip: THREE.MeshStandardMaterial;
+  readonly plastic: THREE.MeshStandardMaterial;
+  readonly trims: THREE.MeshStandardMaterial[];
+  readonly team: Team;
   readonly label: THREE.Sprite;
 }
 
@@ -161,9 +183,11 @@ export class TableScene {
   private readonly rods: RodView[] = [];
   private readonly ball: THREE.Mesh;
   private readonly labels = new Map<string, THREE.Texture>();
+  private readonly goalFloors: THREE.MeshStandardMaterial[] = [];
   private lastBall = { x: 0, y: 0 };
   private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
   private team: Team = BLACK;
+  private colors: [string, string] = ['#17181b', '#7df02a'];
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -185,6 +209,7 @@ export class TableScene {
     this.scene.add(this.ball);
 
     this.setTeam(BLACK);
+    this.setTeamColors(this.colors);
     window.addEventListener('resize', () => this.resize());
     this.resize();
   }
@@ -236,10 +261,9 @@ export class TableScene {
       const back = box(endWidth - GOAL_DEPTH, railH, GOAL_HALF_Y * 2, frame);
       add(back, side * (FIELD_HALF_X + GOAL_DEPTH + (endWidth - GOAL_DEPTH) / 2), railY, 0);
       // The goal floor in the colour of the team that defends it.
-      const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_HALF_Y * 2),
-        standard(side < 0 ? 0x3a3d42 : 0x4f9a1c, 0.9),
-      );
+      const floorMaterial = standard(side < 0 ? 0x3a3d42 : 0x4f9a1c, 0.9);
+      this.goalFloors[side < 0 ? 0 : 1] = floorMaterial;
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_HALF_Y * 2), floorMaterial);
       floor.rotation.x = -Math.PI / 2;
       add(floor, side * (FIELD_HALF_X + GOAL_DEPTH / 2), 0.5, 0);
       const white = standard(0xf2f4f1, 0.4);
@@ -257,8 +281,15 @@ export class TableScene {
     add(floor, 0, -850, 0);
   }
 
-  private addFigure(parent: THREE.Group, team: Team, z: number, plastic: THREE.Material): void {
+  private addFigure(
+    parent: THREE.Group,
+    team: Team,
+    z: number,
+    plastic: THREE.Material,
+    trims: THREE.MeshStandardMaterial[],
+  ): void {
     const trim = standard(team === BLACK ? 0xe8e8e8 : 0x0f3d12, 0.5);
+    trims.push(trim);
     const part = (mesh: THREE.Mesh, y: number, material = plastic) => {
       mesh.material = material;
       mesh.castShadow = true;
@@ -300,8 +331,9 @@ export class TableScene {
     spinner.add(gripMesh);
 
     const plastic = standard(team === BLACK ? 0x17181b : 0x7df02a, 0.38);
+    const trims: THREE.MeshStandardMaterial[] = [];
     for (let i = 0; i < count; i++) {
-      this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
+      this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic, trims);
     }
     const rubber = standard(0x2a2c30, 0.9);
     const bumperSpan = ((count - 1) / 2) * spacing + 25;
@@ -321,7 +353,7 @@ export class TableScene {
     anchor.position.copy(root.position);
     anchor.add(label);
     this.scene.add(root, anchor);
-    return { root, spinner, bar, grip, label };
+    return { root, spinner, bar, grip, plastic, trims, team, label };
   }
 
   private label(text: string, color: number): THREE.Texture {
@@ -336,6 +368,21 @@ export class TableScene {
   setTeam(team: Team): void {
     this.team = team;
     this.resize();
+  }
+
+  /** Recolours figures, grips, trim and goal floors from the two team colours. */
+  setTeamColors(colors: readonly [string, string]): void {
+    this.colors = [colors[0], colors[1]];
+    for (const view of this.rods) {
+      const hex = this.colors[view.team];
+      view.plastic.color.setHex(hexNumber(hex));
+      view.grip.color.setHex(mixHex(hex, 0x000000, 0.22));
+      const trim = luminance(hex) < 0.45 ? mixHex(hex, 0xffffff, 0.82) : mixHex(hex, 0x000000, 0.72);
+      for (const material of view.trims) material.color.setHex(trim);
+    }
+    this.goalFloors.forEach((material, team) => {
+      material.color.setHex(mixHex(this.colors[team]!, 0x1a1d22, 0.35));
+    });
   }
 
   private resize(): void {

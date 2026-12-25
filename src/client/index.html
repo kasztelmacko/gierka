@@ -42,6 +42,25 @@
           <legend>Your team</legend>
           <div class="choices" id="choose-team"></div>
         </fieldset>
+        <fieldset>
+          <legend>Team colors</legend>
+          <div class="team-colors">
+            <div class="team-color" data-team="0">
+              <span class="team-color-name">Black</span>
+              <input id="color-0" type="color" value="#17181b" aria-label="Black team color" />
+              <label>R <input id="color-0-r" type="number" min="0" max="255" step="1" /></label>
+              <label>G <input id="color-0-g" type="number" min="0" max="255" step="1" /></label>
+              <label>B <input id="color-0-b" type="number" min="0" max="255" step="1" /></label>
+            </div>
+            <div class="team-color" data-team="1">
+              <span class="team-color-name">Green</span>
+              <input id="color-1" type="color" value="#7df02a" aria-label="Green team color" />
+              <label>R <input id="color-1-r" type="number" min="0" max="255" step="1" /></label>
+              <label>G <input id="color-1-g" type="number" min="0" max="255" step="1" /></label>
+              <label>B <input id="color-1-b" type="number" min="0" max="255" step="1" /></label>
+            </div>
+          </div>
+        </fieldset>
       </div>
     </main>
     <script type="module" src="./main.ts"></script>

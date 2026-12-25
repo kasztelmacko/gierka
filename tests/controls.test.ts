@@ -252,6 +252,7 @@ describe('saved settings', () => {
       expect(settings).toMatchObject({
         team: 1,
         sensitivity: 0.15,
+        colors: ['#17181b', '#7df02a'],
       });
     }
   });
@@ -263,8 +264,21 @@ describe('saved settings', () => {
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
     expect(defaults.sensitivity).toBe(0.15);
+    expect(defaults.colors).toEqual(['#17181b', '#7df02a']);
     for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }
+  });
+
+  test('keep saved team colors and ignore a broken color', () => {
+    expect(parseSettings(JSON.stringify({ colors: ['#112233', '#AABBCC'] })).colors).toEqual([
+      '#112233',
+      '#aabbcc',
+    ]);
+    expect(parseSettings(JSON.stringify({ colors: ['red', '#00ff00'] })).colors).toEqual([
+      '#17181b',
+      '#00ff00',
+    ]);
+    expect(parseSettings(JSON.stringify({ colors: ['#123'] })).colors).toEqual(['#17181b', '#7df02a']);
   });
 });
