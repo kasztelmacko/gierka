@@ -15,20 +15,19 @@ bun dev        # http://localhost:3000, set PORT to change it
 `bun run start` serves the optimised build. `bun test` and `bun run typecheck` check the code.
 
 Mouse acceleration stays off. That needs Chrome or Edge on Windows or macOS.
-The readout says whether the game got raw movement.
 
 ## Controls
 
-This setup has one black attack figure and one green keeper. Moving the mouse up
-and down slides the black rod, and moving it left and right turns it: pull left,
-flick right. No mouse button is needed. The menu chooses whether the enemy row
-is held or unheld, and `E` switches that during play.
+Both sides have their four rows. `1` to `4` pick a rod. Moving the mouse up and
+down slides it, and moving it left and right turns it. Hold Shift to move the
+rod you picked before along with it. No mouse button is needed.
 
 | Input | What it does |
 | --- | --- |
-| Mouse up / down | Slide the black rod |
-| Mouse left / right | Turn the black rod |
-| `E` | Switch the enemy row between held and unheld |
+| `1` to `4` | Pick a rod |
+| Mouse up / down | Slide the rod |
+| Mouse left / right | Turn the rod |
+| Shift | Move the previous rod too |
 
 A rod slides at the speed it is asked for, so it follows the mouse closely. The figure hits the ball as a solid body:
 the contact direction and the relative speed set the impulse, and the ball then
@@ -42,18 +41,8 @@ ball does not drag it along. A rod can
 turn a full 360 degrees in one swing, including past the top. A wall takes a
 little speed off the ball.
 
-A hit draws the
-velocity and a line that shows where that ball would roll and bounce, including
-off either figure. The line updates when a figure slides or turns, so a body that
-later sits in the way blocks the shot and a body that moves aside lets it
-through. In vector mode the ball stays still. `V` switches to kick mode, where
-the hit moves the ball and the same line follows the rolling ball. Arrow keys move the ball one pixel. The top left shows the
-current mouse speed, the distance of the current stroke, and how long that
-stroke has taken. At a hit it also keeps the mouse speed, distance, and time
-from that stroke. The menu has a sensitivity slider, a Mouse DPI field, and the
-enemy-row hold choice. `D` opens the dev center, where Max ball speed caps the
-ball and the held and unheld resistance and damping sliders set how a hit moves
-a row. The default cap is 10 m/s.
+The ball rolls after a hit. The menu has a sensitivity slider and a Mouse DPI
+field. The ball speed is capped at 10 m/s.
 
 ## How it works
 

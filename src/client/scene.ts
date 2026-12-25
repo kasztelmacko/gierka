@@ -25,7 +25,6 @@ import {
   TURN,
 } from '../core/index.ts';
 import type { HeldRod } from './input/rod-controls.ts';
-import { ENEMY_ROD, LAB_FIGURE, LAB_ROD } from './lab.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so black stands at +z and green at -z, each with the enemy goal on the right.
@@ -35,8 +34,6 @@ const RAIL_TOP = 104;
 const PICKED_COLOR = 0xffa526;
 const PREVIOUS_COLOR = 0x35c6ff;
 const BAR_COLOR = 0xc9ced4;
-const TRAIL_POINTS = 40;
-const PATH_POINTS = 960;
 
 const standard = (color: number, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -47,7 +44,6 @@ interface RodView {
   readonly bar: THREE.MeshStandardMaterial;
   readonly grip: THREE.MeshStandardMaterial;
   readonly label: THREE.Sprite;
-  readonly shown: boolean;
 }
 
 function pitchTexture(): THREE.Texture {
@@ -153,23 +149,10 @@ export class TableScene {
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 50, 6000);
   private readonly rods: RodView[] = [];
   private readonly ball: THREE.Mesh;
-  private readonly trail: THREE.Line;
-  private readonly path: THREE.Line;
   private readonly labels = new Map<string, THREE.Texture>();
   private lastBall = { x: 0, y: 0 };
   private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
   private team: Team = BLACK;
-  private readonly hitArrow = new THREE.ArrowHelper(
-    new THREE.Vector3(1, 0, 0),
-    new THREE.Vector3(),
-    40,
-    0xffd24a,
-    16,
-    10,
-  );
-  private readonly hitLabel = new THREE.Sprite(
-    new THREE.SpriteMaterial({ depthTest: false, transparent: true }),
-  );
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -180,14 +163,8 @@ export class TableScene {
     this.addLights();
     this.addTable();
     RODS.forEach((_, i) => {
-      const view = this.addRod(i);
-      view.root.visible = view.shown;
-      this.rods.push(view);
+      this.rods.push(this.addRod(i));
     });
-    this.hitArrow.visible = false;
-    this.hitLabel.visible = false;
-    this.hitLabel.scale.set(90, 28, 1);
-    this.scene.add(this.hitArrow, this.hitLabel);
 
     this.ball = new THREE.Mesh(
       new THREE.SphereGeometry(BALL_R, 32, 20),
@@ -195,31 +172,6 @@ export class TableScene {
     );
     this.ball.castShadow = true;
     this.scene.add(this.ball);
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute(
-      'position',
-      new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 3), 3),
-    );
-    this.trail = new THREE.Line(
-      geometry,
-      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 }),
-    );
-    this.trail.frustumCulled = false;
-    this.scene.add(this.trail);
-
-    const pathGeometry = new THREE.BufferGeometry();
-    pathGeometry.setAttribute(
-      'position',
-      new THREE.BufferAttribute(new Float32Array(PATH_POINTS * 3), 3),
-    );
-    pathGeometry.setDrawRange(0, 0);
-    this.path = new THREE.Line(
-      pathGeometry,
-      new THREE.LineBasicMaterial({ color: 0x7ec8ff, transparent: true, opacity: 0.9 }),
-    );
-    this.path.frustumCulled = false;
-    this.scene.add(this.path);
 
     this.setTeam(BLACK);
     window.addEventListener('resize', () => this.resize());
@@ -337,18 +289,11 @@ export class TableScene {
     spinner.add(gripMesh);
 
     const plastic = standard(team === BLACK ? 0x17181b : 0x7df02a, 0.38);
-    const shown = index === LAB_ROD || index === ENEMY_ROD;
-    if (index === LAB_ROD) {
-      this.addFigure(spinner, team, (LAB_FIGURE - (count - 1) / 2) * spacing, plastic);
-    } else if (index === ENEMY_ROD) {
-      this.addFigure(spinner, team, 0, plastic);
-    } else {
-      for (let i = 0; i < count; i++) {
-        this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
-      }
+    for (let i = 0; i < count; i++) {
+      this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
     }
     const rubber = standard(0x2a2c30, 0.9);
-    const bumperSpan = index === LAB_ROD ? 25 : ((count - 1) / 2) * spacing + 25;
+    const bumperSpan = ((count - 1) / 2) * spacing + 25;
     for (const side of [1, -1]) {
       const bumper = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 10, 16), rubber);
       bumper.rotation.x = Math.PI / 2;
@@ -365,8 +310,7 @@ export class TableScene {
     anchor.position.copy(root.position);
     anchor.add(label);
     this.scene.add(root, anchor);
-    anchor.visible = shown;
-    return { root, spinner, bar, grip, label, shown };
+    return { root, spinner, bar, grip, label };
   }
 
   private label(text: string, color: number, selected: boolean): THREE.Texture {
@@ -403,8 +347,7 @@ export class TableScene {
     this.rods.forEach((view, index) => {
       const slot = TEAM_RODS[this.team].indexOf(index);
       const mine = held.find((h) => h.slot === slot);
-      view.label.visible = false;
-      if (!view.shown) return;
+      view.label.visible = slot >= 0;
       if (slot < 0) {
         view.bar.emissive.setHex(0);
         view.grip.emissive.setHex(0);
@@ -453,73 +396,7 @@ export class TableScene {
     }
     this.lastBall = { x, y };
     this.ball.position.set(x, BALL_R, y);
-    this.hitArrow.position.set(x, BALL_R + 28, y);
-    this.hitLabel.position.set(x, BALL_R + 52, y);
     this.renderer.render(this.scene, this.camera);
-  }
-
-  /** Draws the velocity the last hit would have given the ball. Speed is in m/s. */
-  showHit(vx: number, vy: number, speed: number): void {
-    const length = Math.hypot(vx, vy);
-    if (length === 0 || speed <= 0) {
-      this.hitArrow.visible = false;
-      this.hitLabel.visible = false;
-      return;
-    }
-    this.hitArrow.visible = true;
-    this.hitLabel.visible = true;
-    this.hitArrow.setDirection(new THREE.Vector3(vx / length, 0, vy / length));
-    this.hitArrow.setLength(Math.min(260, Math.max(12, speed * 48)), 16, 8);
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 80;
-    const g = canvas.getContext('2d')!;
-    g.fillStyle = 'rgba(12,15,18,0.72)';
-    g.fillRect(0, 0, 256, 80);
-    g.fillStyle = '#ffd24a';
-    g.font = '700 42px system-ui, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(`${speed.toFixed(2)} m/s`, 128, 42);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    this.hitLabel.material.map?.dispose();
-    this.hitLabel.material.map = texture;
-    this.hitLabel.material.needsUpdate = true;
-  }
-
-  /** Adds the ball's position after a tick to the fading trail. */
-  pushTrail(s: SimState): void {
-    const attribute = this.trail.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const p = attribute.array as Float32Array;
-    p.copyWithin(3, 0);
-    p[0] = toMm(s[S.ballX]);
-    p[1] = BALL_R;
-    p[2] = toMm(s[S.ballY]);
-    attribute.needsUpdate = true;
-  }
-
-  /** Starts the trail afresh after the ball was placed somewhere. */
-  resetTrail(s: SimState): void {
-    for (let i = 0; i < TRAIL_POINTS; i++) this.pushTrail(s);
-  }
-
-  /** Draws where the ball would go, including wall and figure bounces. Points are mm. */
-  showPath(points: readonly (readonly [number, number])[]): void {
-    const count = Math.min(points.length, PATH_POINTS);
-    const attribute = this.path.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const p = attribute.array as Float32Array;
-    for (let i = 0; i < count; i++) {
-      p[i * 3] = points[i][0];
-      p[i * 3 + 1] = BALL_R;
-      p[i * 3 + 2] = points[i][1];
-    }
-    attribute.needsUpdate = true;
-    this.path.geometry.setDrawRange(0, count);
-  }
-
-  clearPath(): void {
-    this.path.geometry.setDrawRange(0, 0);
   }
 
   /** Millimetres on the table that cover one CSS pixel along x and along y. */

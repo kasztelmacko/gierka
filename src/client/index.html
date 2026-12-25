@@ -10,18 +10,11 @@
   <body>
     <canvas id="table"></canvas>
 
-    <dl id="readout" class="panel">
-      <div><dt>Mode</dt><dd id="r-mode">vector</dd></div>
-      <div><dt>Hit</dt><dd id="r-ball">none yet</dd></div>
-      <div><dt>Mouse</dt><dd id="r-mouse-speed">0.00 m/s</dd></div>
-      <div><dt>Stroke</dt><dd id="r-mouse-dist">0.0 mm</dd></div>
-      <div><dt>Time</dt><dd id="r-mouse-time">0 ms</dd></div>
-      <div><dt>Tick</dt><dd id="r-tick">0</dd></div>
-      <div><dt>Flick</dt><dd id="r-flick">0.0 m/s</dd></div>
-      <div><dt>At hit</dt><dd id="r-shot">none yet</dd></div>
-      <div><dt>Capture</dt><dd id="r-mouse">not captured</dd></div>
-      <div><dt>Enemy</dt><dd id="r-enemy">held</dd></div>
-    </dl>
+    <div id="score" aria-label="Score">
+      <span class="team black" id="name-black">Black</span>
+      <strong><span id="score-black">0</span> : <span id="score-green">0</span></strong>
+      <span class="team green" id="name-green">Green</span>
+    </div>
 
     <section id="help" class="panel">
       <h2>Controls</h2>
@@ -29,34 +22,19 @@
       <dl id="help-common"></dl>
     </section>
 
-    <aside id="dev" class="panel" hidden>
-      <h2>Dev center</h2>
-      <p class="note">D shows or hides this. Mouse to ball is how far one mouse count moves the ball, the same up, down, left and right. Max ball speed caps the ball. The default cap is 10 m/s. Held and unheld resistance and damping set how a hit moves a row. Esc opens the menu so you can drag the sliders, then Esc again to play.</p>
-      <div id="dev-sliders"></div>
-      <button id="dev-reset" type="button" class="quiet">Reset defaults</button>
-    </aside>
-
     <div id="toast" role="status"></div>
 
     <main id="menu">
       <div class="card">
         <h1>pilkarzyk</h1>
-        <p class="lead">One black attack figure and one green keeper. A hit draws the velocity and the path. Vector mode keeps the ball still. Kick mode lets the ball go.</p>
+        <p class="lead">Table football. The enemy goal is on your right.</p>
         <button id="play" type="button">Play</button>
         <fieldset>
           <legend>Controls</legend>
           <p class="note">
-            Move the mouse up and down to slide the rod, and left and right to turn it.
-            Arrow keys move the ball one pixel. V switches vector mode and kick mode. E switches the enemy row between held and unheld. No mouse button is needed.
+            1 to 4 pick a rod. Move the mouse up and down to slide it, and left and right to turn
+            it. Hold Shift to move the rod you picked before along with it. No mouse button is needed.
           </p>
-        </fieldset>
-        <fieldset>
-          <legend>Enemy row</legend>
-          <div class="choice">
-            <label><input id="menu-enemy-held" type="radio" name="enemy-hold" checked /> Held</label>
-            <label><input id="menu-enemy-free" type="radio" name="enemy-hold" /> Unheld</label>
-          </div>
-          <p class="note">A held enemy row resists the ball. An unheld row can slide and turn from the hit.</p>
         </fieldset>
         <fieldset>
           <legend>Sensitivity</legend>
@@ -74,7 +52,15 @@
           </label>
           <p class="note">Set this to the mouse DPI so the same hand movement stays the same on another mouse.</p>
         </fieldset>
-        <button id="open-dev" type="button" class="quiet">Dev center</button>
+        <fieldset>
+          <legend>Your team</legend>
+          <div class="choices" id="choose-team"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Situation</legend>
+          <div class="choices" id="choose-situation"></div>
+          <p class="note" id="situation-hint"></p>
+        </fieldset>
       </div>
     </main>
     <script type="module" src="./main.ts"></script>
