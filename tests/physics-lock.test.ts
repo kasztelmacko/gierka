@@ -221,6 +221,14 @@ const CASES: readonly LockCase[] = [
     hash: '4fd58930e8aa3fb8',
   },
   {
+    name: 'leaning corner slide',
+    tune: PLAY_TUNE,
+    layout: { ball: [ATTACK + 64, 10], rods: { 5: 0 } },
+    pose: { rod: 5, deg: 54 },
+    strokes: [{ ticks: 20, commands: [hold(5, 0, slideShare(0.2))] }],
+    hash: '9aec2f6ae85354c4',
+  },
+  {
     name: 'green normal kick',
     tune: PLAY_TUNE,
     layout: { ball: [RODS[2].x - 27, 0], rods: { 2: 0, 0: KEEPER_ASIDE } },

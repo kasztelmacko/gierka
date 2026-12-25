@@ -656,9 +656,12 @@ function blockJammedRods(s: SimState, t: number, prevT: number): boolean {
         continue;
       const spinN = (contact.spinX * contact.nx + contact.spinZ * contact.nz) * moveA[rod];
       const slideN = moveY[rod] * contact.ny;
+      // A downward corner contact has almost no sideways normal, so the slide is
+      // not what is crushing the ball. A wall jam still has a sideways normal.
+      const slideJam = slideN > 0 && Math.abs(contact.ny) >= PIN_NORMAL;
       if (spinN > 0) blockSpin(s, rod, prevT);
-      if (slideN > 0) blockSlide(s, rod, prevT);
-      if (spinN > 0 || slideN > 0) blocked = true;
+      if (slideJam) blockSlide(s, rod, prevT);
+      if (spinN > 0 || slideJam) blocked = true;
     }
   }
   return blocked;
