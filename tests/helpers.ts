@@ -1,12 +1,20 @@
 import {
   createInput,
+  FIELD_HALF_Y,
   I,
   INPUT_SIZE,
+  R,
+  RODS,
+  rodBase,
+  SLIDE_INPUT_ONE,
   type SimState,
   S,
+  type Team,
+  TEAM_RODS,
   type TickInput,
   toMm,
 } from '../src/core/index.ts';
+import { clamp, round } from '../src/core/math.ts';
 
 /** Small seeded generator so that fuzz runs are repeatable. */
 export function random(seed: number): () => number {
@@ -43,3 +51,20 @@ export const holdRod = (rod: number, spin = 0, slide = 0): TickInput => {
 
 export const ballX = (s: SimState) => toMm(s[S.ballX]);
 export const ballY = (s: SimState) => toMm(s[S.ballY]);
+
+const OPPONENT_PERIOD = 480;
+
+/** Slides every rod of a team back and forth. The target depends only on the tick. */
+export function patternOpponent(state: SimState, team: Team, input: TickInput): void {
+  TEAM_RODS[team].forEach((rod, index) => {
+    const phase = (state[S.tick] + index * 90) % OPPONENT_PERIOD;
+    const wave = (phase < OPPONENT_PERIOD / 2 ? phase : OPPONENT_PERIOD - phase) / (OPPONENT_PERIOD / 4) - 1;
+    const range = Math.min(RODS[rod].travel, FIELD_HALF_Y / 5);
+    const error = wave * range - toMm(state[rodBase(rod) + R.y]);
+    input[rod * I.size + I.slide] = clamp(
+      round(error * 12 * (SLIDE_INPUT_ONE / 100)),
+      -SLIDE_INPUT_ONE,
+      SLIDE_INPUT_ONE,
+    );
+  });
+}

@@ -2,6 +2,7 @@ import {
   BALL_R,
   FIELD_HALF_X,
   FIELD_HALF_Y,
+  FOOT_EDGE,
   FOOT_HALF_THICKNESS,
   FOOT_HALF_WIDTH,
   GOAL_DEPTH,
@@ -29,9 +30,28 @@ export const createContact = (): Contact => ({ gap: 0, nx: 0, ny: 0, nz: 0, spin
 /** Ball centre height relative to the rod axis. */
 const BALL_Z = BALL_R - ROD_HEIGHT;
 
+function writeContact(
+  out: Contact,
+  gap: number,
+  na: number,
+  nc: number,
+  ny: number,
+  qa: number,
+  qc: number,
+  sinA: number,
+  cosA: number,
+): void {
+  out.gap = gap;
+  out.nx = na * sinA + nc * cosA;
+  out.ny = ny;
+  out.nz = nc * sinA - na * cosA;
+  out.spinX = qa * cosA - qc * sinA;
+  out.spinZ = qa * sinA + qc * cosA;
+}
+
 /**
- * Ball against one figure: a box hanging from the rod, LEG_LENGTH long, rotated
- * about the rod axis. (dx, dy) is the ball centre relative to the figure.
+ * Ball against one figure: a rectangular foot with a small, even edge radius.
+ * (dx, dy) is the ball centre relative to the figure.
  */
 export function figureContact(
   dx: number,
@@ -42,14 +62,13 @@ export function figureContact(
 ): void {
   const along = dx * sinA - BALL_Z * cosA;
   const across = dx * cosA + BALL_Z * sinA;
-  const qa = along < 0 ? 0 : along > LEG_LENGTH ? LEG_LENGTH : along;
-  const qc =
-    across < -FOOT_HALF_THICKNESS
-      ? -FOOT_HALF_THICKNESS
-      : across > FOOT_HALF_THICKNESS
-        ? FOOT_HALF_THICKNESS
-        : across;
-  const qy = dy < -FOOT_HALF_WIDTH ? -FOOT_HALF_WIDTH : dy > FOOT_HALF_WIDTH ? FOOT_HALF_WIDTH : dy;
+  const innerA0 = FOOT_EDGE;
+  const innerA1 = LEG_LENGTH - FOOT_EDGE;
+  const innerC = FOOT_HALF_THICKNESS - FOOT_EDGE;
+  const innerY = FOOT_HALF_WIDTH - FOOT_EDGE;
+  let qa = along < innerA0 ? innerA0 : along > innerA1 ? innerA1 : along;
+  let qc = across < -innerC ? -innerC : across > innerC ? innerC : across;
+  let qy = dy < -innerY ? -innerY : dy > innerY ? innerY : dy;
   let na = along - qa;
   let nc = across - qc;
   let ny = dy - qy;
@@ -59,28 +78,33 @@ export function figureContact(
     na /= dist;
     nc /= dist;
     ny /= dist;
-    gap = dist - BALL_R;
+    gap = dist - FOOT_EDGE - BALL_R;
+    qa += na * FOOT_EDGE;
+    qc += nc * FOOT_EDGE;
   } else {
-    // Ball centre inside the box: leave through the nearest side.
-    const exitC = FOOT_HALF_THICKNESS - (across < 0 ? -across : across);
-    const exitY = FOOT_HALF_WIDTH - (dy < 0 ? -dy : dy);
-    na = 0;
-    if (exitC <= exitY) {
+    const exitA = Math.min(along - innerA0, innerA1 - along);
+    const exitC = innerC - (across < 0 ? -across : across);
+    const exitY = innerY - (dy < 0 ? -dy : dy);
+    if (exitA <= exitC && exitA <= exitY) {
+      na = along < (innerA0 + innerA1) / 2 ? -1 : 1;
+      nc = 0;
+      ny = 0;
+      gap = -(exitA + FOOT_EDGE) - BALL_R;
+      qa = na < 0 ? 0 : LEG_LENGTH;
+    } else if (exitC <= exitY) {
+      na = 0;
       nc = across < 0 ? -1 : 1;
       ny = 0;
-      gap = -exitC - BALL_R;
+      gap = -(exitC + FOOT_EDGE) - BALL_R;
+      qc = nc * FOOT_HALF_THICKNESS;
     } else {
+      na = 0;
       nc = 0;
       ny = dy < 0 ? -1 : 1;
-      gap = -exitY - BALL_R;
+      gap = -(exitY + FOOT_EDGE) - BALL_R;
     }
   }
-  out.gap = gap;
-  out.nx = na * sinA + nc * cosA;
-  out.ny = ny;
-  out.nz = nc * sinA - na * cosA;
-  out.spinX = qa * cosA - qc * sinA;
-  out.spinZ = qa * sinA + qc * cosA;
+  writeContact(out, gap, na, nc, ny, qa, qc, sinA, cosA);
 }
 
 /**

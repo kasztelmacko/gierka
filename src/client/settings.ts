@@ -4,17 +4,12 @@ export interface Settings {
   team: Team;
   situation: number;
   help: boolean;
-  /** Ball travel in mm for one mouse count at the reference DPI. */
-  mouseMm: number;
-  /** Mouse DPI, so the same hand movement stays the same at any DPI. */
-  mouseDpi: number;
+  /** Rod travel in mm for one mouse count. */
+  sensitivity: number;
 }
 
-export const MOUSE_MM_MIN = 0.05;
-export const MOUSE_MM_MAX = 1;
-export const MOUSE_DPI_MIN = 100;
-export const MOUSE_DPI_MAX = 16000;
-export const MOUSE_DPI_DEFAULT = 800;
+export const SENSITIVITY_MIN = 0.05;
+export const SENSITIVITY_MAX = 1;
 
 const KEY = 'pilkarzyk-settings';
 
@@ -22,25 +17,25 @@ const DEFAULTS: Settings = {
   team: 0,
   situation: 0,
   help: true,
-  mouseMm: 0.15,
-  mouseDpi: MOUSE_DPI_DEFAULT,
+  sensitivity: 0.15,
 };
+
+function clampSensitivity(value: number): number {
+  return Math.min(SENSITIVITY_MAX, Math.max(SENSITIVITY_MIN, value));
+}
 
 /** Reads saved settings, leaving out what this version does not know or cannot use. */
 export function parseSettings(text: string | null): Settings {
   try {
-    const saved = Object.entries(JSON.parse(text ?? '{}') ?? {});
-    const usable = saved.filter(
-      ([key, value]) =>
-        Object.hasOwn(DEFAULTS, key) && typeof value === typeof DEFAULTS[key as keyof Settings],
-    );
-    const settings = { ...DEFAULTS, ...Object.fromEntries(usable) };
-    settings.mouseMm = Math.min(MOUSE_MM_MAX, Math.max(MOUSE_MM_MIN, settings.mouseMm));
-    settings.mouseDpi = Math.min(
-      MOUSE_DPI_MAX,
-      Math.max(MOUSE_DPI_MIN, Math.round(settings.mouseDpi) || MOUSE_DPI_DEFAULT),
-    );
-    settings.situation = Number.isInteger(settings.situation) ? settings.situation : 0;
+    const saved = JSON.parse(text ?? '{}') ?? {};
+    const settings = { ...DEFAULTS };
+    if (saved.team === 0 || saved.team === 1) settings.team = saved.team;
+    if (Number.isInteger(saved.situation)) settings.situation = saved.situation;
+    if (typeof saved.help === 'boolean') settings.help = saved.help;
+    const sensitivity = typeof saved.sensitivity === 'number' ? saved.sensitivity : saved.mouseMm;
+    if (typeof sensitivity === 'number' && Number.isFinite(sensitivity)) {
+      settings.sensitivity = clampSensitivity(sensitivity);
+    }
     return settings;
   } catch {
     return { ...DEFAULTS };

@@ -3,7 +3,6 @@ import { Glob } from 'bun';
 import {
   createState,
   hashState,
-  patternOpponent,
   parseRecording,
   Playback,
   Recorder,
@@ -13,7 +12,7 @@ import {
   step,
 } from '../src/core/index.ts';
 import { cos, sin, sqrt } from '../src/core/math.ts';
-import { holdRod, random, wildInputs } from './helpers.ts';
+import { holdRod, patternOpponent, random, wildInputs } from './helpers.ts';
 
 function wildRun(seed: number, ticks: number): string {
   const s = createState(SITUATIONS[seed % SITUATIONS.length].layout(0));
@@ -29,7 +28,7 @@ describe('determinism', () => {
 
   test('a fixed run gives a known hash', () => {
     // A change here means old replays no longer hold: bump PHYSICS_VERSION.
-    expect(wildRun(7, 20000)).toBe('bfd4f996bd1ebf01');
+    expect(wildRun(7, 20000)).toBe('e469698fb1c7a7fd');
   });
 
   test('interleaving two simulations leaks nothing between them', () => {

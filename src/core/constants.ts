@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 24;
+export const PHYSICS_VERSION = 28;
 
 export const TICK_RATE = 240;
 
@@ -25,6 +25,8 @@ export const ROD_HEIGHT = 88;
 export const LEG_LENGTH = 84;
 export const FOOT_HALF_WIDTH = 11;
 export const FOOT_HALF_THICKNESS = 6;
+/** Slight rounding of every edge of the foot, in mm. */
+export const FOOT_EDGE = 2;
 
 export type Team = 0 | 1;
 export const BLACK: Team = 0;

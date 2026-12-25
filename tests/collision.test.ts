@@ -4,6 +4,7 @@ import {
   BALL_R,
   createInput,
   createState,
+  degToAngle,
   FIELD_HALF_X,
   FIELD_HALF_Y,
   figureGap,
@@ -308,6 +309,20 @@ describe('ball and figures', () => {
     for (let i = 0; i < 24; i++) step(s, holdRod(5, -80, Math.round(0.2 * SLIDE_INPUT_ONE)));
     expect(Math.hypot(ballX(s) - startX, ballY(s) - startY)).toBeGreaterThan(4);
     expect(figureGap(s)).toBeGreaterThan(1);
+  });
+
+  test('a leaning corner under the ball still lets the row slide', () => {
+    // The lower corner sits under the ball. Sliding toward that corner used to
+    // freeze the row, because the overlap was treated as a jam.
+    const s = createState({ ball: [RODS[5].x + 64, 10], rods: { 5: 0 } });
+    const angle = degToAngle(54);
+    s[rodBase(5) + R.angle] = angle;
+    s[rodBase(5) + R.target] = angle;
+    const y0 = toMm(s[rodBase(5) + R.y]);
+    const ballY0 = ballY(s);
+    for (let i = 0; i < 20; i++) step(s, holdRod(5, 0, Math.round(0.2 * SLIDE_INPUT_ONE)));
+    expect(toMm(s[rodBase(5) + R.y]) - y0).toBeGreaterThan(20);
+    expect(Math.abs(ballY(s) - ballY0)).toBeGreaterThan(1);
   });
 
   test('a ball jammed against the side wall stops the rod', () => {

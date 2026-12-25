@@ -225,11 +225,6 @@ input:focus-visible {
   background: #95f851;
 }
 
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .note {
   min-height: 1.3em;
   margin: 6px 0 0;
@@ -255,17 +250,7 @@ button:disabled {
   accent-color: var(--accent);
 }
 
-.slider input[type='number'] {
-  max-width: 7.5rem;
-  padding: 4px 8px;
-  color: inherit;
-  background: #1a1d22;
-  border: 1px solid #3a404a;
-  border-radius: 4px;
-}
-
-.choices,
-.choice {
+.choices {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 18px;
@@ -276,20 +261,5 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.choice label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.choice input {
-  accent-color: var(--accent);
-}
-
-.quiet {
-  margin-top: 16px;
-  font-size: 13px;
 }
 

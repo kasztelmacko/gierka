@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
   attackSign,
   BALL_R,
@@ -7,6 +8,7 @@ import {
   CORNER_Y,
   FIELD_HALF_X,
   FIELD_HALF_Y,
+  FOOT_EDGE,
   FOOT_HALF_THICKNESS,
   FOOT_HALF_WIDTH,
   GOAL_DEPTH,
@@ -143,6 +145,12 @@ function box(w: number, h: number, d: number, material: THREE.Material): THREE.M
   return mesh;
 }
 
+function roundedBox(w: number, h: number, d: number, radius: number, material: THREE.Material): THREE.Mesh {
+  const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, radius), material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
 export class TableScene {
   readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -256,12 +264,12 @@ export class TableScene {
     };
     const width = FOOT_HALF_WIDTH * 2;
     const depth = FOOT_HALF_THICKNESS * 2;
-    // The foot is exactly the box the physics uses.
-    part(box(depth, 30, width, plastic), -LEG_LENGTH + 15);
-    part(box(depth - 2, LEG_LENGTH - 48, width - 5, plastic), -30 - (LEG_LENGTH - 48) / 2);
-    part(box(depth + 0.6, 4, width + 0.6, trim), -LEG_LENGTH + 32, trim);
-    part(box(20, 50, 34, plastic), -8);
-    part(box(20.6, 5, 34.6, trim), -26, trim);
+    // The foot matches the rounded box the physics uses.
+    part(roundedBox(depth, 30, width, FOOT_EDGE, plastic), -LEG_LENGTH + 15);
+    part(roundedBox(depth - 2, LEG_LENGTH - 48, width - 5, 1.4, plastic), -30 - (LEG_LENGTH - 48) / 2);
+    part(roundedBox(depth + 0.6, 4, width + 0.6, 1.2, trim), -LEG_LENGTH + 32, trim);
+    part(roundedBox(20, 50, 34, 2.4, plastic), -8);
+    part(roundedBox(20.6, 5, 34.6, 1.4, trim), -26, trim);
     part(new THREE.Mesh(new THREE.SphereGeometry(12.5, 20, 14)), 29);
   }
 
@@ -397,22 +405,5 @@ export class TableScene {
     this.lastBall = { x, y };
     this.ball.position.set(x, BALL_R, y);
     this.renderer.render(this.scene, this.camera);
-  }
-
-  /** Millimetres on the table that cover one CSS pixel along x and along y. */
-  mmPerPixel(ballX: number, ballY: number): { x: number; y: number } {
-    const el = this.renderer.domElement;
-    const w = el.clientWidth || 1;
-    const h = el.clientHeight || 1;
-    const project = (x: number, y: number) => {
-      const v = new THREE.Vector3(x, BALL_R, y).project(this.camera);
-      return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
-    };
-    const origin = project(ballX, ballY);
-    const alongX = project(ballX + 10, ballY);
-    const alongY = project(ballX, ballY + 10);
-    const pxX = Math.hypot(alongX.x - origin.x, alongX.y - origin.y);
-    const pxY = Math.hypot(alongY.x - origin.x, alongY.y - origin.y);
-    return { x: pxX > 0 ? 10 / pxX : 1, y: pxY > 0 ? 10 / pxY : 1 };
   }
 }
