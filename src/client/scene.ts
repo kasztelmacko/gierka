@@ -84,9 +84,8 @@ interface RodView {
 }
 
 interface ScoreCube {
-  readonly root: THREE.Group;
+  readonly mesh: THREE.Mesh;
   readonly material: THREE.MeshStandardMaterial;
-  readonly label: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   readonly team: Team;
   readonly index: number;
 }
@@ -155,21 +154,6 @@ function ballTexture(): THREE.Texture {
   for (let i = 0; i < 4; i++) g.fillRect(i * 32 + 10, 24, 12, 16);
   g.fillRect(0, 0, 128, 7);
   g.fillRect(0, 57, 128, 7);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function scoreTexture(text: string, color: string): THREE.Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const g = canvas.getContext('2d')!;
-  g.clearRect(0, 0, 128, 128);
-  g.fillStyle = color;
-  g.font = '700 84px system-ui, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(text, 64, 70);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
@@ -336,17 +320,8 @@ export class TableScene {
         const material = standard(SCORE_UNUSED, 0.45);
         const mesh = new THREE.Mesh(geometry, material);
         mesh.castShadow = mesh.receiveShadow = true;
-        const label = new THREE.Mesh(
-          new THREE.PlaneGeometry(SCORE_CUBE * 0.7, SCORE_CUBE * 0.7),
-          new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
-        );
-        label.rotation.x = -Math.PI / 2;
-        label.position.y = SCORE_CUBE / 2 + 0.35;
-        label.visible = false;
-        const root = new THREE.Group();
-        root.add(mesh, label);
-        this.scene.add(root);
-        this.scoreCubes.push({ root, material, label, team, index });
+        this.scene.add(mesh);
+        this.scoreCubes.push({ mesh, material, team, index });
       }
     }
     this.placeScoreCubes();
@@ -375,9 +350,8 @@ export class TableScene {
         z = from + (target - from) * eased;
       }
       const x = (cube.team === team_1 ? -1 : 1) * SCORE_X;
-      cube.root.position.set(x, SCORE_Y, z);
+      cube.mesh.position.set(x, SCORE_Y, z);
       cube.material.color.setHex(scored ? this.scoreColor(cube.team) : SCORE_UNUSED);
-      cube.label.visible = scored && cube.index === score - 1;
     }
   }
 
@@ -399,33 +373,11 @@ export class TableScene {
       }
     }
     this.placeScoreCubes();
-    this.paintScoreLabels();
   }
 
   private scoreColor(team: Team): number {
     const hex = this.colors[team];
     return luminance(hex) < 0.45 ? mixHex(hex, 0xffffff, 0.72) : hexNumber(hex);
-  }
-
-  private paintScoreLabels(): void {
-    for (const cube of this.scoreCubes) {
-      if (!cube.label.visible) continue;
-      const shown = this.scoreColor(cube.team);
-      const ink = luminance(`#${shown.toString(16).padStart(6, '0')}`) > 0.55 ? '#14171b' : '#f4f7f2';
-      const texture = this.scoreLabel(String(this.scoreShown[cube.team]), ink);
-      const material = cube.label.material;
-      if (material.map !== texture) {
-        material.map = texture;
-        material.needsUpdate = true;
-      }
-    }
-  }
-
-  private scoreLabel(text: string, color: string): THREE.Texture {
-    const key = `score:${text}:${color}`;
-    let texture = this.labels.get(key);
-    if (!texture) this.labels.set(key, (texture = scoreTexture(text, color)));
-    return texture;
   }
 
   private addFigure(
@@ -531,7 +483,6 @@ export class TableScene {
       material.color.setHex(mixHex(this.colors[team]!, 0x1a1d22, 0.35));
     });
     this.placeScoreCubes();
-    this.paintScoreLabels();
   }
 
   private resize(): void {
