@@ -396,7 +396,7 @@ export class TableScene {
         material.map = texture;
         material.needsUpdate = true;
       }
-      material.opacity = mine ? 1 : 0.55;
+      material.opacity = 0.55;
       view.label.scale.setScalar(46);
       view.bar.color.setHex(selected ? color : BAR_COLOR);
       view.bar.emissive.setHex(selected ? color : 0);
