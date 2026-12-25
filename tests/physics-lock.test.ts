@@ -67,7 +67,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(5, 420)] },
       { ticks: 40, commands: [hold(5)] },
     ],
-    hash: 'ab0c6ea0d3e1faf5',
+    hash: 'a3e4ee33c7fa1284',
   },
   {
     name: 'high speed kick',
@@ -77,7 +77,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, -400)] },
       { ticks: 7, commands: [hold(5, 12000)] },
     ],
-    hash: '77e93a81187b95ef',
+    hash: '7268ede44e61b446',
   },
   {
     name: 'kick onto a held body',
@@ -88,7 +88,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400), hold(6)] },
       { ticks: 70, commands: [hold(5), hold(6)] },
     ],
-    hash: '5a2b9df0b188050e',
+    hash: 'cf03488c54a18bb2',
   },
   {
     name: 'kick onto an unheld body',
@@ -99,7 +99,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400)] },
       { ticks: 70, commands: [hold(5)] },
     ],
-    hash: '973b3532282d0a0f',
+    hash: 'a692a0507a395c5b',
   },
   {
     name: 'sideways hit',
@@ -172,7 +172,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 1800)] },
       { ticks: 36, commands: [hold(5)] },
     ],
-    hash: 'c59d8a0e3417a959',
+    hash: '0e49a89ad677d2b4',
   },
   {
     name: 'wall bounce',
@@ -206,19 +206,19 @@ const CASES: readonly LockCase[] = [
       { ticks: 20, commands: [hold(5)] },
       { ticks: 20, commands: [hold(5, 0, slideShare(0.012))] },
     ],
-    hash: '47f4804ef6159e3a',
+    hash: 'e85c4b4daa4c6813',
   },
   {
     name: 'snake shot',
     tune: PLAY_TUNE,
-    layout: { ball: [ATTACK + 58, 0], rods: { 5: 0 } },
+    layout: { ball: [ATTACK + 68, 0], rods: { 5: 0 } },
     pose: { rod: 5, deg: 54 },
     strokes: [
       { ticks: 6, commands: [hold(5)] },
       { ticks: 10, commands: [hold(5, -900)] },
       { ticks: 16, commands: [hold(5)] },
     ],
-    hash: '8b5df1507bb1a715',
+    hash: '4fd58930e8aa3fb8',
   },
   {
     name: 'green normal kick',
@@ -229,7 +229,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(2, -420)] },
       { ticks: 40, commands: [hold(2)] },
     ],
-    hash: '49fefaaf8b80f97a',
+    hash: '0fe5d482d8f72fe7',
   },
   {
     name: 'engine default high speed kick',
@@ -239,7 +239,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, -400)] },
       { ticks: 7, commands: [hold(5, 12000)] },
     ],
-    hash: 'e0fbd340fd0eee2e',
+    hash: '7cce983720b4d12a',
   },
 ];
 

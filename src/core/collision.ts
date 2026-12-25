@@ -29,10 +29,6 @@ export const createContact = (): Contact => ({ gap: 0, nx: 0, ny: 0, nz: 0, spin
 
 /** Ball centre height relative to the rod axis. */
 const BALL_Z = BALL_R - ROD_HEIGHT;
-/** Rounded sole, so a leaning foot can ride over the ball. */
-const SOLE_R = FOOT_HALF_THICKNESS;
-const SOLE_ALONG = LEG_LENGTH - SOLE_R;
-const sole = createContact();
 
 function writeContact(
   out: Contact,
@@ -54,15 +50,23 @@ function writeContact(
 }
 
 /**
- * Ball against one figure: a box hanging from the rod, LEG_LENGTH long, with
- * slightly rounded vertical edges. (dx, dy) is the ball centre relative to the figure.
+ * Ball against one figure: a rectangular foot with a small, even edge radius.
+ * (dx, dy) is the ball centre relative to the figure.
  */
-function boxContact(dx: number, dy: number, sinA: number, cosA: number, out: Contact): void {
+export function figureContact(
+  dx: number,
+  dy: number,
+  sinA: number,
+  cosA: number,
+  out: Contact,
+): void {
   const along = dx * sinA - BALL_Z * cosA;
   const across = dx * cosA + BALL_Z * sinA;
+  const innerA0 = FOOT_EDGE;
+  const innerA1 = LEG_LENGTH - FOOT_EDGE;
   const innerC = FOOT_HALF_THICKNESS - FOOT_EDGE;
   const innerY = FOOT_HALF_WIDTH - FOOT_EDGE;
-  let qa = along < 0 ? 0 : along > LEG_LENGTH ? LEG_LENGTH : along;
+  let qa = along < innerA0 ? innerA0 : along > innerA1 ? innerA1 : along;
   let qc = across < -innerC ? -innerC : across > innerC ? innerC : across;
   let qy = dy < -innerY ? -innerY : dy > innerY ? innerY : dy;
   let na = along - qa;
@@ -78,69 +82,29 @@ function boxContact(dx: number, dy: number, sinA: number, cosA: number, out: Con
     qa += na * FOOT_EDGE;
     qc += nc * FOOT_EDGE;
   } else {
+    const exitA = Math.min(along - innerA0, innerA1 - along);
     const exitC = innerC - (across < 0 ? -across : across);
     const exitY = innerY - (dy < 0 ? -dy : dy);
-    na = 0;
-    if (exitC <= exitY) {
+    if (exitA <= exitC && exitA <= exitY) {
+      na = along < (innerA0 + innerA1) / 2 ? -1 : 1;
+      nc = 0;
+      ny = 0;
+      gap = -(exitA + FOOT_EDGE) - BALL_R;
+      qa = na < 0 ? 0 : LEG_LENGTH;
+    } else if (exitC <= exitY) {
+      na = 0;
       nc = across < 0 ? -1 : 1;
       ny = 0;
       gap = -(exitC + FOOT_EDGE) - BALL_R;
       qc = nc * FOOT_HALF_THICKNESS;
     } else {
+      na = 0;
       nc = 0;
       ny = dy < 0 ? -1 : 1;
       gap = -(exitY + FOOT_EDGE) - BALL_R;
-      qy = ny * FOOT_HALF_WIDTH;
     }
   }
   writeContact(out, gap, na, nc, ny, qa, qc, sinA, cosA);
-}
-
-/** Rounded underside of the foot. Used only when that curve is what touches the ball. */
-function soleContact(dx: number, dy: number, sinA: number, cosA: number, out: Contact): void {
-  const along = dx * sinA - BALL_Z * cosA;
-  const across = dx * cosA + BALL_Z * sinA;
-  const qy = dy < -FOOT_HALF_WIDTH ? -FOOT_HALF_WIDTH : dy > FOOT_HALF_WIDTH ? FOOT_HALF_WIDTH : dy;
-  let na = along - SOLE_ALONG;
-  let nc = across;
-  let ny = dy - qy;
-  const dist = sqrt(na * na + nc * nc + ny * ny);
-  let gap: number;
-  if (dist > 1e-9) {
-    na /= dist;
-    nc /= dist;
-    ny /= dist;
-    gap = dist - SOLE_R - BALL_R;
-  } else {
-    na = 0;
-    nc = across < 0 ? -1 : 1;
-    ny = 0;
-    gap = -SOLE_R - BALL_R;
-  }
-  writeContact(out, gap, na, nc, ny, SOLE_ALONG + na * SOLE_R, nc * SOLE_R, sinA, cosA);
-}
-
-/**
- * Ball against one figure. Ordinary hits meet the rounded box. The rounded sole
- * takes over only when it is the surface pressing down on the ball.
- */
-export function figureContact(
-  dx: number,
-  dy: number,
-  sinA: number,
-  cosA: number,
-  out: Contact,
-): void {
-  boxContact(dx, dy, sinA, cosA, out);
-  soleContact(dx, dy, sinA, cosA, sole);
-  if (sole.gap < out.gap && sole.nz <= -0.7) {
-    out.gap = sole.gap;
-    out.nx = sole.nx;
-    out.ny = sole.ny;
-    out.nz = sole.nz;
-    out.spinX = sole.spinX;
-    out.spinZ = sole.spinZ;
-  }
 }
 
 /**

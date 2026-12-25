@@ -146,7 +146,7 @@ function box(w: number, h: number, d: number, material: THREE.Material): THREE.M
 }
 
 function roundedBox(w: number, h: number, d: number, radius: number, material: THREE.Material): THREE.Mesh {
-  const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, radius), material);
+  const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, radius), material);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
