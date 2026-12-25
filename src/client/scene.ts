@@ -178,9 +178,7 @@ export class TableScene {
     this.addLights();
     this.addTable();
     RODS.forEach((_, i) => {
-      const view = this.addRod(i);
-      view.root.visible = i === 5;
-      this.rods.push(view);
+      this.rods.push(this.addRod(i));
     });
     this.hitArrow.visible = false;
     this.hitLabel.visible = false;
@@ -335,12 +333,8 @@ export class TableScene {
     spinner.add(gripMesh);
 
     const plastic = standard(team === BLACK ? 0x17181b : 0x7df02a, 0.38);
-    if (index === 5) {
-      this.addFigure(spinner, team, 0, plastic);
-    } else {
-      for (let i = 0; i < count; i++) {
-        this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
-      }
+    for (let i = 0; i < count; i++) {
+      this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
     }
     const rubber = standard(0x2a2c30, 0.9);
     for (const side of [1, -1]) {

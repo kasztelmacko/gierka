@@ -5,6 +5,7 @@ import {
   RAD_PER_UNIT,
   rodBase,
   S,
+  TEAM_RODS,
   TICK_RATE,
   resetTune,
   setTune,
@@ -13,7 +14,7 @@ import {
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
-import { LAB_ROD, LAB_SCOPE, LAB_SLOT, predictPath } from './lab.ts';
+import { predictPath } from './lab.ts';
 import { TableScene } from './scene.ts';
 import { mmPerCount, MouseStroke, MouseVelocity } from './input/mouse-velocity.ts';
 import {
@@ -35,7 +36,6 @@ const canvas = $<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
 const queue = new InputQueue();
 const controls = new RodControls();
-controls.lockTo(LAB_SLOT);
 const game = new Game(queue, settings, controls);
 
 let playing = false;
@@ -193,7 +193,10 @@ function refreshHitPath(): void {
 
 game.onTick = (state) => {
   scene.pushTrail(state);
-  const fastest = footSpeed(Math.max(0, state[rodBase(LAB_ROD) + R.spin]));
+  let fastest = 0;
+  for (const rod of TEAM_RODS[0]) {
+    fastest = Math.max(fastest, footSpeed(Math.max(0, state[rodBase(rod) + R.spin])));
+  }
   if (fastest < FLICK_MIN) {
     quietTicks++;
   } else {
@@ -201,7 +204,7 @@ game.onTick = (state) => {
     quietTicks = 0;
     flickPeak = Math.max(flickPeak, fastest);
   }
-  if (figureGap(state, LAB_SCOPE) > 0.02) awaitingHit = true;
+  if (figureGap(state) > 0.02) awaitingHit = true;
 };
 game.onHit = (vx, vy) => {
   const speed = metresPerSecond(Math.hypot(toMm(vx), toMm(vy)));
@@ -272,7 +275,7 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
     text: 'reset ball',
     run: () => {
       game.resetSituation();
-      toast('Ball back in front of the figure');
+      toast('Ball back at the centre');
     },
   },
   KeyF: {
@@ -333,8 +336,10 @@ function refresh(): void {
   refreshDev();
   $('help-controls').replaceChildren(
     ...rows([
+      ['1 2 3 4', 'pick keeper, defence, midfield, attack'],
       ['Mouse up / down', 'slide the rod'],
       ['Mouse left / right', 'turn the rod'],
+      ['Shift', 'move the previous rod too'],
       ['Arrow keys', 'move the ball one pixel'],
       ['V', 'vector mode or kick mode'],
     ]),

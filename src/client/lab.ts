@@ -55,18 +55,18 @@ export function pinBall(state: SimState): { vx: number; vy: number } {
   return { vx, vy };
 }
 
-/** Ball positions, in mm, if this velocity were left to run, including bounces off walls and the figure. */
+/** Ball positions, in mm, if this velocity were left to run, including bounces off walls and figures. */
 export function predictPath(state: SimState, vx: number, vy: number): [number, number][] {
   const sim = state.slice();
   sim[S.ballVX] = vx;
   sim[S.ballVY] = vy;
   const input = createInput();
-  input[LAB_ROD * I.size + I.hold] = 1;
+  for (let rod = 0; rod < RODS.length; rod++) input[rod * I.size + I.hold] = 1;
   const points: [number, number][] = [[toMm(sim[S.ballX]), toMm(sim[S.ballY])]];
   for (let i = 0; i < TICK_RATE * 4; i++) {
-    // Hold the figure at the pose it has now, so a later slide or turn can
+    // Hold every rod at the pose it has now, so a later slide or turn can
     // change whether the same shot is blocked.
-    step(sim, input, LAB_SCOPE);
+    step(sim, input);
     points.push([toMm(sim[S.ballX]), toMm(sim[S.ballY])]);
     if (sim[S.goalTimer] > 0) break;
     const speed = Math.hypot(toMm(sim[S.ballVX]), toMm(sim[S.ballVY]));

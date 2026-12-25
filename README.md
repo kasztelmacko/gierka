@@ -42,7 +42,7 @@ ball does not drag it along. A rod can
 turn a full 360 degrees in one swing, including past the top. A wall takes a
 little speed off the ball.
 
-This branch is a measurement setup: one row and one figure. A hit draws the
+A hit draws the
 velocity and a line that shows where that ball would roll and bounce, including
 off the figure. The line updates when the figure slides or turns, so a body that
 later sits in the way blocks the shot and a body that moves aside lets it
