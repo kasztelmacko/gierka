@@ -4,31 +4,29 @@ import {
   createState,
   figureGap,
   getTune,
+  hashState,
   LEG_LENGTH,
   R,
   RAD_PER_UNIT,
   readTune,
   resetTune,
-  PHYSICS_VERSION,
   rodBase,
   RODS,
-  runReplay,
   S,
   setTune,
-  SITUATIONS,
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
   step,
   toMm,
   toUnits,
 } from '../src/core/index.ts';
-import { holdRod } from './helpers.ts';
+import { holdRod, PRACTICE_LAYOUTS } from './helpers.ts';
 
 afterEach(() => resetTune());
 
 test('a higher mouse-ball ratio sends the ball faster than the foot', () => {
   const shot = () => {
-    const s = createState(SITUATIONS[0].layout(0));
+    const s = createState(PRACTICE_LAYOUTS[0](0));
     for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
     for (let i = 0; i < 100; i++) step(s, holdRod(5, 1800));
     return s;
@@ -43,7 +41,7 @@ test('a higher mouse-ball ratio sends the ball faster than the foot', () => {
 
 test('a lower max ball speed scales a hit into that range', () => {
   const shot = () => {
-    const s = createState(SITUATIONS[0].layout(0));
+    const s = createState(PRACTICE_LAYOUTS[0](0));
     for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
     for (let i = 0; i < 100; i++) step(s, holdRod(5, 1800));
     return toMm(s[S.shotSpeed]);
@@ -58,7 +56,7 @@ test('a lower max ball speed scales a hit into that range', () => {
 
 test('a lower max ball speed also slows the ball on the table', () => {
   const run = () => {
-    const s = createState(SITUATIONS[0].layout(0));
+    const s = createState(PRACTICE_LAYOUTS[0](0));
     for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
     let startX = 0;
     let startY = 0;
@@ -148,31 +146,15 @@ test('an older tune without hold values still loads', () => {
   expect(loaded?.freeDamping).toBe(0.12);
 });
 
-test('a recorded tune replays to the same hash', () => {
-  setTune({ mouseBall: 1.5 });
-  const s = createState({ ball: [210, 85], rods: { 5: 55 } });
-  const inputs = [];
-  for (let i = 0; i < 30; i++) {
-    const input = holdRod(5, 0, 3000);
-    step(s, input);
-    inputs.push(input);
-  }
-  const recording = {
-    format: 'pilkarzyk-replay' as const,
-    physics: PHYSICS_VERSION,
-    tickRate: 240,
-    start: Array.from(createState({ ball: [210, 85], rods: { 5: 55 } })),
-    inputs: inputs.map((input) => {
-      const packed: number[] = [];
-      for (let i = 0; i < input.length; i++) if (input[i] !== 0) packed.push(i, input[i]);
-      return packed;
-    }),
-    finalHash: '',
-    tune: { ...getTune() },
+test('the same tune and inputs give the same hash', () => {
+  const play = () => {
+    setTune({ mouseBall: 1.5 });
+    const s = createState({ ball: [210, 85], rods: { 5: 55 } });
+    for (let i = 0; i < 30; i++) step(s, holdRod(5, 0, 3000));
+    return hashState(s);
   };
+  const first = play();
   resetTune();
-  const first = runReplay({ ...recording, finalHash: 'x' });
-  const second = runReplay({ ...recording, finalHash: first.finalHash });
-  expect(second.matches).toBe(true);
-  expect(getTune().mouseBall).toBe(1);
+  expect(play()).toBe(first);
+  expect(getTune().mouseBall).toBe(1.5);
 });

@@ -1,4 +1,5 @@
 import {
+  attackSign,
   createInput,
   FIELD_HALF_Y,
   I,
@@ -7,6 +8,7 @@ import {
   RODS,
   rodBase,
   SLIDE_INPUT_ONE,
+  type Layout,
   type SimState,
   S,
   type Team,
@@ -51,6 +53,29 @@ export const holdRod = (rod: number, spin = 0, slide = 0): TickInput => {
 
 export const ballX = (s: SimState) => toMm(s[S.ballX]);
 export const ballY = (s: SimState) => toMm(s[S.ballY]);
+
+/** Ball centre this far in front of a rod sits just clear of a vertical foot. */
+const IN_FRONT = 27;
+
+function onRod(team: Team, slot: number, ballY: number, offsets: readonly number[]): Layout {
+  const sign = attackSign(team);
+  const rods: Record<number, number> = {};
+  offsets.forEach((y, i) => {
+    rods[TEAM_RODS[team][i]] = sign * y;
+  });
+  return {
+    ball: [RODS[TEAM_RODS[team][slot]].x + sign * IN_FRONT, sign * ballY],
+    rods,
+  };
+}
+
+/** Older practice starts, kept so locked hashes and wild runs stay the same. */
+export const PRACTICE_LAYOUTS: readonly ((team: Team) => Layout)[] = [
+  (team) => onRod(team, 3, 55, [0, 0, 0, 55]),
+  (team) => onRod(team, 2, 55, [0, 0, 55, 55]),
+  (team) => onRod(team, 1, 60, [0, -60, 0, 0]),
+  () => ({ ball: [0, 0] }),
+];
 
 const OPPONENT_PERIOD = 480;
 

@@ -1,7 +1,7 @@
 # pilkarzyk
 
 A competitive table football game for the browser. This is the first playable
-prototype: one player with practice features.
+prototype: one player against a still table.
 
 ## Run it
 
@@ -49,7 +49,7 @@ capped at 10 m/s.
 | Folder | What it holds |
 | --- | --- |
 | `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and in Bun |
-| `src/client` | three.js view, input, controls, practice features |
+| `src/client` | three.js view, input and controls |
 | `src/server` | Bun server that serves the page |
 
 **Ticks.** The simulation advances at 240 Hz from the previous state and one
@@ -69,8 +69,7 @@ further than the distance at which the ball could touch a moving foot, a wall or
 to, so a flick is the same on a 60 Hz and a 240 Hz display. A held rod turns as far
 as the mouse asked in that tick, so the foot keeps up with the mouse.
 
-**Replays.** A recording is a start state, the inputs of each tick and the final state's
-hash. Tests replay those recordings. Raise `PHYSICS_VERSION` when a change alters results.
+**Hashes.** Tests lock the simulation with hashes of finished runs. Raise `PHYSICS_VERSION` when a change alters results.
 
 ## Room for online play
 

@@ -20,14 +20,13 @@ import {
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
   SPIN_INPUT_SHIFT,
-  SITUATIONS,
   step,
   type SimState,
   TICK_RATE,
   toMm,
   toUnits,
 } from '../src/core/index.ts';
-import { ballX, ballY, holdRod, random, wildInputs } from './helpers.ts';
+import { ballX, ballY, holdRod, PRACTICE_LAYOUTS, random, wildInputs } from './helpers.ts';
 
 function shoot(s: SimState, vx: number, vy: number): void {
   s[S.ballVX] = toUnits(vx);
@@ -173,7 +172,7 @@ describe('ball and figures', () => {
   test('a harder flick shoots harder', () => {
     let last = 0;
     for (const spin of [1200, 1800, 2700, 4000]) {
-      const s = createState(SITUATIONS[0].layout(0));
+      const s = createState(PRACTICE_LAYOUTS[0](0));
       for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
       for (let i = 0; i < 100; i++) step(s, holdRod(5, spin));
       expect(s[S.shotSpeed]).toBeGreaterThan(last);
@@ -265,7 +264,7 @@ describe('ball and figures', () => {
   });
 
   test('a flick sends the ball at the speed of the foot', () => {
-    const s = createState(SITUATIONS[0].layout(0));
+    const s = createState(PRACTICE_LAYOUTS[0](0));
     for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
     for (let i = 0; i < 100; i++) step(s, holdRod(5, 1800));
     expect(s[S.shotCount]).toBeGreaterThan(0);
@@ -276,7 +275,7 @@ describe('ball and figures', () => {
   });
 
   test('sliding while shooting gives the ball sideways speed', () => {
-    const s = createState(SITUATIONS[0].layout(0));
+    const s = createState(PRACTICE_LAYOUTS[0](0));
     const slide = 400;
     for (let i = 0; i < 2; i++) step(s, holdRod(5, 0, slide));
     for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, slide));
@@ -349,7 +348,7 @@ describe('ball and figures', () => {
     let ticks = 0;
     let squeezed = 0;
     for (let seed = 1; seed <= 40; seed++) {
-      const s = createState(SITUATIONS[seed % SITUATIONS.length].layout((seed % 2) as 0 | 1));
+      const s = createState(PRACTICE_LAYOUTS[seed % PRACTICE_LAYOUTS.length]((seed % 2) as 0 | 1));
       const inputs = wildInputs(seed);
       const respawn = random(seed);
       for (let i = 0; i < 5000; i++) {

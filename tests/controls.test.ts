@@ -5,15 +5,13 @@ import { parseSettings } from '../src/client/settings.ts';
 import {
   createInput,
   createState,
+  hashState,
   I,
   LEG_LENGTH,
   R,
   RAD_PER_UNIT,
-  Recorder,
   rodBase,
-  runReplay,
   S,
-  SITUATIONS,
   SLIDE_MAX,
   type SimState,
   SPIN_INPUT_SHIFT,
@@ -33,12 +31,10 @@ const up = (code: string): InputEvent => ({ t: 0, type: 'key', code, down: false
 const move = (dx: number, dy = 0): InputEvent => ({ t: 0, type: 'move', dx, dy });
 
 /** The controls wired to a simulation, one call of tick() per simulated tick. */
-function setUp(team: Team = 0, situation = 3) {
+function setUp(team: Team = 0) {
   const controls = new RodControls();
-  const s: SimState = createState(SITUATIONS[situation].layout(team));
+  const s: SimState = createState({ ball: [0, 0] });
   const input = createInput();
-  const recorder = new Recorder();
-  recorder.begin(s);
   const tick = (...events: InputEvent[]) => {
     for (const event of events) controls.handle(event);
     input.fill(0);
@@ -52,14 +48,13 @@ function setUp(team: Team = 0, situation = 3) {
       input,
     );
     step(s, input);
-    recorder.push(input, s);
   };
   const run = (ticks: number, ...events: InputEvent[]) => {
     for (let i = 0; i < ticks; i++) tick(...events);
   };
   const command = (slot: number, field: number) => input[TEAM_RODS[team][slot] * I.size + field];
   const rod = (slot: number, field: number) => s[rodBase(TEAM_RODS[team][slot]) + field];
-  return { controls, s, recorder, tick, run, command, rod };
+  return { controls, s, tick, run, command, rod };
 }
 
 describe('picked rod', () => {
@@ -214,14 +209,19 @@ describe('Shift', () => {
     expect(command(ATTACK, I.spin)).toBeGreaterThan(command(MIDFIELD, I.spin));
   });
 
-  test('a shot with both rods flicked together replays exactly', () => {
+  test('a shot with both rods flicked together repeats exactly', () => {
     for (const team of [0, 1] as const) {
-      const { s, recorder, run } = setUp(team, 1);
-      run(8, down('ShiftLeft'), move(20));
-      run(10, move(200));
-      run(300);
-      expect(s[S.shotCount]).toBeGreaterThan(0);
-      expect(runReplay(recorder.lastShot()!).matches).toBe(true);
+      const play = () => {
+        const run = setUp(team);
+        run.run(8, down('ShiftLeft'), move(20));
+        run.run(10, move(200));
+        run.run(300);
+        return run.s;
+      };
+      const first = play();
+      const second = play();
+      expect(first[S.shotCount]).toBeGreaterThan(0);
+      expect(hashState(second)).toBe(hashState(first));
     }
   });
 });
@@ -263,7 +263,6 @@ describe('saved settings', () => {
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
     expect(defaults.sensitivity).toBe(0.15);
-    expect(defaults.situation).toBe(0);
     for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }

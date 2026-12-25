@@ -1,6 +1,6 @@
 import { PI } from './math.ts';
 
-/** Bump whenever a change alters simulation results; old replays are then refused. */
+/** Bump whenever a change alters simulation results. */
 export const PHYSICS_VERSION = 28;
 
 export const TICK_RATE = 240;
