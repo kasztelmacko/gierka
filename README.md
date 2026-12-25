@@ -36,7 +36,9 @@ the contact direction and the relative speed set the impulse, and the ball then
 rolls on its own. A gentle touch stays soft and can slide along the figure.
 A harder hit bounces more. Friction follows the normal impulse, so a graze is
 not treated as a kick. A hit on the side, the corner, or the front can all send
-the ball away. Holding the figure against the ball does not drag it along. A rod can
+the ball away. A held handle resists that hit, and a free handle can slide and turn
+from it. The row mass stays the same in both cases. Holding the figure against the
+ball does not drag it along. A rod can
 turn a full 360 degrees in one swing, including past the top. A wall takes a
 little speed off the ball.
 
@@ -88,6 +90,6 @@ slide, spin and hold for each rod. The simulation takes a separate slide and spi
 every rod in the same tick, so holding Shift can move two rods together.
 
 Input addresses rods rather than players, so up to four players can each send the
-commands of the rods they own. The state is small (55 integers), cheap to copy and
+commands of the rods they own. The state is small (63 integers), cheap to copy and
 hashable, which is what a server-authoritative game with rollback needs. The server
 already runs the same core. None of the networking exists yet.

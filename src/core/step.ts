@@ -14,16 +14,25 @@ import {
   FOOT_FRICTION,
   FOOT_SOFT_MOUSE_MM,
   FOOT_SOFT_SPEED,
+  BALL_MASS,
   FOOT_HALF_THICKNESS,
+  FREE_DAMPING,
+  FREE_SLIDE_RESIST,
+  FREE_SPIN_RESIST,
   GOAL_BACK_BOUNCE,
   GOAL_DRAG,
   GOAL_PAUSE_TICKS,
+  HELD_DAMPING,
+  HELD_SLIDE_RESIST,
+  HELD_SPIN_RESIST,
   LEG_LENGTH,
   PIN_NORMAL,
   RAD_PER_UNIT,
   RODS,
   ROD_COUNT,
+  ROD_INERTIA,
   ROD_LEVEL_SPIN,
+  ROD_MASS,
   ROD_MAX_ANGLE,
   ROD_MAX_SPIN,
   ROLL_DRAG,
@@ -66,6 +75,9 @@ const poseY = new Float64Array(ROD_COUNT);
 const poseA = new Float64Array(ROD_COUNT);
 const moveY = new Float64Array(ROD_COUNT);
 const moveA = new Float64Array(ROD_COUNT);
+const commandY = new Float64Array(ROD_COUNT);
+const commandA = new Float64Array(ROD_COUNT);
+const heldRod = new Uint8Array(ROD_COUNT);
 /** Soft contacts already given their impulse this tick, so later passes do not stack it. */
 const softHit = new Uint8Array(ROD_COUNT * 8);
 /** When set, only this rod, and optionally one figure, can touch the ball. */
@@ -79,27 +91,42 @@ function figureInScope(rod: number, i: number): boolean {
   return rod === scopeRod && (scopeFigure < 0 || i === scopeFigure);
 }
 
+function resist(held: boolean, slide: boolean): number {
+  if (held) return slide ? HELD_SLIDE_RESIST : HELD_SPIN_RESIST;
+  return slide ? FREE_SLIDE_RESIST : FREE_SPIN_RESIST;
+}
+
+function damping(held: boolean): number {
+  return held ? HELD_DAMPING : FREE_DAMPING;
+}
+
 function moveRods(s: SimState, input: TickInput): void {
   for (let rod = 0; rod < ROD_COUNT; rod++) {
     const b = rodBase(rod);
     const c = rod * I.size;
+    const held = input[c + I.hold] !== 0;
+    const wasHeld = s[b + R.held] !== 0;
+    heldRod[rod] = held ? 1 : 0;
 
     const angle = s[b + R.angle];
     let target = s[b + R.target];
-    // A held rod turns as far as the mouse asked this tick, so left and right stay 1:1.
-    let follow = 1;
-    if (input[c + I.hold] !== 0) {
+    let spin = s[b + R.spin];
+    if (held) {
       target += input[c + I.spin] * SPIN_INPUT_SHIFT;
-    } else if (Math.abs(target - angle) <= ROD_LEVEL_SPIN) {
+      let command = clamp(target - angle, -ROD_MAX_SPIN, ROD_MAX_SPIN);
+      if (command === 0) command = target - angle;
+      commandA[rod] = command * RAD_PER_UNIT;
+      // A grab keeps part of the free spin, then the hand sets the turn.
+      spin = wasHeld ? command : round(spin * (1 - HELD_SPIN_RESIST) + command);
+    } else {
+      commandA[rod] = 0;
       const nearest = round(angle / TURN) * TURN;
-      target = angle - clamp(angle - nearest, -ROD_LEVEL_SPIN, ROD_LEVEL_SPIN);
+      const pull = clamp(nearest - angle, -ROD_LEVEL_SPIN, ROD_LEVEL_SPIN);
+      spin = round((spin + pull) * (1 - FREE_DAMPING));
+      target = angle + spin;
     }
-    // Else the rod was let go short of the mouse target and first finishes that turn.
-    let spin = clamp(round((target - angle) * follow), -ROD_MAX_SPIN, ROD_MAX_SPIN);
-    // Rounding would otherwise stop the rod a unit or two short.
-    if (spin === 0) spin = target - angle;
+    spin = clamp(spin, -ROD_MAX_SPIN, ROD_MAX_SPIN);
     let next = angle + spin;
-    // Keep the stored angle within two turns, without changing the pose.
     if (next > ROD_MAX_ANGLE || next < -ROD_MAX_ANGLE) {
       const shift = next > 0 ? -TURN : TURN;
       next += shift;
@@ -111,19 +138,70 @@ function moveRods(s: SimState, input: TickInput): void {
     s[b + R.angle] = next;
     s[b + R.spin] = spin;
 
-    const wanted =
-      (clamp(input[c + I.slide], -SLIDE_INPUT_ONE, SLIDE_INPUT_ONE) / SLIDE_INPUT_ONE) *
-      SLIDE_MAX;
     const y = toMm(s[b + R.y]);
-    // A rod slides at the speed it is asked for, so it follows the mouse closely.
     const { travel } = RODS[rod];
-    const nextY = clamp(y + wanted, -travel, travel);
-    const vy = nextY - y;
+    let vy = toMm(s[b + R.vy]);
+    const slide = clamp(input[c + I.slide], -SLIDE_INPUT_ONE, SLIDE_INPUT_ONE);
+    if (held || slide !== 0) {
+      const wanted = (slide / SLIDE_INPUT_ONE) * SLIDE_MAX;
+      commandY[rod] = wanted;
+      vy = held && !wasHeld ? vy * (1 - HELD_SLIDE_RESIST) + wanted : wanted;
+    } else {
+      commandY[rod] = 0;
+      vy *= 1 - FREE_DAMPING;
+    }
+    const nextY = clamp(y + vy, -travel, travel);
+    vy = nextY - y;
     poseY[rod] = y;
     moveY[rod] = vy;
     s[b + R.y] = toUnits(nextY);
     s[b + R.vy] = nextY === travel || nextY === -travel ? 0 : toUnits(vy);
+    s[b + R.held] = held ? 1 : 0;
   }
+}
+
+/** Writes the pose and velocity the collision left on each rod. */
+function storeRods(s: SimState): void {
+  for (let rod = 0; rod < ROD_COUNT; rod++) {
+    const b = rodBase(rod);
+    const { travel } = RODS[rod];
+    const y = clamp(poseY[rod] + moveY[rod], -travel, travel);
+    s[b + R.y] = toUnits(y);
+    s[b + R.vy] = y === travel || y === -travel ? 0 : toUnits(moveY[rod]);
+    let angle = round((poseA[rod] + moveA[rod]) / RAD_PER_UNIT);
+    if (angle > ROD_MAX_ANGLE || angle < -ROD_MAX_ANGLE) angle += angle > 0 ? -TURN : TURN;
+    s[b + R.angle] = angle;
+    s[b + R.spin] = round(moveA[rod] / RAD_PER_UNIT);
+  }
+}
+
+/** Shares a contact impulse with the whole rod, then applies hold resistance. */
+function pushRod(rod: number, j: number, ny: number, lever: number, t: number): void {
+  const held = heldRod[rod] !== 0;
+  const nowY = poseY[rod] + moveY[rod] * t;
+  const nowA = poseA[rod] + moveA[rod] * t;
+  moveY[rod] -= (j * ny) / ROD_MASS;
+  moveA[rod] -= (j * lever) / ROD_INERTIA;
+  const slideKeep = 1 - resist(held, true);
+  const spinKeep = 1 - resist(held, false);
+  const damp = 1 - damping(held) * 0.35;
+  if (held) {
+    moveY[rod] = commandY[rod] + (moveY[rod] - commandY[rod]) * slideKeep * damp;
+    moveA[rod] = commandA[rod] + (moveA[rod] - commandA[rod]) * spinKeep * damp;
+  } else {
+    moveY[rod] *= (1 - FREE_SLIDE_RESIST) * damp;
+    moveA[rod] *= (1 - FREE_SPIN_RESIST) * damp;
+  }
+  const left = 1 - t;
+  const { travel } = RODS[rod];
+  let endY = nowY + moveY[rod] * left;
+  if (endY > travel || endY < -travel) {
+    endY = endY > travel ? travel : -travel;
+    moveY[rod] = left > 1e-6 ? (endY - nowY) / left : 0;
+  }
+  // Keep pose + move * t equal to the pose at the contact.
+  poseY[rod] = nowY - moveY[rod] * t;
+  poseA[rod] = nowA - moveA[rod] * t;
 }
 
 /** Stops a rod at the pose it has at time t of this tick. */
@@ -228,9 +306,13 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
     const id = rod * 8 + i;
     if (closing > soft || !softHit[id]) {
       if (closing <= soft) softHit[id] = 1;
+      const lever = contact.spinX * nx + contact.spinZ * nz;
+      const invRod = (ny * ny) / ROD_MASS + (lever * lever) / ROD_INERTIA;
       push = footPush(closing);
-      ball.vx += push * nx;
-      ball.vy += push * ny;
+      const j = push / (1 / BALL_MASS + invRod);
+      ball.vx += (j / BALL_MASS) * nx;
+      ball.vy += (j / BALL_MASS) * ny;
+      pushRod(rod, j, ny, lever, t);
       recordShot(s, rod, sqrt(ball.vx * ball.vx + ball.vy * ball.vy), moveA[rod]);
     }
   }
@@ -249,6 +331,8 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
       const grip = Math.min(slip, FOOT_FRICTION * push);
       ball.vx -= (grip * tx) / slip;
       ball.vy -= (grip * ty) / slip;
+      const leverT = contact.spinX * tx + contact.spinZ * tz;
+      pushRod(rod, -grip, ty / slip, leverT, t);
     }
   }
   if (contact.gap < 0) {
@@ -413,6 +497,7 @@ function moveBall(s: SimState): void {
     ball.vy *= slower;
   }
 
+  storeRods(s);
   s[S.ballX] = toUnits(ball.x);
   s[S.ballY] = toUnits(ball.y);
   let vx = ball.vx;

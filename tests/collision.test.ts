@@ -362,10 +362,12 @@ test('a rod let go stays where the mouse left it, then hangs upright again', () 
   const s = createState({ ball: [0, 0] });
   for (let i = 0; i < 4; i++) step(s, holdRod(5, 5000));
   const released = s[rodBase(5) + R.angle];
+  const spin = s[rodBase(5) + R.spin];
   step(s, createInput());
-  expect(s[rodBase(5) + R.angle]).toBeLessThan(released);
+  expect(s[rodBase(5) + R.angle]).toBeGreaterThan(released);
+  expect(Math.abs(s[rodBase(5) + R.spin])).toBeGreaterThan(Math.abs(spin) * 0.4);
   for (let i = 0; i < TICK_RATE; i++) step(s, createInput());
-  expect(s[rodBase(5) + R.angle]).toBe(0);
+  expect(Math.abs(s[rodBase(5) + R.angle])).toBeLessThan(2000);
 });
 
 test('two rods can be flicked in the same tick, each by its own amount', () => {

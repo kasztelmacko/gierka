@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 21;
+export const PHYSICS_VERSION = 22;
 
 export const TICK_RATE = 240;
 
@@ -122,6 +122,23 @@ export const FOOT_SOFT_MOUSE_MM = 0.15;
 export const FOOT_FRICTION = 0.4;
 /** Smallest horizontal share used when pushing an overlapping ball out of a figure. */
 export const PIN_NORMAL = 0.45;
+
+/**
+ * Row mass and inertia. These stay the same whether the handle is held or free.
+ * Ball mass is 1. Lengths are mm, so inertia is mass times mm squared.
+ */
+export const BALL_MASS = 1;
+export const ROD_MASS = 14;
+export const ROD_INERTIA = 14 * 70 * 70;
+
+/** Held handle: high resistance to slide and turn, and firm damping. */
+export const HELD_SLIDE_RESIST = 0.92;
+export const HELD_SPIN_RESIST = 0.92;
+export const HELD_DAMPING = 0.55;
+/** Free handle: low resistance, so a hit can slide and turn the row. */
+export const FREE_SLIDE_RESIST = 0.08;
+export const FREE_SPIN_RESIST = 0.06;
+export const FREE_DAMPING = 0.12;
 
 export const SHOT_MIN_SPEED = perTick(1500);
 export const SHOT_MERGE_TICKS = 30;

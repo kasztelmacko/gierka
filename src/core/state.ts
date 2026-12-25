@@ -36,7 +36,7 @@ export const S = {
   rods: 15,
 } as const;
 
-export const R = { y: 0, vy: 1, angle: 2, target: 3, spin: 4, size: 5 } as const;
+export const R = { y: 0, vy: 1, angle: 2, target: 3, spin: 4, held: 5, size: 6 } as const;
 
 export const STATE_SIZE = S.rods + ROD_COUNT * R.size;
 
@@ -76,6 +76,7 @@ export function isValidState(values: ArrayLike<number>): boolean {
     if (Math.abs(values[b + R.y]) > toUnits(RODS[rod].travel)) return false;
     if (Math.abs(values[b + R.angle]) > ROD_MAX_ANGLE) return false;
     if (Math.abs(values[b + R.target]) > ROD_MAX_ANGLE) return false;
+    if (values[b + R.held] !== 0 && values[b + R.held] !== 1) return false;
   }
   return true;
 }
