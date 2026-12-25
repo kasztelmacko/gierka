@@ -21,6 +21,7 @@ import {
   GOAL_BACK_BOUNCE,
   GOAL_DRAG,
   GOAL_PAUSE_TICKS,
+  MAX_SCORE,
   LEG_LENGTH,
   PIN_NORMAL,
   RAD_PER_UNIT,
@@ -678,12 +679,17 @@ function updateGoal(s: SimState): void {
       s[S.ballWX] = 0;
       s[S.ballWY] = 0;
       s[S.ballWZ] = 0;
+      if (s[S.score_team_1] >= MAX_SCORE || s[S.score_team_2] >= MAX_SCORE) {
+        s[S.score_team_1] = 0;
+        s[S.score_team_2] = 0;
+      }
     }
     return;
   }
   const x = toMm(s[S.ballX]);
   if (Math.abs(x) <= FIELD_HALF_X + BALL_R) return;
-  s[x > 0 ? S.score_team_1 : S.score_team_2]++;
+  const score = x > 0 ? S.score_team_1 : S.score_team_2;
+  if (s[score] < MAX_SCORE) s[score]++;
   s[S.goalTimer] = GOAL_PAUSE_TICKS;
 }
 

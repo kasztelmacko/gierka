@@ -286,6 +286,7 @@ window.addEventListener('blur', () => {
 function frame(): void {
   const alpha = game.advance(performance.now());
   scene.setHeld(controls.held(), game.state);
+  scene.setScore(game.state[S.score_team_1], game.state[S.score_team_2]);
   scene.render(game.before, game.state, alpha);
   requestAnimationFrame(frame);
 }
