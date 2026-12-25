@@ -25,7 +25,7 @@ export function wildInputs(seed: number): () => TickInput {
   const input = createInput();
   return () => {
     for (let c = 0; c < INPUT_SIZE; c += I.size) {
-      if (next() < 0.05) input[c + I.slide] = Math.floor(next() * 201) - 100;
+      if (next() < 0.05) input[c + I.slide] = Math.floor(next() * 20001) - 10000;
       if (next() < 0.1) input[c + I.spin] = Math.floor((next() - 0.5) ** 3 * 60000);
       if (next() < 0.02) input[c + I.hold] = next() < 0.8 ? 1 : 0;
     }

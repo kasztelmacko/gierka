@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 6;
+export const PHYSICS_VERSION = 24;
 
 export const TICK_RATE = 240;
 
@@ -79,15 +79,12 @@ export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);
 
 /** Rods may turn past the top. The stored angle is wrapped back within two turns. */
 export const ROD_MAX_ANGLE = 2 * TURN;
-/** Share of the remaining distance to the mouse target covered each tick. Smooths mouse polling. */
-export const ROD_FOLLOW = 0.4;
-/** About 144 rad/s, a 12 m/s foot. */
-export const ROD_MAX_SPIN = Math.floor((0.6 / (2 * PI)) * TURN);
-/** How fast a rod nobody holds swings back to vertical, about 12 rad/s. */
-export const ROD_LEVEL_SPIN = Math.floor((0.05 / (2 * PI)) * TURN);
-
-export const SLIDE_INPUT_ONE = 100;
-export const SLIDE_MAX = perTick(1000);
+/** Foot speed at the ball's top speed, so a flick is not cut short of it. */
+export const ROD_MAX_SPIN = Math.floor((BALL_MAX_SPEED / LEG_LENGTH / (2 * PI)) * TURN);
+/** Slide commands are this many steps up to full speed, so a slow pass stays precise. */
+export const SLIDE_INPUT_ONE = 10000;
+/** A row can slide as fast as the ball is allowed to go. */
+export const SLIDE_MAX = BALL_MAX_SPEED;
 
 export const ROLL_FRICTION = perTick2(130);
 export const ROLL_DRAG = 0.25 / TICK_RATE;
@@ -103,14 +100,48 @@ export const WALL_BOUNCE = 0.7;
 export const WALL_SPEED_KEEP = 0.94;
 /** The back of the goal catches the ball, so a goal does not roll out again. */
 export const GOAL_BACK_BOUNCE = 0.05;
-export const FOOT_BOUNCE = 0.35;
-/** Below this approach speed a foot traps the ball instead of bouncing it. */
-export const TRAP_SPEED = perTick(200);
-/** Share of the foot's sideways speed the ball picks up, and its friction limit. */
-export const FOOT_GRIP = 0.4;
-export const FOOT_FRICTION = 0.3;
-/** Contacts steeper than this (horizontal part of the normal) pin the ball. */
+export const FOOT_BOUNCE = 0.08;
+/**
+ * Closing speed below which a foot contact does not bounce, in mm/tick.
+ * Gentle touches then match the contact instead of leaving faster than it.
+ */
+export const FOOT_BOUNCE_START = perTick(1200);
+/** Closing speed at which a foot contact reaches full bounce, in mm/tick. */
+export const FOOT_BOUNCE_FULL = perTick(3000);
+/**
+ * Closing speed, at the default mouse-to-ball of 0.15 mm, below which a contact
+ * stays soft. The limit scales with the mouse-to-ball setting.
+ */
+export const FOOT_SOFT_SPEED = perTick(600);
+/** Mouse-to-ball value those foot speeds are calibrated for, in mm per count. */
+export const FOOT_SOFT_MOUSE_MM = 0.15;
+/** Coulomb friction limit as a share of the normal impulse. */
+export const FOOT_FRICTION = 0.4;
+/** Smallest horizontal share used when pushing an overlapping ball out of a figure. */
 export const PIN_NORMAL = 0.45;
+
+/**
+ * Row mass and inertia. These stay the same whether the handle is held or free.
+ * Ball mass is 1. Lengths are mm, so inertia is mass times mm squared.
+ */
+export const BALL_MASS = 1;
+/** Solid sphere. */
+export const BALL_INERTIA = (2 / 5) * BALL_MASS * BALL_R * BALL_R;
+export const ROD_MASS = 14;
+/**
+ * Shaft and handles sit on the axis, so they add little to the turn.
+ * The figures hang off the axis, with their mass spread along the leg.
+ */
+export const ROD_INERTIA = 10 * 8 * 8 + (4 * LEG_LENGTH * LEG_LENGTH) / 3;
+
+/** Held handle: high resistance to slide and turn, and firm damping. */
+export const HELD_SLIDE_RESIST = 0.92;
+export const HELD_SPIN_RESIST = 0.92;
+export const HELD_DAMPING = 0.55;
+/** Free handle: low resistance, so a hit can slide and turn the row. */
+export const FREE_SLIDE_RESIST = 0.08;
+export const FREE_SPIN_RESIST = 0.06;
+export const FREE_DAMPING = 0.12;
 
 export const SHOT_MIN_SPEED = perTick(1500);
 export const SHOT_MERGE_TICKS = 30;

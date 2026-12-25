@@ -8,11 +8,11 @@ import { ROD_COUNT, SLIDE_INPUT_ONE } from './constants.ts';
 export type TickInput = Int16Array;
 
 export const I = {
-  /** -100..100, share of full slide speed towards +y. */
+  /** Share of full slide speed towards +y, in steps of 1/SLIDE_INPUT_ONE. */
   slide: 0,
   /** Rod rotation this tick, 1/65536 turn. Positive swings the feet towards +x. */
   spin: 1,
-  /** 1 while the rod is held. A free rod swings back to vertical. */
+  /** 1 while the rod is held. A free rod keeps the motion a hit gave it. */
   hold: 2,
   size: 3,
 } as const;

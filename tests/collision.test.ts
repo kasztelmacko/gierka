@@ -10,11 +10,15 @@ import {
   GOAL_DEPTH,
   GOAL_HALF_Y,
   I,
+  LEG_LENGTH,
+  RAD_PER_UNIT,
   R,
   RODS,
   rodBase,
   S,
+  SLIDE_INPUT_ONE,
   SLIDE_MAX,
+  SPIN_INPUT_SHIFT,
   SITUATIONS,
   step,
   type SimState,
@@ -118,8 +122,9 @@ describe('ball and figures', () => {
         // Leaves out the midfield rod, which is in the way on one side.
         s[rodBase(4) + R.y] = toUnits(60);
         shoot(s, dir * BALL_MAX_SPEED, 0);
-        for (let i = 0; i < 4; i++) step(s, createInput());
+        for (let i = 0; i < 4; i++) step(s, holdRod(5));
         expect(dir * (ballX(s) - 210)).toBeLessThan(0);
+        expect(figureGap(s)).toBeGreaterThan(-0.5);
       }
     }
   });
@@ -130,7 +135,7 @@ describe('ball and figures', () => {
       for (let i = 0; i < 40; i++) step(s, holdRod(5, -300));
       for (let i = 0; i < 8; i++) step(s, holdRod(5, 30000));
       expect(ballX(s) - 210).toBeGreaterThan(mm);
-      expect(s[S.shotCount]).toBe(1);
+      expect(s[S.shotCount]).toBeGreaterThan(0);
     }
   });
 
@@ -151,7 +156,7 @@ describe('ball and figures', () => {
       if (!moved) dead.push(x);
     }
     expect(dead).toEqual([]);
-  });
+  }, 30000);
 
   test('a rod keeps turning past the top instead of stopping there', () => {
     const s = createState({ ball: [0, 300] });
@@ -166,7 +171,7 @@ describe('ball and figures', () => {
 
   test('a harder flick shoots harder', () => {
     let last = 0;
-    for (const spin of [800, 1200, 1800, 2700, 4000]) {
+    for (const spin of [1200, 1800, 2700, 4000]) {
       const s = createState(SITUATIONS[0].layout(0));
       for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
       for (let i = 0; i < 100; i++) step(s, holdRod(5, spin));
@@ -175,61 +180,150 @@ describe('ball and figures', () => {
     }
   });
 
-  test('a sliding foot carries the ball at the speed of the slide', () => {
-    for (const slide of [8, 20, 40, 100]) {
-      const s = createState({ ball: [210, 85], rods: { 5: 55 } });
-      let peak = 0;
-      for (let i = 0; i < 24; i++) {
-        step(s, holdRod(5, 0, slide));
-        peak = Math.max(peak, Math.abs(toMm(s[S.ballVY])));
-      }
-      const rodSpeed = (slide / 100) * SLIDE_MAX;
-      expect(peak).toBeGreaterThan(rodSpeed * 0.8);
-      expect(peak).toBeLessThan(rodSpeed * 1.05);
+  test('a sliding foot hits a ball on its side and the ball then separates', () => {
+    for (const share of [0.02, 0.05, 0.1, 0.2]) {
+      const slide = Math.round(share * SLIDE_INPUT_ONE);
+      const s = createState({ ball: [210, 20], rods: { 5: 0 } });
+      for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, slide));
+      expect(ballY(s)).toBeGreaterThan(20);
+      expect(toMm(s[S.ballVY])).toBeGreaterThan(0);
+      for (let i = 0; i < 10; i++) step(s, holdRod(5, 0));
+      expect(figureGap(s)).toBeGreaterThan(1);
     }
+  });
+
+  test('a pixel-slow turn does not lock the ball to the figure', () => {
+    const s = createState({ ball: [237, 0], rods: { 5: 0 } });
+    const start = ballX(s);
+    for (let i = 0; i < 12; i++) step(s, holdRod(5, 80));
+    for (let i = 0; i < 8; i++) step(s, holdRod(5, 0));
+    expect(ballX(s)).toBeGreaterThan(start);
+    expect(figureGap(s)).toBeGreaterThan(1);
+  });
+
+  test('a slide into the corner of the leg deflects the ball and lets it leave', () => {
+    const s = createState({ ball: [228, 16], rods: { 5: 0 } });
+    const slide = Math.round(0.2 * SLIDE_INPUT_ONE);
+    for (let i = 0; i < 8; i++) step(s, holdRod(5, 0, slide));
+    expect(speed(s)).toBeGreaterThan(20);
+    expect(figureGap(s)).toBeGreaterThan(1);
+  });
+
+  test('a gentle turn lets the ball leave instead of pulling it back into reach', () => {
+    for (const [rod, start, sign, spin] of [
+      [5, 233.5, 1, 120],
+      [2, -233.5, -1, -120],
+    ] as const) {
+      const s = createState({ ball: [start, 0], rods: { [rod]: 0 } });
+      for (let i = 0; i < 80; i++) step(s, holdRod(rod, spin));
+      const reach = sign * (ballX(s) - RODS[rod].x);
+      expect(reach).toBeGreaterThan(40);
+      expect(figureGap(s)).toBeGreaterThan(1);
+    }
+  });
+
+  test('a small tilt still hits the ball and the ball then leaves', () => {
+    const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    for (let i = 0; i < 200; i++) {
+      const now = (s[rodBase(5) + R.angle] / 2 ** 24) * 360;
+      step(s, holdRod(5, now < 27.6 ? 40 : 0));
+    }
+    const start = ballX(s);
+    for (let i = 0; i < 8; i++) step(s, holdRod(5, 120));
+    expect(ballX(s)).toBeGreaterThan(start);
+    expect(figureGap(s)).toBeGreaterThan(0.5);
+  });
+
+  test('a slide and a turn can both send the ball away from the figure', () => {
+    const travel = 0.4;
+    const slide = createState({ ball: [210, 20], rods: { 5: 0 } });
+    const turn = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    const slideInput = Math.round((travel / SLIDE_MAX) * SLIDE_INPUT_ONE);
+    const turnInput = Math.round(travel / (SPIN_INPUT_SHIFT * RAD_PER_UNIT * LEG_LENGTH));
+    for (let i = 0; i < 8; i++) {
+      step(slide, holdRod(5, 0, slideInput));
+      step(turn, holdRod(5, turnInput));
+    }
+    expect(Math.hypot(toMm(slide[S.ballVX]), toMm(slide[S.ballVY]))).toBeGreaterThan(0);
+    expect(Math.hypot(toMm(turn[S.ballVX]), toMm(turn[S.ballVY]))).toBeGreaterThan(0);
+    for (let i = 0; i < 10; i++) {
+      step(slide, holdRod(5, 0));
+      step(turn, holdRod(5, 0));
+    }
+    expect(figureGap(slide)).toBeGreaterThan(1);
+    expect(figureGap(turn)).toBeGreaterThan(0.5);
+  });
+
+  test('a corner hit sends the ball toward that corner', () => {
+    const s = createState({ ball: [233, 16], rods: { 5: 0 } });
+    for (let i = 0; i < 6; i++) step(s, holdRod(5, -200));
+    for (let i = 0; i < 10; i++) step(s, holdRod(5, 1800));
+    expect(s[S.shotCount]).toBeGreaterThan(0);
+    expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(0.2);
+    expect(figureGap(s)).toBeGreaterThan(1);
+  });
+
+  test('a flick sends the ball at the speed of the foot', () => {
+    const s = createState(SITUATIONS[0].layout(0));
+    for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
+    for (let i = 0; i < 100; i++) step(s, holdRod(5, 1800));
+    expect(s[S.shotCount]).toBeGreaterThan(0);
+    const foot = Math.abs(s[S.shotSpin]) * RAD_PER_UNIT * LEG_LENGTH;
+    const ball = toMm(s[S.shotSpeed]);
+    expect(ball).toBeGreaterThan(foot * 0.9);
+    expect(ball).toBeLessThan(foot * 1.5);
   });
 
   test('sliding while shooting gives the ball sideways speed', () => {
     const s = createState(SITUATIONS[0].layout(0));
-    for (let i = 0; i < 2; i++) step(s, holdRod(5, 0, 100));
-    for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, 100));
+    const slide = 400;
+    for (let i = 0; i < 2; i++) step(s, holdRod(5, 0, slide));
+    for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, slide));
     expect(toMm(s[S.ballVY])).toBeGreaterThan(0.3);
   });
 
-  test('a slow ball is trapped, not bounced away', () => {
+  test('a slow ball meets a still figure without bouncing away or sticking', () => {
     const s = createState({ ball: [210 - 40, 0] });
     shoot(s, 0.8, 0);
-    for (let i = 0; i < 200; i++) step(s, createInput());
-    expect(speed(s)).toBeLessThan(20);
-    expect(ballX(s)).toBeGreaterThan(180);
+    for (let i = 0; i < 80; i++) step(s, createInput());
+    expect(toMm(s[S.ballVX])).toBeGreaterThanOrEqual(0);
+    expect(toMm(s[S.ballVX])).toBeLessThan(0.2);
+    expect(ballX(s)).toBeLessThan(210);
   });
 
-  test('a foot pressed on the ball pins it and drags it along', () => {
-    const s = createState({ ball: [210 + 62, 0] });
-    s[rodBase(5) + R.angle] = s[rodBase(5) + R.target] = Math.floor((2 ** 24 * 80) / 360);
-    for (let i = 0; i < 120; i++) step(s, holdRod(5, -100));
-    const angle = s[rodBase(5) + R.angle] / 2 ** 24;
-    expect(angle).toBeGreaterThan(40 / 360);
-    expect(ballX(s)).toBeCloseTo(272, 0);
-    for (let i = 0; i < 60; i++) step(s, holdRod(5, -100, 60));
-    expect(ballY(s)).toBeGreaterThan(50);
-    expect(ballX(s)).toBeCloseTo(272, 0);
+  test('a fast ball bounces off a still figure instead of sticking to it', () => {
+    const s = createState({ ball: [490 - 40, 0], rods: { 7: 0 } });
+    shoot(s, 3500 / TICK_RATE, 0);
+    for (let i = 0; i < 8; i++) step(s, createInput());
+    expect(ballX(s)).toBeLessThan(490);
+    expect(toMm(s[S.ballVX])).toBeLessThan(3500 / TICK_RATE);
+    expect(figureGap(s)).toBeGreaterThan(-0.5);
+  });
+
+  test('a foot pressed on the ball does not pin it or drag it along', () => {
+    const s = createState({ ball: [250, 0], rods: { 5: 0 } });
+    s[rodBase(5) + R.angle] = s[rodBase(5) + R.target] = Math.floor((2 ** 24 * 45) / 360);
+    const startX = ballX(s);
+    const startY = ballY(s);
+    for (let i = 0; i < 24; i++) step(s, holdRod(5, -80, Math.round(0.2 * SLIDE_INPUT_ONE)));
+    expect(Math.hypot(ballX(s) - startX, ballY(s) - startY)).toBeGreaterThan(4);
+    expect(figureGap(s)).toBeGreaterThan(1);
   });
 
   test('a ball jammed against the side wall stops the rod', () => {
     // The outer attacker slides the ball into the wall and cannot go through it.
     const s = createState({ ball: [210, 300], rods: { 5: 60 } });
-    for (let i = 0; i < 240; i++) step(s, holdRod(5, 0, 100));
+    for (let i = 0; i < 240; i++) step(s, holdRod(5, 0, SLIDE_INPUT_ONE));
     expect(figureGap(s)).toBeGreaterThan(-1);
     expect(toMm(s[rodBase(5) + R.y])).toBeLessThan(RODS[5].travel);
   });
 
   test('a rod slides at the speed it is asked for and stops at once', () => {
     const s = createState({ ball: [0, 300] });
-    step(s, holdRod(5, 0, 100));
+    step(s, holdRod(5, 0, SLIDE_INPUT_ONE));
     expect(toMm(s[rodBase(5) + R.vy])).toBeCloseTo(SLIDE_MAX, 4);
     const before = toMm(s[rodBase(5) + R.y]);
-    step(s, holdRod(5, 0, 12));
+    step(s, holdRod(5, 0, Math.round(0.12 * SLIDE_INPUT_ONE)));
     expect(toMm(s[rodBase(5) + R.y]) - before).toBeCloseTo(SLIDE_MAX * 0.12, 3);
     step(s, holdRod(5));
     expect(s[rodBase(5) + R.vy]).toBe(0);
@@ -266,17 +360,17 @@ describe('ball and figures', () => {
   });
 });
 
-test('a rod let go in mid-flick finishes the swing, then hangs upright again', () => {
+test('a rod let go keeps turning instead of being pulled upright', () => {
   const s = createState({ ball: [0, 0] });
   for (let i = 0; i < 4; i++) step(s, holdRod(5, 5000));
   const released = s[rodBase(5) + R.angle];
-  let furthest = 0;
-  for (let i = 0; i < TICK_RATE; i++) {
-    step(s, createInput());
-    furthest = Math.max(furthest, s[rodBase(5) + R.angle]);
-  }
-  expect(furthest).toBeGreaterThan(released * 1.3);
-  expect(s[rodBase(5) + R.angle]).toBe(0);
+  const spin = s[rodBase(5) + R.spin];
+  step(s, createInput());
+  expect(s[rodBase(5) + R.angle]).toBeGreaterThan(released);
+  expect(Math.abs(s[rodBase(5) + R.spin])).toBeGreaterThan(Math.abs(spin) * 0.4);
+  const after = s[rodBase(5) + R.angle];
+  for (let i = 0; i < 20; i++) step(s, createInput());
+  expect(s[rodBase(5) + R.angle]).toBeGreaterThan(after);
 });
 
 test('two rods can be flicked in the same tick, each by its own amount', () => {

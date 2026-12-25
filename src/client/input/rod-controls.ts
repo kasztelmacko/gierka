@@ -36,13 +36,6 @@ export interface SampleContext {
 const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 const SHIFT = ['ShiftLeft', 'ShiftRight'];
 
-export const KEY_HELP = [
-  ['1 2 3 4', 'pick keeper, defence, midfield, attack'],
-  ['Mouse up / down', 'slide the picked rod'],
-  ['Mouse left / right', 'turn the picked rod'],
-  ['Shift', 'hold: the previous rod moves along'],
-] as const;
-
 /** Collects the mouse counts meant for one rod and hands them out as whole units. */
 class Accumulator {
   private counts = 0;
@@ -85,7 +78,7 @@ class Accumulator {
  * Turns keys and mouse movement into rod commands. The rod picked last with 1 to 4
  * slides with the mouse's up and down movement and turns with its left and right
  * movement. The rod picked before keeps its place, and moves along with the picked
- * one while Shift is held. Any other rod swings upright.
+ * one while Shift is held. Any other rod keeps the motion it already has.
  *
  * Gets every event of a tick, then is sampled once for that tick.
  */
@@ -99,6 +92,14 @@ export class RodControls {
   private readonly slides = PICK.map(() => new Accumulator());
   private selected = 3;
   private previous = 2;
+  private locked = false;
+
+  /** Keeps the mouse on one rod and ignores the pick keys. */
+  lockTo(slot: number): void {
+    this.selected = slot;
+    this.previous = slot;
+    this.locked = true;
+  }
 
   private get together(): boolean {
     return SHIFT.some((code) => this.pressed.has(code));
@@ -120,7 +121,7 @@ export class RodControls {
     }
     this.pressed.add(event.code);
     const slot = PICK.indexOf(event.code);
-    if (slot < 0 || slot === this.selected) return;
+    if (this.locked || slot < 0 || slot === this.selected) return;
     this.previous = this.selected;
     this.selected = slot;
   }

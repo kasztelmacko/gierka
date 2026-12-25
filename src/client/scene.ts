@@ -34,7 +34,6 @@ const RAIL_TOP = 104;
 const PICKED_COLOR = 0xffa526;
 const PREVIOUS_COLOR = 0x35c6ff;
 const BAR_COLOR = 0xc9ced4;
-const TRAIL_POINTS = 40;
 
 const standard = (color: number, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -150,7 +149,6 @@ export class TableScene {
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 50, 6000);
   private readonly rods: RodView[] = [];
   private readonly ball: THREE.Mesh;
-  private readonly trail: THREE.Line;
   private readonly labels = new Map<string, THREE.Texture>();
   private lastBall = { x: 0, y: 0 };
   private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
@@ -158,12 +156,15 @@ export class TableScene {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene.background = new THREE.Color(0x23272d);
     this.addLights();
     this.addTable();
-    RODS.forEach((_, i) => this.rods.push(this.addRod(i)));
+    RODS.forEach((_, i) => {
+      this.rods.push(this.addRod(i));
+    });
 
     this.ball = new THREE.Mesh(
       new THREE.SphereGeometry(BALL_R, 32, 20),
@@ -171,18 +172,6 @@ export class TableScene {
     );
     this.ball.castShadow = true;
     this.scene.add(this.ball);
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute(
-      'position',
-      new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 3), 3),
-    );
-    this.trail = new THREE.Line(
-      geometry,
-      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 }),
-    );
-    this.trail.frustumCulled = false;
-    this.scene.add(this.trail);
 
     this.setTeam(BLACK);
     window.addEventListener('resize', () => this.resize());
@@ -286,9 +275,8 @@ export class TableScene {
 
     const bar = standard(BAR_COLOR, 0.25, 0.75);
     const wall = FIELD_HALF_Y + RAIL;
-    const nearEnd = wall + travel + 12;
-    const farEnd = wall + travel + 12;
-    const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, nearEnd + farEnd, 16), bar);
+    const barEnd = wall + travel + 12;
+    const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, barEnd * 2, 16), bar);
     barMesh.rotation.x = Math.PI / 2;
     barMesh.castShadow = true;
     spinner.add(barMesh);
@@ -296,7 +284,7 @@ export class TableScene {
     const grip = standard(team === BLACK ? 0x1b1c1f : 0x55c41a, 0.7);
     const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(15, 13, 110, 20), grip);
     gripMesh.rotation.x = Math.PI / 2;
-    gripMesh.position.z = near * (nearEnd + 50);
+    gripMesh.position.z = near * (barEnd + 50);
     gripMesh.castShadow = true;
     spinner.add(gripMesh);
 
@@ -305,10 +293,11 @@ export class TableScene {
       this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
     }
     const rubber = standard(0x2a2c30, 0.9);
+    const bumperSpan = ((count - 1) / 2) * spacing + 25;
     for (const side of [1, -1]) {
       const bumper = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 10, 16), rubber);
       bumper.rotation.x = Math.PI / 2;
-      bumper.position.z = side * (((count - 1) / 2) * spacing + 25);
+      bumper.position.z = side * bumperSpan;
       spinner.add(bumper);
     }
 
@@ -330,12 +319,6 @@ export class TableScene {
     let texture = this.labels.get(key);
     if (!texture) this.labels.set(key, (texture = labelTexture(text, css, selected)));
     return texture;
-  }
-
-  setGraphics(level: 'full' | 'fast'): void {
-    this.sun.castShadow = level === 'full';
-    this.renderer.setPixelRatio(level === 'full' ? Math.min(window.devicePixelRatio, 2) : 1);
-    this.resize();
   }
 
   /** Puts the camera where that team's player stands. */
@@ -416,19 +399,20 @@ export class TableScene {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** Adds the ball's position after a tick to the fading trail. */
-  pushTrail(s: SimState): void {
-    const attribute = this.trail.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const p = attribute.array as Float32Array;
-    p.copyWithin(3, 0);
-    p[0] = toMm(s[S.ballX]);
-    p[1] = BALL_R;
-    p[2] = toMm(s[S.ballY]);
-    attribute.needsUpdate = true;
-  }
-
-  /** Starts the trail afresh after the ball was placed somewhere. */
-  resetTrail(s: SimState): void {
-    for (let i = 0; i < TRAIL_POINTS; i++) this.pushTrail(s);
+  /** Millimetres on the table that cover one CSS pixel along x and along y. */
+  mmPerPixel(ballX: number, ballY: number): { x: number; y: number } {
+    const el = this.renderer.domElement;
+    const w = el.clientWidth || 1;
+    const h = el.clientHeight || 1;
+    const project = (x: number, y: number) => {
+      const v = new THREE.Vector3(x, BALL_R, y).project(this.camera);
+      return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
+    };
+    const origin = project(ballX, ballY);
+    const alongX = project(ballX + 10, ballY);
+    const alongY = project(ballX, ballY + 10);
+    const pxX = Math.hypot(alongX.x - origin.x, alongX.y - origin.y);
+    const pxY = Math.hypot(alongY.x - origin.x, alongY.y - origin.y);
+    return { x: pxX > 0 ? 10 / pxX : 1, y: pxY > 0 ? 10 / pxY : 1 };
   }
 }

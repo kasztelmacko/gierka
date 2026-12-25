@@ -14,30 +14,35 @@ bun dev        # http://localhost:3000, set PORT to change it
 
 `bun run start` serves the optimised build. `bun test` and `bun run typecheck` check the code.
 
-Mouse acceleration is off by default, which needs Chrome or Edge on Windows or
-macOS. Turn it on in the menu to use the system's mouse acceleration. The readout
-says which one the game got.
+Mouse acceleration stays off. That needs Chrome or Edge on Windows or macOS.
 
 ## Controls
 
-`1` to `4` pick a rod, which glows. Moving the mouse up and down slides it, and
-moving it left and right turns it: pull left, flick right. No mouse button is needed.
+Both sides have their four rows. `1` to `4` pick a rod. Moving the mouse up and
+down slides it, and moving it left and right turns it. Hold Shift to move the
+rod you picked before along with it. No mouse button is needed.
 
 | Input | What it does |
 | --- | --- |
-| `1` `2` `3` `4` | Pick keeper, defence, midfield, attack |
-| Mouse up / down | Slide the picked rod |
-| Mouse left / right | Turn the picked rod |
-| `Shift` | Hold: the rod picked before slides and turns along with the picked one |
+| `1` to `4` | Pick a rod |
+| Mouse up / down | Slide the rod |
+| Mouse left / right | Turn the rod |
+| Shift | Move the previous rod too |
 
-The rod picked before keeps its place, so you can lift attack, pick midfield and
-shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
-for, so it follows the mouse closely. A foot that is only sliding carries the ball
-at that same speed, so a slow pass stays slow. Row sliding speed in the menu sets
-how far a rod slides per mouse count. A rod can turn a full 360 degrees in one
-swing, including past the top. A wall takes a little speed off the ball.
+A rod slides at the speed it is asked for, so it follows the mouse closely. The figure hits the ball as a solid body:
+the contact direction and the relative speed set the impulse, and the ball then
+rolls on its own. A gentle touch stays soft and can slide along the figure.
+A harder hit bounces more. Friction follows the normal impulse, so a graze is
+not treated as a kick. A hit on the side, the corner, or the front can all send
+the ball away. A held handle resists that hit, and a free handle can slide and turn
+from it. A free row is not pulled back upright. The ball keeps the speed and spin
+the contact leaves it, and friction can change that spin. The row mass stays the same in both cases. Holding the figure against the
+ball does not drag it along. A rod can
+turn a full 360 degrees in one swing, including past the top. A wall takes a
+little speed off the ball.
 
-The other keys are listed in the game's key help.
+The ball rolls after a hit. The menu has a sensitivity slider and a Mouse DPI
+field. The ball speed is capped at 10 m/s.
 
 ## How it works
 
@@ -61,12 +66,11 @@ needs no fixed-point multiplication. A test rejects any other `Math` function in
 further than the distance at which the ball could touch a moving foot, a wall or a post.
 
 **Mouse.** Each mouse sample carries its own time and is put into the tick it belongs
-to, so a flick is the same on a 60 Hz and a 240 Hz display. A rod follows the mouse
-with a lag of about two ticks, which evens out the mouse's polling.
+to, so a flick is the same on a 60 Hz and a 240 Hz display. A held rod turns as far
+as the mouse asked in that tick, so the foot keeps up with the mouse.
 
 **Replays.** A recording is a start state, the inputs of each tick and the final state's
-hash. After a replay (`P`) the page compares the hash, then asks Bun for its own.
-Shots can be downloaded from the menu and checked with `bun run replay <file>`.
+hash. A saved shot can be checked with `bun run replay <file>`.
 Raise `PHYSICS_VERSION` when a change alters results.
 
 ## Room for online play
@@ -76,6 +80,6 @@ slide, spin and hold for each rod. The simulation takes a separate slide and spi
 every rod in the same tick, so holding Shift can move two rods together.
 
 Input addresses rods rather than players, so up to four players can each send the
-commands of the rods they own. The state is small (55 integers), cheap to copy and
+commands of the rods they own. The state is small (63 integers), cheap to copy and
 hashable, which is what a server-authoritative game with rollback needs. The server
 already runs the same core. None of the networking exists yet.

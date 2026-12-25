@@ -6,7 +6,9 @@ import {
   createInput,
   createState,
   I,
+  LEG_LENGTH,
   R,
+  RAD_PER_UNIT,
   Recorder,
   rodBase,
   runReplay,
@@ -14,7 +16,7 @@ import {
   SITUATIONS,
   SLIDE_MAX,
   type SimState,
-  SPIN_INPUT_TURN,
+  SPIN_INPUT_SHIFT,
   step,
   type Team,
   TEAM_RODS,
@@ -43,7 +45,7 @@ function setUp(team: Team = 0, situation = 3) {
     controls.sample(
       {
         team,
-        unitsPerCount: (0.18 / 360) * SPIN_INPUT_TURN,
+        unitsPerCount: SLIDE_MM / (SPIN_INPUT_SHIFT * RAD_PER_UNIT * LEG_LENGTH),
         mmPerCount: SLIDE_MM,
         state: s,
       },
@@ -75,12 +77,25 @@ describe('picked rod', () => {
       run(30, up(code));
       tick(down(code), move(50, -20));
       for (let other = 0; other < 4; other++) {
-        expect(command(other, I.slide)).toBe(other === slot ? -100 : 0);
+        expect(Math.sign(command(other, I.slide))).toBe(other === slot ? -1 : 0);
         expect(Math.sign(command(other, I.spin))).toBe(other === slot ? 1 : 0);
       }
       tick(move(0, 20));
-      expect(command(slot, I.slide)).toBe(100);
+      expect(command(slot, I.slide)).toBeGreaterThan(0);
     }
+  });
+
+  test('the same mouse count moves the foot the same distance up and sideways', () => {
+    const slide = setUp();
+    const turn = setUp();
+    const slideBefore = toMm(slide.rod(ATTACK, R.y));
+    const turnBefore = turn.rod(ATTACK, R.angle);
+    slide.tick(move(0, -1));
+    turn.tick(move(1, 0));
+    const slideMm = Math.abs(toMm(slide.rod(ATTACK, R.y)) - slideBefore);
+    const footMm = Math.abs(turn.rod(ATTACK, R.angle) - turnBefore) * RAD_PER_UNIT * LEG_LENGTH;
+    expect(slideMm).toBeCloseTo(SLIDE_MM, 3);
+    expect(footMm).toBeCloseTo(slideMm, 2);
   });
 
   test('a small mouse move slides the rod a small distance', () => {
@@ -95,9 +110,8 @@ describe('picked rod', () => {
     const { tick, rod } = setUp();
     const before = toMm(rod(ATTACK, R.y));
     tick(move(0, -20));
-    expect(before - toMm(rod(ATTACK, R.y))).toBeCloseTo(SLIDE_MAX, 3);
-    tick();
     expect(before - toMm(rod(ATTACK, R.y))).toBeCloseTo(20 * SLIDE_MM, 3);
+    expect(20 * SLIDE_MM).toBeLessThan(SLIDE_MAX);
   });
 
   test('pressing the key of the picked rod again moves nothing', () => {
@@ -166,13 +180,14 @@ describe('changing the pick', () => {
     expect(command(MIDFIELD, I.spin)).toBe(0);
   });
 
-  test('a rod that is no longer picked or previous swings upright', () => {
+  test('a rod that is no longer picked or previous keeps its angle', () => {
     const { tick, run, rod } = setUp();
     run(20, move(-20));
+    const tilted = rod(ATTACK, R.angle);
     tick(down('Digit2'));
     run(240);
-    expect(rod(MIDFIELD, R.angle)).toBe(0);
-    expect(rod(ATTACK, R.angle)).not.toBe(0);
+    expect(rod(ATTACK, R.angle)).toBe(tilted);
+    expect(rod(MIDFIELD, R.angle)).not.toBe(tilted);
   });
 });
 
@@ -202,8 +217,8 @@ describe('Shift', () => {
   test('a shot with both rods flicked together replays exactly', () => {
     for (const team of [0, 1] as const) {
       const { s, recorder, run } = setUp(team, 1);
-      run(40, down('ShiftLeft'), move(20));
-      run(10, move(-200));
+      run(8, down('ShiftLeft'), move(20));
+      run(10, move(200));
       run(300);
       expect(s[S.shotCount]).toBeGreaterThan(0);
       expect(runReplay(recorder.lastShot()!).matches).toBe(true);
@@ -231,19 +246,20 @@ describe('saved settings', () => {
       );
       expect(settings).not.toHaveProperty('scheme');
       expect(settings).not.toHaveProperty('rowAcceleration');
+      expect(settings).not.toHaveProperty('graphics');
+      expect(settings).not.toHaveProperty('mouseRaw');
       expect(settings).toMatchObject({
         team: 1,
-        sensitivity: 0.3,
-        slideSpeed: 0.25,
-        mouseRaw: true,
+        mouseMm: 0.15,
       });
     }
   });
 
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
-    expect(defaults.slideSpeed).toBe(0.25);
-    for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","help":null}']) {
+    expect(defaults.mouseMm).toBe(0.15);
+    expect(defaults.situation).toBe(0);
+    for (const text of ['', '{', 'null', '7', '[]', '{"mouseMm":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }
   });

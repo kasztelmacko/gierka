@@ -16,14 +16,6 @@
       <span class="team green" id="name-green">Green</span>
     </div>
 
-    <dl id="readout" class="panel">
-      <div><dt>Tick</dt><dd id="r-tick">0</dd></div>
-      <div><dt>Ball</dt><dd id="r-ball">0.0 m/s</dd></div>
-      <div><dt>Flick</dt><dd id="r-flick">0.0 m/s</dd></div>
-      <div><dt>Last shot</dt><dd id="r-shot">none yet</dd></div>
-      <div><dt>Mouse</dt><dd id="r-mouse">not captured</dd></div>
-    </dl>
-
     <section id="help" class="panel">
       <h2>Controls</h2>
       <dl id="help-controls"></dl>
@@ -31,12 +23,11 @@
     </section>
 
     <div id="toast" role="status"></div>
-    <div id="replay-banner" hidden></div>
 
     <main id="menu">
       <div class="card">
         <h1>pilkarzyk</h1>
-        <p class="lead">Table football practice. The enemy goal is on your right.</p>
+        <p class="lead">Table football. The enemy goal is on your right.</p>
         <button id="play" type="button">Play</button>
         <fieldset>
           <legend>Controls</legend>
@@ -45,48 +36,31 @@
             it. Hold Shift to move the rod you picked before along with it. No mouse button is needed.
           </p>
         </fieldset>
-        <div class="row">
-          <fieldset>
-            <legend>Your team</legend>
-            <div class="choices" id="choose-team"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Opponent</legend>
-            <div class="choices" id="choose-opponent"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Replay speed</legend>
-            <div class="choices" id="choose-replay"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Graphics</legend>
-            <div class="choices" id="choose-graphics"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Mouse acceleration</legend>
-            <div class="choices" id="choose-mouse"></div>
-          </fieldset>
-        </div>
+        <fieldset>
+          <legend>Sensitivity</legend>
+          <label class="slider" for="menu-sensitivity">
+            <input id="menu-sensitivity" type="range" min="0.05" max="1" step="0.01" />
+            <output id="menu-sensitivity-value">0.15 mm per count</output>
+          </label>
+          <p class="note">Lower sensitivity is more precise and needs a bigger mouse movement for the same rod travel.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Mouse DPI</legend>
+          <label class="slider" for="menu-dpi">
+            <input id="menu-dpi" type="number" min="100" max="16000" step="50" />
+            <output id="menu-dpi-value">800 DPI</output>
+          </label>
+          <p class="note">Set this to the mouse DPI so the same hand movement stays the same on another mouse.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Your team</legend>
+          <div class="choices" id="choose-team"></div>
+        </fieldset>
         <fieldset>
           <legend>Situation</legend>
           <div class="choices" id="choose-situation"></div>
           <p class="note" id="situation-hint"></p>
         </fieldset>
-        <fieldset>
-          <legend>Mouse sensitivity</legend>
-          <label class="slider">
-            <input id="sensitivity" type="range" step="0.01" />
-            <output id="sensitivity-value"></output>
-          </label>
-        </fieldset>
-        <fieldset>
-          <legend>Row sliding speed</legend>
-          <label class="slider">
-            <input id="slide-speed" type="range" step="0.01" />
-            <output id="slide-speed-value"></output>
-          </label>
-        </fieldset>
-        <button id="download" type="button" class="quiet">Download last shot</button>
       </div>
     </main>
     <script type="module" src="./main.ts"></script>
