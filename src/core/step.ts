@@ -25,7 +25,6 @@ import {
   RODS,
   ROD_COUNT,
   ROD_INERTIA,
-  ROD_LEVEL_SPIN,
   ROD_MASS,
   ROD_MAX_ANGLE,
   ROD_MAX_SPIN,
@@ -118,9 +117,8 @@ function moveRods(s: SimState, input: TickInput): void {
       spin = wasHeld ? command : round(spin * (1 - getTune().heldSpinResist) + command);
     } else {
       commandA[rod] = 0;
-      const nearest = round(angle / TURN) * TURN;
-      const pull = clamp(nearest - angle, -ROD_LEVEL_SPIN, ROD_LEVEL_SPIN);
-      spin = round((spin + pull) * (1 - getTune().freeDamping));
+      // A free rod keeps the spin the hit gave it. Damping is the only brake.
+      spin = round(spin * (1 - getTune().freeDamping));
       target = angle + spin;
     }
     spin = clamp(spin, -ROD_MAX_SPIN, ROD_MAX_SPIN);
@@ -178,6 +176,8 @@ function pushRod(rod: number, j: number, ny: number, lever: number, t: number): 
   const held = heldRod[rod] !== 0;
   const nowY = poseY[rod] + moveY[rod] * t;
   const nowA = poseA[rod] + moveA[rod] * t;
+  const beforeY = moveY[rod];
+  const beforeA = moveA[rod];
   moveY[rod] -= (j * ny) / ROD_MASS;
   moveA[rod] -= (j * lever) / ROD_INERTIA;
   const slideKeep = 1 - resist(held, true);
@@ -187,8 +187,9 @@ function pushRod(rod: number, j: number, ny: number, lever: number, t: number): 
     moveY[rod] = commandY[rod] + (moveY[rod] - commandY[rod]) * slideKeep * damp;
     moveA[rod] = commandA[rod] + (moveA[rod] - commandA[rod]) * spinKeep * damp;
   } else {
-    moveY[rod] *= (1 - getTune().freeSlideResist) * damp;
-    moveA[rod] *= (1 - getTune().freeSpinResist) * damp;
+    // Resist only the change from this hit, so a free row keeps the motion it already had.
+    moveY[rod] = beforeY + (moveY[rod] - beforeY) * slideKeep * damp;
+    moveA[rod] = beforeA + (moveA[rod] - beforeA) * spinKeep * damp;
   }
   const left = 1 - t;
   const { travel } = RODS[rod];
@@ -305,7 +306,11 @@ function resolveFigure(s: SimState, rod: number, i: number, t: number): void {
     if (closing > soft || !softHit[id]) {
       if (closing <= soft) softHit[id] = 1;
       const lever = contact.spinX * nx + contact.spinZ * nz;
-      const invRod = (ny * ny) / ROD_MASS + (lever * lever) / ROD_INERTIA;
+      // Resistance decides how much of the rod can yield. The ball only feels that yield.
+      const held = heldRod[rod] !== 0;
+      const slideYield = 1 - resist(held, true);
+      const spinYield = 1 - resist(held, false);
+      const invRod = (slideYield * ny * ny) / ROD_MASS + (spinYield * lever * lever) / ROD_INERTIA;
       push = footPush(closing);
       const j = push / (1 / BALL_MASS + invRod);
       ball.vx += (j / BALL_MASS) * nx;

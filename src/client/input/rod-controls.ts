@@ -78,7 +78,7 @@ class Accumulator {
  * Turns keys and mouse movement into rod commands. The rod picked last with 1 to 4
  * slides with the mouse's up and down movement and turns with its left and right
  * movement. The rod picked before keeps its place, and moves along with the picked
- * one while Shift is held. Any other rod swings upright.
+ * one while Shift is held. Any other rod keeps the motion it already has.
  *
  * Gets every event of a tick, then is sampled once for that tick.
  */

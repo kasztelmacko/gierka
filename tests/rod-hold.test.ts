@@ -1,18 +1,26 @@
-import { expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import {
   createInput,
   createState,
   figureGap,
   R,
+  resetTune,
   ROD_INERTIA,
   ROD_MASS,
   rodBase,
   S,
+  setTune,
   step,
   toMm,
   toUnits,
 } from '../src/core/index.ts';
 import { holdRod } from './helpers.ts';
+
+afterEach(() => resetTune());
+
+function zeroFree(): void {
+  setTune({ freeSlideResist: 0, freeSpinResist: 0, freeDamping: 0 });
+}
 
 const ROD = 5;
 const LOW = toUnits(2);
@@ -133,6 +141,39 @@ test('held and free resistance do not change row mass or inertia', () => {
   expect(ROD_MASS).toBeGreaterThan(0);
   expect(ROD_INERTIA).toBeGreaterThan(0);
   expect(peakMove(false, HIGH)).toBeGreaterThan(peakMove(true, HIGH));
+});
+
+test('a zero-resistance free row does not shake after a slow hit', () => {
+  zeroFree();
+  const s = incoming(LOW);
+  const spins: number[] = [];
+  for (let i = 0; i < 24; i++) {
+    step(s, createInput());
+    spins.push(rodSpin(s));
+  }
+  const moving = spins.filter((spin) => spin !== 0);
+  expect(moving.length).toBeGreaterThan(4);
+  for (let i = 1; i < moving.length; i++) {
+    expect(Math.sign(moving[i])).toBe(Math.sign(moving[0]));
+  }
+});
+
+test('a zero-resistance free row takes momentum from a fast hit', () => {
+  zeroFree();
+  const s = incoming(HIGH);
+  let spin = 0;
+  for (let i = 0; i < 8; i++) {
+    step(s, createInput());
+    spin = Math.max(spin, Math.abs(rodSpin(s)));
+  }
+  expect(spin).toBeGreaterThan(10000);
+  expect(toMm(s[S.ballVX])).toBeGreaterThan(-HIGH / 65536);
+  expect(Math.abs(toMm(s[S.ballVX]))).toBeLessThan(3);
+});
+
+test('a held row stays stiller than a free row hit by the same ball', () => {
+  zeroFree();
+  expect(peakMove(false, HIGH)).toBeGreaterThan(peakMove(true, HIGH) * 2);
 });
 
 test('a fast ball does not tunnel through a free figure', () => {

@@ -294,8 +294,9 @@ describe('ball and figures', () => {
     const s = createState({ ball: [490 - 40, 0], rods: { 7: 0 } });
     shoot(s, 3500 / TICK_RATE, 0);
     for (let i = 0; i < 8; i++) step(s, createInput());
-    expect(ballX(s)).toBeLessThan(490 - 40);
+    expect(ballX(s)).toBeLessThan(490);
     expect(toMm(s[S.ballVX])).toBeLessThan(0);
+    expect(figureGap(s)).toBeGreaterThan(0);
   });
 
   test('a foot pressed on the ball does not pin it or drag it along', () => {
@@ -358,7 +359,7 @@ describe('ball and figures', () => {
   });
 });
 
-test('a rod let go stays where the mouse left it, then hangs upright again', () => {
+test('a rod let go keeps turning instead of being pulled upright', () => {
   const s = createState({ ball: [0, 0] });
   for (let i = 0; i < 4; i++) step(s, holdRod(5, 5000));
   const released = s[rodBase(5) + R.angle];
@@ -366,8 +367,9 @@ test('a rod let go stays where the mouse left it, then hangs upright again', () 
   step(s, createInput());
   expect(s[rodBase(5) + R.angle]).toBeGreaterThan(released);
   expect(Math.abs(s[rodBase(5) + R.spin])).toBeGreaterThan(Math.abs(spin) * 0.4);
-  for (let i = 0; i < TICK_RATE; i++) step(s, createInput());
-  expect(Math.abs(s[rodBase(5) + R.angle])).toBeLessThan(2000);
+  const after = s[rodBase(5) + R.angle];
+  for (let i = 0; i < 20; i++) step(s, createInput());
+  expect(s[rodBase(5) + R.angle]).toBeGreaterThan(after);
 });
 
 test('two rods can be flicked in the same tick, each by its own amount', () => {

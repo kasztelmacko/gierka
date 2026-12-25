@@ -36,7 +36,7 @@ rolls on its own. A gentle touch stays soft and can slide along the figure.
 A harder hit bounces more. Friction follows the normal impulse, so a graze is
 not treated as a kick. A hit on the side, the corner, or the front can all send
 the ball away. A held handle resists that hit, and a free handle can slide and turn
-from it. The row mass stays the same in both cases. Holding the figure against the
+from it. A free row is not pulled back upright. The row mass stays the same in both cases. Holding the figure against the
 ball does not drag it along. A rod can
 turn a full 360 degrees in one swing, including past the top. A wall takes a
 little speed off the ball.

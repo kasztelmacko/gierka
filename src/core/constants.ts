@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results; old replays are then refused. */
-export const PHYSICS_VERSION = 22;
+export const PHYSICS_VERSION = 23;
 
 export const TICK_RATE = 240;
 
@@ -81,9 +81,6 @@ export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);
 export const ROD_MAX_ANGLE = 2 * TURN;
 /** Foot speed at the ball's top speed, so a flick is not cut short of it. */
 export const ROD_MAX_SPIN = Math.floor((BALL_MAX_SPEED / LEG_LENGTH / (2 * PI)) * TURN);
-/** How fast a rod nobody holds swings back to vertical, about 12 rad/s. */
-export const ROD_LEVEL_SPIN = Math.floor((0.05 / (2 * PI)) * TURN);
-
 /** Slide commands are this many steps up to full speed, so a slow pass stays precise. */
 export const SLIDE_INPUT_ONE = 10000;
 /** A row can slide as fast as the ball is allowed to go. */
@@ -103,7 +100,7 @@ export const WALL_BOUNCE = 0.7;
 export const WALL_SPEED_KEEP = 0.94;
 /** The back of the goal catches the ball, so a goal does not roll out again. */
 export const GOAL_BACK_BOUNCE = 0.05;
-export const FOOT_BOUNCE = 0.35;
+export const FOOT_BOUNCE = 0.08;
 /**
  * Closing speed below which a foot contact does not bounce, in mm/tick.
  * Gentle touches then match the contact instead of leaving faster than it.

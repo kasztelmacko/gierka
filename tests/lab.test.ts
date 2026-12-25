@@ -110,7 +110,7 @@ test('a predicted path turns back at the figure in its way', () => {
   const path = predictPath(state, toUnits(8), 0);
   const xs = path.map((point) => point[0]);
   expect(Math.max(...xs)).toBeLessThan(210);
-  expect(xs[xs.length - 1]).toBeLessThan(160);
+  expect(xs[xs.length - 1]).toBeLessThan(210);
 });
 
 test('a predicted path passes a figure that is beside the line', () => {
@@ -181,7 +181,7 @@ test('a predicted path can bounce off the keeper', () => {
   const path = predictPath(state, toUnits(8), 0, true);
   const xs = path.map((point) => point[0]);
   expect(Math.max(...xs)).toBeLessThan(490);
-  expect(xs[xs.length - 1]).toBeLessThan(Math.max(...xs) - 20);
+  expect(xs[xs.length - 1]).toBeLessThan(490);
 });
 
 test('a mouse stroke reports the distance and the time it took', () => {

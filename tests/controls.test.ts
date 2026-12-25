@@ -180,13 +180,14 @@ describe('changing the pick', () => {
     expect(command(MIDFIELD, I.spin)).toBe(0);
   });
 
-  test('a rod that is no longer picked or previous swings upright', () => {
+  test('a rod that is no longer picked or previous keeps its angle', () => {
     const { tick, run, rod } = setUp();
     run(20, move(-20));
+    const tilted = rod(ATTACK, R.angle);
     tick(down('Digit2'));
     run(240);
-    expect(rod(MIDFIELD, R.angle)).toBe(0);
-    expect(rod(ATTACK, R.angle)).not.toBe(0);
+    expect(rod(ATTACK, R.angle)).toBe(tilted);
+    expect(rod(MIDFIELD, R.angle)).not.toBe(tilted);
   });
 });
 
