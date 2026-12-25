@@ -84,9 +84,11 @@ const softHit = new Uint8Array(ROD_COUNT * 8);
 let scopeRod = -1;
 let scopeFigure = -1;
 let scopeFigures = true;
+let scopeOnly: readonly { rod: number; figure: number }[] | null = null;
 
 function figureInScope(rod: number, i: number): boolean {
   if (!scopeFigures) return false;
+  if (scopeOnly) return scopeOnly.some((item) => item.rod === rod && item.figure === i);
   if (scopeRod < 0) return true;
   return rod === scopeRod && (scopeFigure < 0 || i === scopeFigure);
 }
@@ -554,17 +556,20 @@ function updateGoal(s: SimState): void {
 
 /** Which figures may touch the ball. Omit it to use every figure. */
 export interface StepScope {
-  readonly rod: number;
+  readonly rod?: number;
   readonly figure?: number;
   /** False lets the ball pass every figure. */
   readonly figures?: boolean;
+  /** When set, only these figures can touch the ball. */
+  readonly only?: readonly { rod: number; figure: number }[];
 }
 
 /** Advances the state by one tick, in place. */
 export function step(s: SimState, input: TickInput, scope?: StepScope): void {
-  scopeRod = scope ? scope.rod : -1;
+  scopeRod = scope?.rod ?? -1;
   scopeFigure = scope?.figure ?? -1;
   scopeFigures = scope?.figures !== false;
+  scopeOnly = scope?.only ?? null;
   s[S.tick]++;
   moveRods(s, input);
   moveBall(s);
@@ -572,17 +577,20 @@ export function step(s: SimState, input: TickInput, scope?: StepScope): void {
   scopeRod = -1;
   scopeFigure = -1;
   scopeFigures = true;
+  scopeOnly = null;
 }
 
 /** Smallest gap between the ball and any figure, in mm. For tests and diagnostics. */
 export function figureGap(s: SimState, scope?: StepScope): number {
   let gap = Infinity;
   for (let rod = 0; rod < ROD_COUNT; rod++) {
-    if (scope && rod !== scope.rod) continue;
+    if (scope?.only && !scope.only.some((item) => item.rod === rod)) continue;
+    if (scope && !scope.only && scope.rod !== undefined && rod !== scope.rod) continue;
     const { x, count, spacing } = RODS[rod];
     const angle = s[rodBase(rod) + R.angle] * RAD_PER_UNIT;
     for (let i = 0; i < count; i++) {
-      if (scope?.figure !== undefined && i !== scope.figure) continue;
+      if (scope?.only && !scope.only.some((item) => item.rod === rod && item.figure === i)) continue;
+      if (!scope?.only && scope?.figure !== undefined && i !== scope.figure) continue;
       const figY = toMm(s[rodBase(rod) + R.y]) + (i - (count - 1) / 2) * spacing;
       figureContact(
         toMm(s[S.ballX]) - x,

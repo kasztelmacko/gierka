@@ -22,6 +22,15 @@ export const LAB_SLOT = 3;
 export const LAB_FIGURE = 1;
 export const LAB_SCOPE: StepScope = { rod: LAB_ROD, figure: LAB_FIGURE };
 
+/** Green goalkeeper, the enemy row in the two-row setup. */
+export const ENEMY_ROD = TEAM_RODS[1][0];
+export const PLAY_SCOPE: StepScope = {
+  only: [
+    { rod: LAB_ROD, figure: LAB_FIGURE },
+    { rod: ENEMY_ROD, figure: 0 },
+  ],
+};
+
 /** Ball centre this far in front of the rod sits just clear of a vertical foot. */
 const IN_FRONT = 27;
 
@@ -29,6 +38,14 @@ export function labLayout() {
   return {
     ball: [RODS[LAB_ROD].x + IN_FRONT, 0] as [number, number],
     rods: { [LAB_ROD]: 0 },
+  };
+}
+
+/** Ball in front of the black attack figure, with the green keeper on its line. */
+export function playLayout() {
+  return {
+    ball: [RODS[LAB_ROD].x + IN_FRONT, 0] as [number, number],
+    rods: { [LAB_ROD]: 0, [ENEMY_ROD]: 0 },
   };
 }
 
@@ -56,17 +73,18 @@ export function pinBall(state: SimState): { vx: number; vy: number } {
 }
 
 /** Ball positions, in mm, if this velocity were left to run, including bounces off walls and figures. */
-export function predictPath(state: SimState, vx: number, vy: number): [number, number][] {
+export function predictPath(state: SimState, vx: number, vy: number, enemyHeld = true): [number, number][] {
   const sim = state.slice();
   sim[S.ballVX] = vx;
   sim[S.ballVY] = vy;
   const input = createInput();
-  for (let rod = 0; rod < RODS.length; rod++) input[rod * I.size + I.hold] = 1;
+  input[LAB_ROD * I.size + I.hold] = 1;
+  input[ENEMY_ROD * I.size + I.hold] = enemyHeld ? 1 : 0;
   const points: [number, number][] = [[toMm(sim[S.ballX]), toMm(sim[S.ballY])]];
   for (let i = 0; i < TICK_RATE * 4; i++) {
-    // Hold every rod at the pose it has now, so a later slide or turn can
-    // change whether the same shot is blocked.
-    step(sim, input);
+    // Hold the player figure at the pose it has now. The enemy row follows
+    // the held or unheld choice, so a free keeper can move when the ball hits it.
+    step(sim, input, PLAY_SCOPE);
     points.push([toMm(sim[S.ballX]), toMm(sim[S.ballY])]);
     if (sim[S.goalTimer] > 0) break;
     const speed = Math.hypot(toMm(sim[S.ballVX]), toMm(sim[S.ballVY]));

@@ -2,8 +2,8 @@ import {
   createInput,
   createState,
   figureGap,
+  I,
   LEG_LENGTH,
-  SITUATIONS,
   RAD_PER_UNIT,
   S,
   type SimState,
@@ -16,7 +16,7 @@ import {
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import { mmPerCount } from './input/mouse-velocity.ts';
-import { moveBall, pinBall } from './lab.ts';
+import { ENEMY_ROD, moveBall, pinBall, playLayout, PLAY_SCOPE } from './lab.ts';
 import { MOUSE_DPI_DEFAULT, type Settings } from './settings.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -58,7 +58,7 @@ export class Game {
   }
 
   private freshSituation(): SimState {
-    return createState(SITUATIONS[3].layout(0));
+    return createState(playLayout());
   }
 
   private place(from: SimState): void {
@@ -144,11 +144,12 @@ export class Game {
   private liveTick(): void {
     this.input.fill(0);
     this.sampleControls(this.clock);
+    this.input[ENEMY_ROD * I.size + I.hold] = this.settings.enemyHeld ? 1 : 0;
     this.before.set(this.state);
     const wasVx = this.state[S.ballVX];
     const wasVy = this.state[S.ballVY];
-    const gapBefore = figureGap(this.state);
-    step(this.state, this.input);
+    const gapBefore = figureGap(this.state, PLAY_SCOPE);
+    step(this.state, this.input, PLAY_SCOPE);
     if (this.vectorMode) {
       const hit = pinBall(this.state);
       if (hit.vx !== 0 || hit.vy !== 0) this.onHit(hit.vx, hit.vy);

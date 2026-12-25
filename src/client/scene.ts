@@ -25,6 +25,7 @@ import {
   TURN,
 } from '../core/index.ts';
 import type { HeldRod } from './input/rod-controls.ts';
+import { ENEMY_ROD, LAB_FIGURE, LAB_ROD } from './lab.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so black stands at +z and green at -z, each with the enemy goal on the right.
@@ -46,6 +47,7 @@ interface RodView {
   readonly bar: THREE.MeshStandardMaterial;
   readonly grip: THREE.MeshStandardMaterial;
   readonly label: THREE.Sprite;
+  readonly shown: boolean;
 }
 
 function pitchTexture(): THREE.Texture {
@@ -178,7 +180,9 @@ export class TableScene {
     this.addLights();
     this.addTable();
     RODS.forEach((_, i) => {
-      this.rods.push(this.addRod(i));
+      const view = this.addRod(i);
+      view.root.visible = view.shown;
+      this.rods.push(view);
     });
     this.hitArrow.visible = false;
     this.hitLabel.visible = false;
@@ -333,14 +337,22 @@ export class TableScene {
     spinner.add(gripMesh);
 
     const plastic = standard(team === BLACK ? 0x17181b : 0x7df02a, 0.38);
-    for (let i = 0; i < count; i++) {
-      this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
+    const shown = index === LAB_ROD || index === ENEMY_ROD;
+    if (index === LAB_ROD) {
+      this.addFigure(spinner, team, (LAB_FIGURE - (count - 1) / 2) * spacing, plastic);
+    } else if (index === ENEMY_ROD) {
+      this.addFigure(spinner, team, 0, plastic);
+    } else {
+      for (let i = 0; i < count; i++) {
+        this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic);
+      }
     }
     const rubber = standard(0x2a2c30, 0.9);
+    const bumperSpan = index === LAB_ROD ? 25 : ((count - 1) / 2) * spacing + 25;
     for (const side of [1, -1]) {
       const bumper = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 10, 16), rubber);
       bumper.rotation.x = Math.PI / 2;
-      bumper.position.z = side * (((count - 1) / 2) * spacing + 25);
+      bumper.position.z = side * bumperSpan;
       spinner.add(bumper);
     }
 
@@ -353,7 +365,8 @@ export class TableScene {
     anchor.position.copy(root.position);
     anchor.add(label);
     this.scene.add(root, anchor);
-    return { root, spinner, bar, grip, label };
+    anchor.visible = shown;
+    return { root, spinner, bar, grip, label, shown };
   }
 
   private label(text: string, color: number, selected: boolean): THREE.Texture {
@@ -391,6 +404,7 @@ export class TableScene {
       const slot = TEAM_RODS[this.team].indexOf(index);
       const mine = held.find((h) => h.slot === slot);
       view.label.visible = false;
+      if (!view.shown) return;
       if (slot < 0) {
         view.bar.emissive.setHex(0);
         view.grip.emissive.setHex(0);

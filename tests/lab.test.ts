@@ -1,5 +1,14 @@
 import { expect, test } from 'bun:test';
-import { LAB_SCOPE, labLayout, moveBall, pinBall, predictPath } from '../src/client/lab.ts';
+import {
+  ENEMY_ROD,
+  LAB_SCOPE,
+  labLayout,
+  moveBall,
+  pinBall,
+  PLAY_SCOPE,
+  playLayout,
+  predictPath,
+} from '../src/client/lab.ts';
 import { MouseStroke } from '../src/client/input/mouse-velocity.ts';
 import {
   BALL_R,
@@ -133,6 +142,46 @@ test('turning the figure onto the line changes the predicted path', () => {
   const blocked = predictPath(state, toUnits(4), 0);
   expect(Math.max(...blocked.map((point) => point[0]))).toBeLessThan(250);
   expect(blocked[blocked.length - 1][0]).toBeLessThan(clear[clear.length - 1][0] - 20);
+});
+
+test('the two-row setup lets the ball pass a hidden figure', () => {
+  const state = createState(playLayout());
+  state[S.ballX] = state[S.spotX] = toUnits(-70);
+  state[S.ballY] = state[S.spotY] = toUnits(0);
+  state[S.ballVX] = toUnits(8);
+  const input = createInput();
+  for (let i = 0; i < 20; i++) step(state, input, PLAY_SCOPE);
+  expect(toMm(state[S.ballX])).toBeGreaterThan(-40);
+  expect(state[S.ballVX]).toBeGreaterThan(0);
+});
+
+test('a held keeper stays put more than an unheld keeper', () => {
+  const peak = (held: boolean) => {
+    const state = createState(playLayout());
+    state[S.ballX] = state[S.spotX] = toUnits(490);
+    state[S.ballY] = state[S.spotY] = toUnits(40);
+    state[S.ballVY] = toUnits(-12);
+    const input = createInput();
+    input[ENEMY_ROD * I.size + I.hold] = held ? 1 : 0;
+    let move = 0;
+    for (let i = 0; i < 24; i++) {
+      step(state, input, PLAY_SCOPE);
+      move = Math.max(move, Math.abs(toMm(state[rodBase(ENEMY_ROD) + R.y])));
+    }
+    return move;
+  };
+  expect(peak(false)).toBeGreaterThan(peak(true) * 2);
+  expect(peak(false)).toBeGreaterThan(1);
+});
+
+test('a predicted path can bounce off the keeper', () => {
+  const state = createState(playLayout());
+  state[S.ballX] = state[S.spotX] = toUnits(400);
+  state[S.ballY] = state[S.spotY] = toUnits(0);
+  const path = predictPath(state, toUnits(8), 0, true);
+  const xs = path.map((point) => point[0]);
+  expect(Math.max(...xs)).toBeLessThan(490);
+  expect(xs[xs.length - 1]).toBeLessThan(Math.max(...xs) - 20);
 });
 
 test('a mouse stroke reports the distance and the time it took', () => {

@@ -248,6 +248,22 @@ button:disabled {
   border-radius: 4px;
 }
 
+.choice {
+  display: flex;
+  gap: 18px;
+  font-size: 14px;
+}
+
+.choice label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.choice input {
+  accent-color: var(--accent);
+}
+
 .quiet {
   margin-top: 16px;
   font-size: 13px;

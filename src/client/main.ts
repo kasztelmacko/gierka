@@ -5,7 +5,6 @@ import {
   RAD_PER_UNIT,
   rodBase,
   S,
-  TEAM_RODS,
   TICK_RATE,
   resetTune,
   setTune,
@@ -14,7 +13,7 @@ import {
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
-import { predictPath } from './lab.ts';
+import { LAB_ROD, LAB_SLOT, PLAY_SCOPE, predictPath } from './lab.ts';
 import { TableScene } from './scene.ts';
 import { mmPerCount, MouseStroke, MouseVelocity } from './input/mouse-velocity.ts';
 import {
@@ -36,6 +35,7 @@ const canvas = $<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
 const queue = new InputQueue();
 const controls = new RodControls();
+controls.lockTo(LAB_SLOT);
 const game = new Game(queue, settings, controls);
 
 let playing = false;
@@ -142,6 +142,12 @@ $('menu-sensitivity').addEventListener('input', () => {
 $('menu-dpi').addEventListener('input', () => {
   setDpi(Number($<HTMLInputElement>('menu-dpi').value));
 });
+$('menu-enemy-held').addEventListener('change', () => {
+  setEnemyHeld(true);
+});
+$('menu-enemy-free').addEventListener('change', () => {
+  setEnemyHeld(false);
+});
 
 // ---------------------------------------------------------------- messages
 
@@ -179,7 +185,7 @@ function clearHitPath(): void {
 function refreshHitPath(): void {
   if (!pathOn) return;
   if (game.vectorMode) {
-    scene.showPath(predictPath(game.state, pathVx, pathVy));
+    scene.showPath(predictPath(game.state, pathVx, pathVy, settings.enemyHeld));
     return;
   }
   const vx = game.state[S.ballVX];
@@ -188,15 +194,12 @@ function refreshHitPath(): void {
     scene.clearPath();
     return;
   }
-  scene.showPath(predictPath(game.state, vx, vy));
+  scene.showPath(predictPath(game.state, vx, vy, settings.enemyHeld));
 }
 
 game.onTick = (state) => {
   scene.pushTrail(state);
-  let fastest = 0;
-  for (const rod of TEAM_RODS[0]) {
-    fastest = Math.max(fastest, footSpeed(Math.max(0, state[rodBase(rod) + R.spin])));
-  }
+  const fastest = footSpeed(Math.max(0, state[rodBase(LAB_ROD) + R.spin]));
   if (fastest < FLICK_MIN) {
     quietTicks++;
   } else {
@@ -204,7 +207,7 @@ game.onTick = (state) => {
     quietTicks = 0;
     flickPeak = Math.max(flickPeak, fastest);
   }
-  if (figureGap(state) > 0.02) awaitingHit = true;
+  if (figureGap(state, PLAY_SCOPE) > 0.02) awaitingHit = true;
 };
 game.onHit = (vx, vy) => {
   const speed = metresPerSecond(Math.hypot(toMm(vx), toMm(vy)));
@@ -259,6 +262,7 @@ function updateReadout(): void {
     hitSpeed > 0
       ? `${hitMouse.toFixed(2)} m/s, ${hitStrokeMm.toFixed(1)} mm in ${hitStrokeMs.toFixed(0)} ms`
       : 'none yet';
+  $('r-enemy').textContent = settings.enemyHeld ? 'held' : 'unheld';
 }
 
 // ---------------------------------------------------------------- actions
@@ -275,7 +279,7 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
     text: 'reset ball',
     run: () => {
       game.resetSituation();
-      toast('Ball back at the centre');
+      toast('Ball back in front of the figure');
     },
   },
   KeyF: {
@@ -314,7 +318,25 @@ const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = 
       toast(game.vectorMode ? 'Vector mode' : 'Kick mode');
     },
   },
+  KeyE: {
+    key: 'E',
+    text: 'enemy held / unheld',
+    run: () => setEnemyHeld(!settings.enemyHeld),
+  },
 };
+
+function setEnemyHeld(held: boolean): void {
+  settings.enemyHeld = held;
+  saveSettings(settings);
+  refreshEnemyHold();
+  toast(held ? 'Enemy row held' : 'Enemy row unheld');
+}
+
+function refreshEnemyHold(): void {
+  $<HTMLInputElement>('menu-enemy-held').checked = settings.enemyHeld;
+  $<HTMLInputElement>('menu-enemy-free').checked = !settings.enemyHeld;
+  $('r-enemy').textContent = settings.enemyHeld ? 'held' : 'unheld';
+}
 
 // ---------------------------------------------------------------- menu
 
@@ -336,14 +358,14 @@ function refresh(): void {
   refreshDev();
   $('help-controls').replaceChildren(
     ...rows([
-      ['1 2 3 4', 'pick keeper, defence, midfield, attack'],
       ['Mouse up / down', 'slide the rod'],
       ['Mouse left / right', 'turn the rod'],
-      ['Shift', 'move the previous rod too'],
       ['Arrow keys', 'move the ball one pixel'],
       ['V', 'vector mode or kick mode'],
+      ['E', 'enemy row held or unheld'],
     ]),
   );
+  refreshEnemyHold();
   $('help-common').replaceChildren(
     ...rows(
       Object.values(ACTIONS).map((a) => [a.key, a.text] as const),

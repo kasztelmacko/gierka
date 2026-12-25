@@ -20,6 +20,7 @@
       <div><dt>Flick</dt><dd id="r-flick">0.0 m/s</dd></div>
       <div><dt>At hit</dt><dd id="r-shot">none yet</dd></div>
       <div><dt>Capture</dt><dd id="r-mouse">not captured</dd></div>
+      <div><dt>Enemy</dt><dd id="r-enemy">held</dd></div>
     </dl>
 
     <section id="help" class="panel">
@@ -40,14 +41,22 @@
     <main id="menu">
       <div class="card">
         <h1>pilkarzyk</h1>
-        <p class="lead">A hit draws the velocity and the path. Vector mode keeps the ball still. Kick mode lets the ball go.</p>
+        <p class="lead">One black attack figure and one green keeper. A hit draws the velocity and the path. Vector mode keeps the ball still. Kick mode lets the ball go.</p>
         <button id="play" type="button">Play</button>
         <fieldset>
           <legend>Controls</legend>
           <p class="note">
-            1 to 4 pick a rod. Move the mouse up and down to slide it, and left and right to turn it.
-            Shift moves the rod picked before as well. Arrow keys move the ball one pixel. V switches vector mode and kick mode. No mouse button is needed.
+            Move the mouse up and down to slide the rod, and left and right to turn it.
+            Arrow keys move the ball one pixel. V switches vector mode and kick mode. E switches the enemy row between held and unheld. No mouse button is needed.
           </p>
+        </fieldset>
+        <fieldset>
+          <legend>Enemy row</legend>
+          <div class="choice">
+            <label><input id="menu-enemy-held" type="radio" name="enemy-hold" checked /> Held</label>
+            <label><input id="menu-enemy-free" type="radio" name="enemy-hold" /> Unheld</label>
+          </div>
+          <p class="note">A held enemy row resists the ball. An unheld row can slide and turn from the hit.</p>
         </fieldset>
         <fieldset>
           <legend>Sensitivity</legend>

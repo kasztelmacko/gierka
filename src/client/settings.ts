@@ -9,6 +9,8 @@ export interface Settings {
   mouseDpi: number;
   /** Top of the ball-speed range, in m/s. */
   maxBallSpeed: number;
+  /** Whether the enemy row is held. */
+  enemyHeld: boolean;
 }
 
 export const MOUSE_MM_MIN = 0.05;
@@ -25,6 +27,7 @@ const DEFAULTS: Settings = {
   mouseMm: 0.15,
   mouseDpi: MOUSE_DPI_DEFAULT,
   maxBallSpeed: 10,
+  enemyHeld: true,
 };
 
 /** Reads saved settings, leaving out what this version does not know or cannot use. */

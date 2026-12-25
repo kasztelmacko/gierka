@@ -19,19 +19,18 @@ The readout says whether the game got raw movement.
 
 ## Controls
 
-`1` to `4` pick a rod, which glows. Moving the mouse up and down slides it, and
-moving it left and right turns it: pull left, flick right. No mouse button is needed.
+This setup has one black attack figure and one green keeper. Moving the mouse up
+and down slides the black rod, and moving it left and right turns it: pull left,
+flick right. No mouse button is needed. The menu chooses whether the enemy row
+is held or unheld, and `E` switches that during play.
 
 | Input | What it does |
 | --- | --- |
-| `1` `2` `3` `4` | Pick keeper, defence, midfield, attack |
-| Mouse up / down | Slide the picked rod |
-| Mouse left / right | Turn the picked rod |
-| `Shift` | Hold: the rod picked before slides and turns along with the picked one |
+| Mouse up / down | Slide the black rod |
+| Mouse left / right | Turn the black rod |
+| `E` | Switch the enemy row between held and unheld |
 
-The rod picked before keeps its place, so you can lift attack, pick midfield and
-shoot under it. Any other rod swings upright. A rod slides at the speed it is asked
-for, so it follows the mouse closely. The figure hits the ball as a solid body:
+A rod slides at the speed it is asked for, so it follows the mouse closely. The figure hits the ball as a solid body:
 the contact direction and the relative speed set the impulse, and the ball then
 rolls on its own. A gentle touch stays soft and can slide along the figure.
 A harder hit bounces more. Friction follows the normal impulse, so a graze is
@@ -44,15 +43,15 @@ little speed off the ball.
 
 A hit draws the
 velocity and a line that shows where that ball would roll and bounce, including
-off the figure. The line updates when the figure slides or turns, so a body that
+off either figure. The line updates when a figure slides or turns, so a body that
 later sits in the way blocks the shot and a body that moves aside lets it
 through. In vector mode the ball stays still. `V` switches to kick mode, where
 the hit moves the ball and the same line follows the rolling ball. Arrow keys move the ball one pixel. The top left shows the
 current mouse speed, the distance of the current stroke, and how long that
 stroke has taken. At a hit it also keeps the mouse speed, distance, and time
-from that stroke. The menu has a sensitivity slider and a Mouse DPI field. `D`
-opens the dev center, where Max ball speed caps the ball. The default cap is
-10 m/s.
+from that stroke. The menu has a sensitivity slider, a Mouse DPI field, and the
+enemy-row hold choice. `D` opens the dev center, where Max ball speed caps the
+ball. The default cap is 10 m/s.
 
 ## How it works
 
