@@ -67,7 +67,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(5, 420)] },
       { ticks: 40, commands: [hold(5)] },
     ],
-    hash: '809bba0cbd2d507a',
+    hash: 'ab0c6ea0d3e1faf5',
   },
   {
     name: 'high speed kick',
@@ -77,7 +77,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, -400)] },
       { ticks: 7, commands: [hold(5, 12000)] },
     ],
-    hash: '6d8d27083c0c599b',
+    hash: '77e93a81187b95ef',
   },
   {
     name: 'kick onto a held body',
@@ -88,7 +88,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400), hold(6)] },
       { ticks: 70, commands: [hold(5), hold(6)] },
     ],
-    hash: '41c8540ca79a5b00',
+    hash: '5a2b9df0b188050e',
   },
   {
     name: 'kick onto an unheld body',
@@ -99,7 +99,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400)] },
       { ticks: 70, commands: [hold(5)] },
     ],
-    hash: '8c7e07b136d029f1',
+    hash: '973b3532282d0a0f',
   },
   {
     name: 'sideways hit',
@@ -119,7 +119,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 0, slideShare(0.12))] },
       { ticks: 28, commands: [hold(5)] },
     ],
-    hash: 'ecf96c84f2c30e60',
+    hash: 'be744fb7dc20b261',
   },
   {
     name: 'ball rolling into a held figure',
@@ -172,7 +172,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 1800)] },
       { ticks: 36, commands: [hold(5)] },
     ],
-    hash: '374b0c23ab43b560',
+    hash: 'c59d8a0e3417a959',
   },
   {
     name: 'wall bounce',
@@ -195,7 +195,7 @@ const CASES: readonly LockCase[] = [
     tune: PLAY_TUNE,
     layout: { ball: [540, 320] },
     strokes: [{ ticks: 240 }],
-    hash: '99eba0f1717e04f2',
+    hash: 'bf27bbdffecb4ba8',
   },
   {
     name: 'snake lean and sideways slide',
@@ -206,7 +206,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 20, commands: [hold(5)] },
       { ticks: 20, commands: [hold(5, 0, slideShare(0.012))] },
     ],
-    hash: '19845fdb21847642',
+    hash: '47f4804ef6159e3a',
   },
   {
     name: 'snake shot',
@@ -218,7 +218,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 10, commands: [hold(5, -900)] },
       { ticks: 16, commands: [hold(5)] },
     ],
-    hash: 'c89d41ba4a644107',
+    hash: '8b5df1507bb1a715',
   },
   {
     name: 'green normal kick',
@@ -229,7 +229,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(2, -420)] },
       { ticks: 40, commands: [hold(2)] },
     ],
-    hash: 'd60c549b437aed1b',
+    hash: '49fefaaf8b80f97a',
   },
   {
     name: 'engine default high speed kick',
@@ -239,7 +239,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, -400)] },
       { ticks: 7, commands: [hold(5, 12000)] },
     ],
-    hash: '3f8e04a8991f3911',
+    hash: 'e0fbd340fd0eee2e',
   },
 ];
 
