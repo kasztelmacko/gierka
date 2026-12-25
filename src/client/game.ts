@@ -27,8 +27,6 @@ export class Game {
   state: SimState;
   /** The state one tick earlier, for interpolation. */
   before: SimState;
-  onTick: (state: SimState) => void = () => {};
-  onPlaced: (state: SimState) => void = () => {};
 
   private readonly input = createInput();
   private situation: SimState;
@@ -57,7 +55,6 @@ export class Game {
     this.state[score_team_1] = score[0];
     this.state[score_team_2] = score[1];
     this.before = this.state.slice();
-    this.onPlaced(this.state);
   }
 
   start(now: number): void {
@@ -104,7 +101,6 @@ export class Game {
     this.sampleControls(this.clock);
     this.before.set(this.state);
     step(this.state, this.input);
-    this.onTick(this.state);
   }
 
   private sampleControls(until: number): void {
