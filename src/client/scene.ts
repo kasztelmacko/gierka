@@ -118,19 +118,15 @@ function ballTexture(): THREE.Texture {
   return texture;
 }
 
-type LabelStyle = 'plain' | 'enemy';
-
-/** A ring and a number mark a rod. Enemy-held badges stay open so the ball shows through. */
-function labelTexture(text: string, color: string, style: LabelStyle): THREE.Texture {
+/** A ring and a number mark a rod. Only the disc behind them is transparent. */
+function labelTexture(text: string, color: string): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d')!;
-  if (style === 'plain') {
-    g.fillStyle = '#14171b';
-    g.beginPath();
-    g.arc(64, 64, 58, 0, Math.PI * 2);
-    g.fill();
-  }
+  g.fillStyle = 'rgba(20, 23, 27, 0.4)';
+  g.beginPath();
+  g.arc(64, 64, 58, 0, Math.PI * 2);
+  g.fill();
   g.strokeStyle = color;
   g.lineWidth = 9;
   g.beginPath();
@@ -328,11 +324,11 @@ export class TableScene {
     return { root, spinner, bar, grip, label };
   }
 
-  private label(text: string, color: number, style: LabelStyle): THREE.Texture {
+  private label(text: string, color: number): THREE.Texture {
     const css = `#${color.toString(16).padStart(6, '0')}`;
-    const key = text + css + style;
+    const key = text + css;
     let texture = this.labels.get(key);
-    if (!texture) this.labels.set(key, (texture = labelTexture(text, css, style)));
+    if (!texture) this.labels.set(key, (texture = labelTexture(text, css)));
     return texture;
   }
 
@@ -373,7 +369,7 @@ export class TableScene {
         }
         const enemySlot = TEAM_RODS[this.team === 0 ? 1 : 0].indexOf(index);
         const material = view.label.material;
-        const texture = this.label(String(enemySlot + 1), ENEMY_HELD_COLOR, 'enemy');
+        const texture = this.label(String(enemySlot + 1), ENEMY_HELD_COLOR);
         if (material.map !== texture) {
           material.map = texture;
           material.needsUpdate = true;
@@ -391,12 +387,12 @@ export class TableScene {
       const color = mine ? (mine.selected ? PICKED_COLOR : PREVIOUS_COLOR) : 0x8d949c;
       const material = view.label.material;
       const selected = mine?.selected ?? false;
-      const texture = this.label(String(slot + 1), color, 'plain');
+      const texture = this.label(String(slot + 1), color);
       if (material.map !== texture) {
         material.map = texture;
         material.needsUpdate = true;
       }
-      material.opacity = 0.55;
+      material.opacity = 1;
       view.label.scale.setScalar(46);
       view.bar.color.setHex(selected ? color : BAR_COLOR);
       view.bar.emissive.setHex(selected ? color : 0);
