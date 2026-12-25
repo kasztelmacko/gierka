@@ -51,11 +51,11 @@ export class Game {
   }
 
   private place(from: SimState): void {
-    const { scoreBlack, scoreGreen } = S;
-    const score = [this.state[scoreBlack], this.state[scoreGreen]];
+    const { score_team_1, score_team_2 } = S;
+    const score = [this.state[score_team_1], this.state[score_team_2]];
     this.state = from.slice();
-    this.state[scoreBlack] = score[0];
-    this.state[scoreGreen] = score[1];
+    this.state[score_team_1] = score[0];
+    this.state[score_team_2] = score[1];
     this.before = this.state.slice();
     this.onPlaced(this.state);
   }
@@ -73,7 +73,7 @@ export class Game {
     this.controls.release();
   }
 
-  /** Puts the ball back on the black middle attacker. */
+  /** Puts the ball back on the team_1 middle attacker. */
   resetSituation(): void {
     this.situation = this.freshSituation();
     this.place(this.situation);

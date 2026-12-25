@@ -50,9 +50,9 @@ interface LockCase {
 const slideShare = (share: number) => Math.round(share * SLIDE_INPUT_ONE);
 const hold = (rod: number, spin = 0, slide = 0): Command => ({ rod, spin, slide, hold: true });
 
-/** Black attack. The middle figure sits on the centre line at slide 0. */
+/** team_1 attack. The middle figure sits on the centre line at slide 0. */
 const ATTACK = RODS[5].x;
-/** Green defence has two figures, so slide 120 puts one of them on the centre line. */
+/** team_2 defence has two figures, so slide 120 puts one of them on the centre line. */
 const DEFENCE_ON_LINE = 120;
 /** Move a goalkeeper off the centre line so a straight kick can be locked on its own. */
 const KEEPER_ASIDE = 80;
@@ -229,7 +229,7 @@ const CASES: readonly LockCase[] = [
     hash: '9aec2f6ae85354c4',
   },
   {
-    name: 'green normal kick',
+    name: 'team_2 normal kick',
     tune: PLAY_TUNE,
     layout: { ball: [RODS[2].x - 27, 0], rods: { 2: 0, 0: KEEPER_ASIDE } },
     strokes: [
