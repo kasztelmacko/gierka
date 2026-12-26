@@ -42,7 +42,7 @@ turn a full 360 degrees in one swing, including past the top. A wall takes a
 little speed off the ball.
 
 The ball rolls after a hit. The menu has a sensitivity slider and an RGB picker
-for each team's colour. The ball speed is capped at 10 m/s.
+for each team's colour. The ball speed is capped at 7 m/s.
 
 ## How it works
 

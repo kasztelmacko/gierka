@@ -17,7 +17,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 const DEFAULTS: Settings = {
   team: team_1,
-  sensitivity: 0.15,
+  sensitivity: 0.1,
   colors: [...DEFAULT_TEAM_COLORS],
 };
 

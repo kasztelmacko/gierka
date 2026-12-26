@@ -251,7 +251,7 @@ describe('saved settings', () => {
       expect(settings).not.toHaveProperty('mouseDpi');
       expect(settings).toMatchObject({
         team: 1,
-        sensitivity: 0.15,
+        sensitivity: 0.1,
         colors: ['#17181b', '#7df02a'],
       });
     }
@@ -263,7 +263,7 @@ describe('saved settings', () => {
 
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
-    expect(defaults.sensitivity).toBe(0.15);
+    expect(defaults.sensitivity).toBe(0.1);
     expect(defaults.colors).toEqual(['#17181b', '#7df02a']);
     for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);

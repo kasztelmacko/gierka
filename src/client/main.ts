@@ -15,8 +15,8 @@ import {
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** Play uses the tested defaults: 0.15 mm per count and a 10 m/s ball cap. */
-const PLAY_MAX_SPEED = 10;
+/** Play uses the tested defaults: 0.10 mm per count and a 7 m/s ball cap. */
+const PLAY_MAX_SPEED = 7;
 
 const settings = loadSettings();
 
