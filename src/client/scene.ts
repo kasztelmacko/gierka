@@ -63,8 +63,8 @@ const PICKED_COLOR = 0xffa526;
 const PREVIOUS_COLOR = 0x35c6ff;
 const ENEMY_HELD_COLOR = 0xff4d8d;
 const BAR_COLOR = 0xc9ced4;
-/** The same for both goals, whatever the teams wear. */
-const GOAL_FLOOR_COLOR = 0x1b1d20;
+/** The two greens of the pitch stripes. The goal floors have the first one. */
+const PITCH_GREENS = ['#1a7a40', '#17713a'] as const;
 const SCORE_EDGE = 2.6;
 const SCORE_UNUSED = 0x4a4f55;
 const SCORE_SLIDE_MS = 280;
@@ -118,7 +118,7 @@ function pitchTexture(): THREE.Texture {
   canvas.height = h;
   const g = canvas.getContext('2d')!;
   for (let i = 0; i < 16; i++) {
-    g.fillStyle = i % 2 ? '#17713a' : '#1a7a40';
+    g.fillStyle = PITCH_GREENS[i % 2];
     g.fillRect((i * w) / 16, 0, w / 16 + 1, h);
   }
   g.translate(w / 2, h / 2);
@@ -305,7 +305,7 @@ export class TableScene {
       add(back, side * (FIELD_HALF_X + GOAL_DEPTH + (endWidth - GOAL_DEPTH) / 2), railY, 0);
       const floor = new THREE.Mesh(
         new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_HALF_Y * 2),
-        standard(GOAL_FLOOR_COLOR, 0.9),
+        standard(hexNumber(PITCH_GREENS[0]), 0.85),
       );
       floor.rotation.x = -Math.PI / 2;
       add(floor, side * (FIELD_HALF_X + GOAL_DEPTH / 2), 0.5, 0);
