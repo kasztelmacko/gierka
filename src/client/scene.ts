@@ -538,7 +538,7 @@ export class TableScene {
     part(roundedBox(depth, neck, width, NECK_EDGE, plastic), -neck / 2);
     part(roundedBox(depth + 1.6, 4, width + 1.6, 1.2, trim), -LEG_LENGTH + FOOT_TOP + 1, trim);
     part(roundedBox(TORSO_HALF_THICKNESS * 2, TORSO_BOTTOM - TORSO_TOP, TORSO_HALF_WIDTH * 2, TORSO_EDGE, plastic), -(TORSO_TOP + TORSO_BOTTOM) / 2);
-    part(roundedBox(20.6, 5, 34.6, 1.4, trim), -26, trim);
+    part(roundedBox(20.6, 5, 34.6, 1.4, trim), -TORSO_BOTTOM + 7, trim);
     part(new THREE.Mesh(new THREE.SphereGeometry(HEAD_R, 20, 14)), HEAD_HEIGHT);
   }
 
@@ -625,7 +625,7 @@ export class TableScene {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Keeps the full length of the table in view on narrower windows.
-    const halfWidth = 0.65;
+    const halfWidth = 0.685;
     const halfHeight = Math.max(halfWidth / this.camera.aspect, 0.335);
     this.camera.fov = (2 * Math.atan(halfHeight) * 180) / Math.PI;
     const near = attackSign(this.team);

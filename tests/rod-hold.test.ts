@@ -25,7 +25,7 @@ function rodSpin(s: ReturnType<typeof createState>): number {
 
 /** Ball just in front of the middle attack figure, rolling into it. */
 function incoming(speed: number, y = 0) {
-  const s = createState({ ball: [250, y], rods: { [ROD]: 0 } });
+  const s = createState({ ball: [265, y], rods: { [ROD]: 0 } });
   s[S.ballVX] = -speed;
   return s;
 }
@@ -81,7 +81,7 @@ test('a side hit on a free figure turns the shared row', () => {
 });
 
 test('a hit along the rod slides a free row', () => {
-  const s = createState({ ball: [210, 22], rods: { [ROD]: 0 } });
+  const s = createState({ ball: [225, 22], rods: { [ROD]: 0 } });
   s[S.ballVY] = -toUnits(12);
   let lowest = 0;
   for (let i = 0; i < 16; i++) {
@@ -92,7 +92,7 @@ test('a hit along the rod slides a free row', () => {
 });
 
 test('hitting one figure moves the whole row', () => {
-  const s = createState({ ball: [250, 0], rods: { [ROD]: 0 } });
+  const s = createState({ ball: [265, 0], rods: { [ROD]: 0 } });
   s[S.ballVX] = -HIGH;
   let moved = false;
   for (let i = 0; i < 12; i++) {
@@ -167,7 +167,7 @@ test('a spinning fast ball keeps some of its spin after a free hit', () => {
 });
 
 test('an edge hit can turn the ball and change its spin', () => {
-  const s = createState({ ball: [250, 22], rods: { [ROD]: 0 } });
+  const s = createState({ ball: [265, 22], rods: { [ROD]: 0 } });
   s[S.ballVX] = -HIGH;
   for (let i = 0; i < 8; i++) step(s, createInput());
   expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(0.2);

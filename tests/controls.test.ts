@@ -30,9 +30,9 @@ const up = (code: string): InputEvent => ({ t: 0, type: 'key', code, down: false
 const move = (dx: number, dy = 0): InputEvent => ({ t: 0, type: 'move', dx, dy });
 
 /** The controls wired to a simulation, one call of tick() per simulated tick. */
-function setUp(team: Team = 0) {
+function setUp(team: Team = 0, ballX = 0) {
   const controls = new RodControls();
-  const s: SimState = createState({ ball: [0, 0] });
+  const s: SimState = createState({ ball: [ballX, 0] });
   const input = createInput();
   const tick = (...events: InputEvent[]) => {
     for (const event of events) controls.handle(event);
@@ -211,7 +211,8 @@ describe('Shift', () => {
   test('a shot with both rods flicked together repeats exactly', () => {
     for (const team of [0, 1] as const) {
       const play = () => {
-        const run = setUp(team);
+        // The ball lies in front of the midfield.
+        const run = setUp(team, team === 0 ? -35 : 35);
         run.run(8, down('ShiftLeft'), move(20));
         run.run(10, move(200));
         run.run(300);

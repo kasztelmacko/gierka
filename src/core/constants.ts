@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 34;
+export const PHYSICS_VERSION = 35;
 
 export const TICK_RATE = 240;
 
@@ -11,8 +11,10 @@ const perTick = (v: number) => v / TICK_RATE;
 const perTick2 = (a: number) => a / (TICK_RATE * TICK_RATE);
 
 // Lengths are millimetres. x runs from the team_1 goal (-) to the team_2 goal (+),
-// y across the table, z up from the pitch.
-export const FIELD_HALF_X = 560;
+// y across the table, z up from the pitch. The pitch, the rows and the length of the leg
+// follow real full-size tables: rows 150 apart, the keeper 75 from the goal line, the bars
+// 77 above the pitch and the sole 73 below them, so facing feet pass without touching.
+export const FIELD_HALF_X = 600;
 export const FIELD_HALF_Y = 340;
 export const GOAL_HALF_Y = 100;
 export const GOAL_DEPTH = 90;
@@ -21,11 +23,11 @@ export const BALL_R = 17.5;
 /** Top speed of the ball, and of a foot. An estimate of the hardest shots. */
 export const BALL_MAX_SPEED = perTick(10000);
 
-export const ROD_HEIGHT = 88;
+export const ROD_HEIGHT = 77;
 /** Rod axis down to the height of the ball's centre: the arm that sets kick speed. */
 export const BALL_ARM = ROD_HEIGHT - BALL_R;
 /** Rod axis to the sole of the foot. */
-export const LEG_LENGTH = 84;
+export const LEG_LENGTH = 73;
 /**
  * The foot is a wedge, as on professional tables: seen from the side it is thickest at
  * its shoulder and tapers to a narrow toe, so its front and back faces look slightly down.
@@ -34,11 +36,11 @@ export const LEG_LENGTH = 84;
  */
 export const FOOT_HALF_WIDTH = 11;
 /** At the shoulder, the thickest place. */
-export const FOOT_HALF_THICKNESS = 9.5;
+export const FOOT_HALF_THICKNESS = 8.5;
 export const TOE_HALF_THICKNESS = 3;
 /** Heights above the sole: of the shoulder, and of the top, where the foot meets the neck. */
-export const FOOT_SHOULDER = 30;
-export const FOOT_TOP = 36;
+export const FOOT_SHOULDER = 26;
+export const FOOT_TOP = 32;
 /** Rounding of every edge of the foot, in mm. */
 export const FOOT_EDGE = 2.5;
 /** The thinner part of the leg between the torso and the foot. */
@@ -62,7 +64,7 @@ export const BAR_BOTTOM = RAIL_TOP - 14 - BAR_THICKNESS / 2;
 export const BAR_R = 6.5;
 /** The torso, as distances along the leg from the bar. Negative is above the bar. */
 export const TORSO_TOP = -17;
-export const TORSO_BOTTOM = 33;
+export const TORSO_BOTTOM = 26;
 export const TORSO_HALF_WIDTH = 17;
 export const TORSO_HALF_THICKNESS = 10;
 export const TORSO_EDGE = 2.4;
@@ -99,14 +101,14 @@ const midfield = { count: 5, spacing: 120, travel: 80 };
 const attack = { count: 3, spacing: 190, travel: 130 };
 
 export const RODS: readonly RodSpec[] = [
-  { team: team_1, x: -490, ...goalkeeper },
-  { team: team_1, x: -350, ...defence },
-  { team: team_2, x: -210, ...attack },
-  { team: team_1, x: -70, ...midfield },
-  { team: team_2, x: 70, ...midfield },
-  { team: team_1, x: 210, ...attack },
-  { team: team_2, x: 350, ...defence },
-  { team: team_2, x: 490, ...goalkeeper },
+  { team: team_1, x: -525, ...goalkeeper },
+  { team: team_1, x: -375, ...defence },
+  { team: team_2, x: -225, ...attack },
+  { team: team_1, x: -75, ...midfield },
+  { team: team_2, x: 75, ...midfield },
+  { team: team_1, x: 225, ...attack },
+  { team: team_2, x: 375, ...defence },
+  { team: team_2, x: 525, ...goalkeeper },
 ];
 export const ROD_COUNT = RODS.length;
 
@@ -162,7 +164,7 @@ export const AIR_DRAG = 1.0e-5;
 export const GOAL_DRAG = 12 / TICK_RATE;
 
 /** The corners are raised, as on real one-goalkeeper tables, so the ball never dies there. */
-export const CORNER_X = 415;
+export const CORNER_X = 455;
 export const CORNER_Y = 115;
 export const CORNER_ACCEL = perTick2(500);
 
@@ -185,7 +187,7 @@ export const SHAFT_MASS = 0.9 / BALL_KG;
 export const FIGURE_MASS = 0.06 / BALL_KG;
 /** The shaft lies on the axis, so it adds little. A figure spreads its mass over the leg and torso. */
 export const SHAFT_INERTIA = SHAFT_MASS * 8.5 * 8.5;
-export const FIGURE_INERTIA = FIGURE_MASS * 48 * 48;
+export const FIGURE_INERTIA = FIGURE_MASS * 42 * 42;
 /** Bearing friction of a row nobody holds: a constant part and a part that grows with speed. */
 export const FREE_SLIDE_FRICTION = perTick2(1000);
 export const FREE_SPIN_FRICTION = perTick2(12);
@@ -196,7 +198,7 @@ export const PRESS_TRAVEL = 1;
 /** Impulse per tick on the trapped ball at that point: a hand pressing with about 10 N. */
 export const PRESS_LOAD = perTick2((10 / BALL_KG) * 1000);
 
-/** A ball that lies still this long anywhere but on the pitch, such as on a rail, is out of play. */
+/** A ball that lies still this long where no figure can play it is out of play. */
 export const STRANDED_TICKS = 60;
 
 export const SHOT_MIN_SPEED = perTick(1500);

@@ -33,8 +33,8 @@ const ballSpeed = (s: Int32Array) =>
 function sweep(axis: 'turn' | 'slide', speed: number, reportHz: number) {
   const s =
     axis === 'turn'
-      ? createState({ ball: [236, 0], rods: { 7: 80 } })
-      : createState({ ball: [210, 40] });
+      ? createState({ ball: [251, 0], rods: { 7: 80 } })
+      : createState({ ball: [225, 40] });
   if (axis === 'turn') {
     s[rodBase(5) + R.angle] = s[rodBase(5) + R.target] = degToAngle(-30);
   }
@@ -153,7 +153,7 @@ describe('real-world behaviour of the ball', () => {
 
   test('a ball bounces off a held figure and off a wall by the set share', () => {
     for (const speed of [4, 12, 25]) {
-      const figure = launch(250, 0, -speed, 0);
+      const figure = launch(265, 0, -speed, 0);
       while (toMm(figure[S.ballVX]) < 0) step(figure, holdRod(5));
       expect(toMm(figure[S.ballVX]) / speed).toBeGreaterThan(FOOT_BOUNCE - 0.09);
       expect(toMm(figure[S.ballVX]) / speed).toBeLessThan(FOOT_BOUNCE + 0.01);
@@ -189,9 +189,9 @@ describe('real-world behaviour of the ball', () => {
   });
 
   test('a resting ball stays exactly where it is', () => {
-    const s = createState({ ball: [237, 0] });
+    const s = createState({ ball: [252, 0] });
     for (let i = 0; i < 1000; i++) step(s, holdRod(5));
-    expect(s[S.ballX]).toBe(toUnits(237));
+    expect(s[S.ballX]).toBe(toUnits(252));
     expect(s[S.ballY]).toBe(0);
   });
 });

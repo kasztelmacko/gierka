@@ -34,10 +34,10 @@ test('the tapered face looks slightly down and a corner follows the rounded edge
   expect(contact.nx).toBeGreaterThan(0.6);
   expect(contact.ny).toBeGreaterThan(0.6);
   const lean = (54 * Math.PI) / 180;
-  legContact(68, 0, Math.sin(lean), Math.cos(lean), contact);
+  legContact(59, 0, Math.sin(lean), Math.cos(lean), contact);
   expect(contact.nz).toBeLessThan(-0.95);
   expect(Math.abs(contact.ny)).toBeLessThan(0.05);
-  legContact(68, 11, Math.sin(lean), Math.cos(lean), contact);
+  legContact(59, 11, Math.sin(lean), Math.cos(lean), contact);
   expect(contact.nz).toBeLessThan(-0.9);
   expect(contact.ny).toBeGreaterThan(0.05);
 });
@@ -65,14 +65,14 @@ test('the gap to a figure grows along the contact normal, all around it', () => 
 });
 
 test('a front swing sends a still ball away from the figure', () => {
-  const s = createState({ ball: [237, 0], rods: { 5: 0 } });
+  const s = createState({ ball: [252, 0], rods: { 5: 0 } });
   for (let i = 0; i < 20; i++) step(s, holdRod(5, 900));
-  expect(ballX(s)).toBeGreaterThan(250);
+  expect(ballX(s)).toBeGreaterThan(265);
   expect(toMm(s[S.ballVX])).toBeGreaterThan(0);
 });
 
 test('a side slide gives a still ball a sideways impulse', () => {
-  const s = createState({ ball: [210, 20], rods: { 5: 0 } });
+  const s = createState({ ball: [225, 20], rods: { 5: 0 } });
   for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, Math.round(0.2 * SLIDE_INPUT_ONE)));
   expect(ballY(s)).toBeGreaterThan(20);
   expect(toMm(s[S.ballVY])).toBeGreaterThan(0);
@@ -81,23 +81,23 @@ test('a side slide gives a still ball a sideways impulse', () => {
 });
 
 test('an angled contact deflects the ball along the contact', () => {
-  const s = createState({ ball: [228, 16], rods: { 5: 0 } });
+  const s = createState({ ball: [243, 16], rods: { 5: 0 } });
   for (let i = 0; i < 12; i++) step(s, holdRod(5, 0, Math.round(0.25 * SLIDE_INPUT_ONE)));
   expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(0.2);
   expect(speed(s)).toBeGreaterThan(50);
 });
 
 test('a moving ball deflects off a still figure', () => {
-  const s = createState({ ball: [170, 0], rods: { 5: 0 } });
+  const s = createState({ ball: [185, 0], rods: { 5: 0 } });
   s[S.ballVX] = Math.round(8 * 65536);
   const startVx = toMm(s[S.ballVX]);
   for (let i = 0; i < 20; i++) step(s, holdRod(5));
   expect(toMm(s[S.ballVX])).toBeLessThan(startVx);
-  expect(ballX(s)).toBeLessThan(210);
+  expect(ballX(s)).toBeLessThan(225);
 });
 
 test('a pushing figure moves the ball at its own speed and cannot pull it back', () => {
-  const s = createState({ ball: [210, 28.55], rods: { 5: 0 } });
+  const s = createState({ ball: [225, 28.55], rods: { 5: 0 } });
   const slide = Math.round(0.03 * SLIDE_INPUT_ONE);
   for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, slide));
   expect(toMm(s[S.ballVY]) / toMm(s[rodBase(5) + R.vy])).toBeCloseTo(1, 1);
@@ -108,7 +108,7 @@ test('a pushing figure moves the ball at its own speed and cannot pull it back',
 });
 
 test('the ball keeps its own motion after the figure moves away', () => {
-  const s = createState({ ball: [237, 0], rods: { 5: 0 } });
+  const s = createState({ ball: [252, 0], rods: { 5: 0 } });
   for (let i = 0; i < 12; i++) step(s, holdRod(5, 1200));
   const vx = toMm(s[S.ballVX]);
   const x = ballX(s);
@@ -119,7 +119,7 @@ test('the ball keeps its own motion after the figure moves away', () => {
 });
 
 test('slow and fast side hits both send the ball away', () => {
-  const slow = createState({ ball: [210, 20], rods: { 5: 0 } });
+  const slow = createState({ ball: [225, 20], rods: { 5: 0 } });
   for (let i = 0; i < 4; i++) step(slow, holdRod(5, 0, Math.round(0.04 * SLIDE_INPUT_ONE)));
   expect(ballY(slow)).toBeGreaterThan(22);
   expect(toMm(slow[S.ballVY])).toBeGreaterThan(0);
@@ -127,7 +127,7 @@ test('slow and fast side hits both send the ball away', () => {
   for (let i = 0; i < 8; i++) step(slow, holdRod(5, 0));
   expect(figureGap(slow)).toBeGreaterThan(1);
 
-  const fast = createState({ ball: [210, 20], rods: { 5: 0 } });
+  const fast = createState({ ball: [225, 20], rods: { 5: 0 } });
   for (let i = 0; i < 4; i++) step(fast, holdRod(5, 0, Math.round(0.35 * SLIDE_INPUT_ONE)));
   expect(ballY(fast)).toBeGreaterThan(22);
   expect(toMm(fast[S.ballVY])).toBeGreaterThan(0);
@@ -143,7 +143,7 @@ const frontTurnSpeed = (spin: number) =>
   Math.abs(angleToTravel(spin * SPIN_INPUT_SHIFT * RAD_PER_UNIT));
 
 test('an extremely slow rotation moves the ball gently along the body', () => {
-  const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+  const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
   const start = ballX(s);
   const foot = frontTurnSpeed(20);
   for (let i = 0; i < 12; i++) step(s, holdRod(5, 20));
@@ -154,7 +154,7 @@ test('an extremely slow rotation moves the ball gently along the body', () => {
 
 test('a touching foot passes on its own speed, however small', () => {
   for (const spin of [10, 40, 123, 400]) {
-    const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
     // The first tick also has to set the ball rolling, which takes some of its speed.
     for (let i = 0; i < 4; i++) step(s, holdRod(5, spin));
     expect(ballSpeed(s) / frontTurnSpeed(spin)).toBeGreaterThan(0.9);
@@ -164,29 +164,29 @@ test('a touching foot passes on its own speed, however small', () => {
 });
 
 test('a small contact near one metre per second does not bounce', () => {
-  const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
-  const foot = frontTurnSpeed(616);
-  step(s, holdRod(5, 616));
+  const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
+  const foot = frontTurnSpeed(740);
+  step(s, holdRod(5, 740));
   expect(foot * TICK_RATE).toBeGreaterThan(900);
   expect(ballSpeed(s)).toBeLessThan(foot * 1.15);
   expect(figureGap(s)).toBeLessThan(0.2);
 });
 
 test('a gradual rotation lets the ball roll or slide along the body', () => {
-  const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+  const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
   let peakGap = 0;
   for (let i = 0; i < 20; i++) {
     step(s, holdRod(5, 30));
     peakGap = Math.max(peakGap, figureGap(s));
   }
-  expect(ballX(s)).toBeGreaterThan(234);
+  expect(ballX(s)).toBeGreaterThan(249);
   expect(peakGap).toBeLessThan(0.35);
   expect(ballSpeed(s)).toBeLessThan(frontTurnSpeed(30) * 1.25);
 });
 
 test('moderate and fast hits transfer more momentum than a gentle touch', () => {
   const peak = (spin: number) => {
-    const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
     let fastest = 0;
     for (let i = 0; i < 10; i++) {
       step(s, holdRod(5, spin));
@@ -202,24 +202,24 @@ test('moderate and fast hits transfer more momentum than a gentle touch', () => 
 });
 
 test('a fast tangential slide does not turn into an outward kick', () => {
-  const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+  const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
   const slide = Math.round(0.3 * SLIDE_INPUT_ONE);
   for (let i = 0; i < 3; i++) step(s, holdRod(5, 0, slide));
   expect(Math.abs(toMm(s[S.ballVX]))).toBeLessThan(0.35);
-  expect(Math.abs(ballX(s) - 233.5)).toBeLessThan(1.5);
+  expect(Math.abs(ballX(s) - 248.5)).toBeLessThan(1.5);
 });
 
 test('a gentle slide along the face does not kick the ball out or carry it', () => {
-  const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+  const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
   const slide = Math.round(0.06 * SLIDE_INPUT_ONE);
   for (let i = 0; i < 4; i++) step(s, holdRod(5, 0, slide));
   expect(Math.abs(toMm(s[S.ballVX]))).toBeLessThan(0.25);
-  expect(Math.abs(ballX(s) - 233.5)).toBeLessThan(1.2);
+  expect(Math.abs(ballX(s) - 248.5)).toBeLessThan(1.2);
   expect(Math.abs(ballY(s))).toBeLessThan(1);
 });
 
 test('friction from a turning contact can move the ball along the body', () => {
-  const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+  const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
   const slide = Math.round(0.08 * SLIDE_INPUT_ONE);
   for (let i = 0; i < 4; i++) step(s, holdRod(5, 40, slide));
   expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(0.01);
@@ -227,7 +227,7 @@ test('friction from a turning contact can move the ball along the body', () => {
 });
 
 test('slow side contact stays interactive without a hard repulsion', () => {
-  const s = createState({ ball: [210, 28.6], rods: { 5: 0 } });
+  const s = createState({ ball: [225, 28.6], rods: { 5: 0 } });
   const slide = Math.round(0.02 * SLIDE_INPUT_ONE);
   const slideSpeed = 0.02 * SLIDE_MAX;
   step(s, holdRod(5, 0, slide));
@@ -239,7 +239,7 @@ test('slow side contact stays interactive without a hard repulsion', () => {
 });
 
 test('stopping while touching does not keep or drag the ball', () => {
-  const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+  const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
   for (let i = 0; i < 8; i++) step(s, holdRod(5, 40));
   const x = ballX(s);
   const vx = toMm(s[S.ballVX]);

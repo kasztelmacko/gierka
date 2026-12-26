@@ -28,6 +28,15 @@ import {
   TICK_RATE,
   toMm,
   toUnits,
+  FOOT_EDGE,
+  FOOT_HALF_THICKNESS,
+  FOOT_SHOULDER,
+  HEAD_HEIGHT,
+  HEAD_R,
+  STRANDED_TICKS,
+  TOE_HALF_THICKNESS,
+  TORSO_BOTTOM,
+  TORSO_HALF_THICKNESS,
 } from '../src/core/index.ts';
 import { createContact, SOLIDS, solidContact } from '../src/core/collision.ts';
 import { ballX, ballY, figureGap, holdRod, PRACTICE_LAYOUTS, random, wildInputs } from './helpers.ts';
@@ -72,7 +81,7 @@ describe('ball and walls', () => {
       [1, S.score_team_1, S.score_team_2],
       [-1, S.score_team_2, S.score_team_1],
     ]) {
-      const s = createState({ ball: [dir * 530, 60] });
+      const s = createState({ ball: [dir * 570, 60] });
       shoot(s, dir * BALL_MAX_SPEED, 0);
       for (let i = 0; i < 5; i++) step(s, createInput());
       expect(s[score]).toBe(1);
@@ -95,7 +104,7 @@ describe('ball and walls', () => {
   test('a ball that rolls slowly over the line is a goal, and never stops behind it', () => {
     for (const dir of [1, -1]) {
       for (let mmPerSecond = 20; mmPerSecond <= 400; mmPerSecond += 10) {
-        const s = createState({ ball: [dir * 545, 40] });
+        const s = createState({ ball: [dir * 585, 40] });
         shoot(s, (dir * mmPerSecond) / TICK_RATE, 0);
         for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput());
         const scored = s[dir > 0 ? S.score_team_1 : S.score_team_2] === 1;
@@ -105,7 +114,7 @@ describe('ball and walls', () => {
     }
   });
 
-  test('a ball at rest between the keeper and the line can still be played', () => {
+  test('a ball at rest between the keeper and the line can be played or comes back', () => {
     const dead: number[] = [];
     for (let x = 540; x <= FIELD_HALF_X; x += 2) {
       const moved = [1500, -1500].some((spin) => {
@@ -119,7 +128,7 @@ describe('ball and walls', () => {
   });
 
   test('a ball wide of the goal bounces back', () => {
-    const s = createState({ ball: [530, 105] });
+    const s = createState({ ball: [570, 105] });
     shoot(s, BALL_MAX_SPEED, 0);
     step(s, createInput());
     expect(s[S.score_team_1]).toBe(0);
@@ -127,24 +136,24 @@ describe('ball and walls', () => {
   });
 
   test('a ball on the post is deflected', () => {
-    const s = createState({ ball: [500, 88] });
+    const s = createState({ ball: [540, 88] });
     shoot(s, 20, 0);
     for (let i = 0; i < 4; i++) step(s, createInput());
     expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(1);
   });
 
   test('after a goal the ball comes back to its spot at rest', () => {
-    const s = createState({ ball: [530, 60] });
+    const s = createState({ ball: [570, 60] });
     shoot(s, 40, 0);
     for (let i = 0; i < 400; i++) step(s, createInput());
     expect(s[S.score_team_1]).toBe(1);
     expect(s[S.goalTimer]).toBe(0);
-    expect(ballX(s)).toBeCloseTo(530, 0);
+    expect(ballX(s)).toBeCloseTo(570, 0);
     expect(speed(s)).toBe(0);
   });
 
   test('the tenth goal stays at 10 until the ball returns, then the score resets', () => {
-    const s = createState({ ball: [530, 60] });
+    const s = createState({ ball: [570, 60] });
     s[S.score_team_1] = MAX_SCORE - 1;
     s[S.score_team_2] = 4;
     shoot(s, 40, 0);
@@ -158,9 +167,9 @@ describe('ball and walls', () => {
   });
 
   test('the raised corners bring the ball back into reach', () => {
-    const s = createState({ ball: [540, 320] });
+    const s = createState({ ball: [580, 320] });
     for (let i = 0; i < 3 * TICK_RATE; i++) step(s, createInput());
-    expect(Math.abs(ballX(s)) < 424 || Math.abs(ballY(s)) < 130).toBe(true);
+    expect(Math.abs(ballX(s)) < 464 || Math.abs(ballY(s)) < 130).toBe(true);
   });
 });
 
@@ -168,12 +177,12 @@ describe('ball and figures', () => {
   test('a still figure stops a full-speed ball from either side at every sub-tick offset', () => {
     for (const dir of [1, -1]) {
       for (let offset = 0; offset < 90; offset++) {
-        const s = createState({ ball: [210 - dir * (60 + offset), 0] });
+        const s = createState({ ball: [225 - dir * (60 + offset), 0] });
         // Leaves out the midfield rod, which is in the way on one side.
         s[rodBase(4) + R.y] = toUnits(60);
         shoot(s, dir * BALL_MAX_SPEED, 0);
         for (let i = 0; i < 4; i++) step(s, holdRod(5));
-        expect(dir * (ballX(s) - 210)).toBeLessThan(0);
+        expect(dir * (ballX(s) - 225)).toBeLessThan(0);
         expect(figureGap(s)).toBeGreaterThan(-0.5);
       }
     }
@@ -181,19 +190,31 @@ describe('ball and figures', () => {
 
   test('the fastest flick never passes through the ball', () => {
     for (let mm = 24; mm <= 60; mm++) {
-      const s = createState({ ball: [210 + mm, 0] });
+      const s = createState({ ball: [225 + mm, 0] });
       for (let i = 0; i < 40; i++) step(s, holdRod(5, -300));
       for (let i = 0; i < 8; i++) step(s, holdRod(5, 30000));
-      expect(ballX(s) - 210).toBeGreaterThan(mm);
+      expect(ballX(s) - 225).toBeGreaterThan(mm);
       expect(s[S.shotCount]).toBeGreaterThan(0);
     }
   });
 
-  test('a ball at rest anywhere along the table can be played by some rod', () => {
+  test('figures on neighbouring rows never overlap, however they turn', () => {
+    // Every part of a figure stays within this distance of its bar.
+    const corner = Math.hypot(LEG_LENGTH - FOOT_EDGE, TOE_HALF_THICKNESS - FOOT_EDGE) + FOOT_EDGE;
+    const shoulder = Math.hypot(LEG_LENGTH - FOOT_SHOULDER, FOOT_HALF_THICKNESS);
+    const torso = Math.hypot(TORSO_BOTTOM, TORSO_HALF_THICKNESS);
+    const reach = Math.max(corner, shoulder, torso, HEAD_HEIGHT + HEAD_R);
+    for (let i = 1; i < RODS.length; i++) {
+      expect(RODS[i].x - RODS[i - 1].x).toBeGreaterThan(2 * reach);
+    }
+  });
+
+  test('a ball at rest anywhere along the table can be played, or is dead and comes back', () => {
     const dead: number[] = [];
-    for (let x = -540; x <= 540; x += 2) {
+    for (let x = -580; x <= 580; x += 2) {
       let moved = false;
       for (let rod = 0; rod < RODS.length; rod++) {
+        if (Math.abs(x - RODS[rod].x) > LEG_LENGTH + 2 * BALL_R) continue;
         for (const spin of [1500, -1500]) {
           const s = createState({ ball: [x, 0] });
           // Every other rod has a figure on the centre line already.
@@ -203,9 +224,17 @@ describe('ball and figures', () => {
           if (Math.abs(ballX(s) - x) > 5) moved = true;
         }
       }
-      if (!moved) dead.push(x);
+      const s = createState({ ball: [x, 0] });
+      for (let i = 0; i <= STRANDED_TICKS; i++) step(s, createInput());
+      const returned = s[S.goalTimer] > 0;
+      if (returned) dead.push(x);
+      // Exactly the places that no foot can play are dead.
+      expect(moved).toBe(!returned);
     }
-    expect(dead).toEqual([]);
+    // Only a narrow strip halfway between two rows.
+    for (const x of dead) {
+      expect(Math.min(...RODS.map((rod) => Math.abs(rod.x - x)))).toBeGreaterThan(68);
+    }
   }, 30000);
 
   test('a rod keeps turning past the top instead of stopping there', () => {
@@ -233,7 +262,7 @@ describe('ball and figures', () => {
   test('a sliding foot hits a ball on its side and the ball then separates', () => {
     for (const share of [0.02, 0.05, 0.1, 0.2]) {
       const slide = Math.round(share * SLIDE_INPUT_ONE);
-      const s = createState({ ball: [210, 20], rods: { 5: 0 } });
+      const s = createState({ ball: [225, 20], rods: { 5: 0 } });
       for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, slide));
       expect(ballY(s)).toBeGreaterThan(20);
       expect(toMm(s[S.ballVY])).toBeGreaterThan(0);
@@ -243,7 +272,7 @@ describe('ball and figures', () => {
   });
 
   test('a pixel-slow turn does not lock the ball to the figure', () => {
-    const s = createState({ ball: [237, 0], rods: { 5: 0 } });
+    const s = createState({ ball: [252, 0], rods: { 5: 0 } });
     const start = ballX(s);
     for (let i = 0; i < 12; i++) step(s, holdRod(5, 80));
     for (let i = 0; i < 8; i++) step(s, holdRod(5, 0));
@@ -252,7 +281,7 @@ describe('ball and figures', () => {
   });
 
   test('a slide into the corner of the leg deflects the ball and lets it leave', () => {
-    const s = createState({ ball: [228, 16], rods: { 5: 0 } });
+    const s = createState({ ball: [243, 16], rods: { 5: 0 } });
     const slide = Math.round(0.2 * SLIDE_INPUT_ONE);
     for (let i = 0; i < 8; i++) step(s, holdRod(5, 0, slide));
     expect(speed(s)).toBeGreaterThan(20);
@@ -261,8 +290,8 @@ describe('ball and figures', () => {
 
   test('a gentle turn lets the ball leave instead of pulling it back into reach', () => {
     for (const [rod, start, sign, spin] of [
-      [5, 233.5, 1, 120],
-      [2, -233.5, -1, -120],
+      [5, 248.5, 1, 120],
+      [2, -248.5, -1, -120],
     ] as const) {
       const s = createState({ ball: [start, 0], rods: { [rod]: 0 } });
       for (let i = 0; i < 80; i++) step(s, holdRod(rod, spin));
@@ -273,7 +302,7 @@ describe('ball and figures', () => {
   });
 
   test('a small tilt still hits the ball and the ball then leaves', () => {
-    const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    const s = createState({ ball: [248.5, 0], rods: { 5: 0 } });
     for (let i = 0; i < 200; i++) {
       const now = (s[rodBase(5) + R.angle] / 2 ** 24) * 360;
       step(s, holdRod(5, now < 27.6 ? 40 : 0));
@@ -286,8 +315,8 @@ describe('ball and figures', () => {
 
   test('a slide and a turn can both send the ball away from the figure', () => {
     const travel = 0.4;
-    const slide = createState({ ball: [210, 20], rods: { 5: 0 } });
-    const turn = createState({ ball: [233.5, 0], rods: { 5: 0 } });
+    const slide = createState({ ball: [225, 20], rods: { 5: 0 } });
+    const turn = createState({ ball: [248.5, 0], rods: { 5: 0 } });
     const slideInput = Math.round((travel / SLIDE_MAX) * SLIDE_INPUT_ONE);
     const turnInput = Math.round(travel / (SPIN_INPUT_SHIFT * RAD_PER_UNIT * LEG_LENGTH));
     for (let i = 0; i < 8; i++) {
@@ -305,7 +334,7 @@ describe('ball and figures', () => {
   });
 
   test('a corner hit sends the ball toward that corner', () => {
-    const s = createState({ ball: [233, 16], rods: { 5: 0 } });
+    const s = createState({ ball: [248, 16], rods: { 5: 0 } });
     for (let i = 0; i < 6; i++) step(s, holdRod(5, -200));
     for (let i = 0; i < 10; i++) step(s, holdRod(5, 1800));
     expect(s[S.shotCount]).toBeGreaterThan(0);
@@ -333,25 +362,25 @@ describe('ball and figures', () => {
   });
 
   test('a slow ball meets a still figure without bouncing away or sticking', () => {
-    const s = createState({ ball: [210 - 40, 0] });
+    const s = createState({ ball: [225 - 40, 0] });
     shoot(s, 0.8, 0);
     for (let i = 0; i < 80; i++) step(s, createInput());
     expect(toMm(s[S.ballVX])).toBeGreaterThanOrEqual(0);
     expect(toMm(s[S.ballVX])).toBeLessThan(0.2);
-    expect(ballX(s)).toBeLessThan(210);
+    expect(ballX(s)).toBeLessThan(225);
   });
 
   test('a fast ball bounces off a still figure instead of sticking to it', () => {
-    const s = createState({ ball: [490 - 40, 0], rods: { 7: 0 } });
+    const s = createState({ ball: [525 - 40, 0], rods: { 7: 0 } });
     shoot(s, 3500 / TICK_RATE, 0);
     for (let i = 0; i < 8; i++) step(s, createInput());
-    expect(ballX(s)).toBeLessThan(490);
+    expect(ballX(s)).toBeLessThan(525);
     expect(toMm(s[S.ballVX])).toBeLessThan(3500 / TICK_RATE);
     expect(figureGap(s)).toBeGreaterThan(-0.5);
   });
 
   test('a foot pressed on the ball does not pin it or drag it along', () => {
-    const s = createState({ ball: [250, 0], rods: { 5: 0 } });
+    const s = createState({ ball: [265, 0], rods: { 5: 0 } });
     s[rodBase(5) + R.angle] = s[rodBase(5) + R.target] = Math.floor((2 ** 24 * 45) / 360);
     const startX = ballX(s);
     const startY = ballY(s);
@@ -376,7 +405,7 @@ describe('ball and figures', () => {
 
   test('a ball jammed against the side wall stops the rod', () => {
     // The outer attacker slides the ball into the wall and cannot go through it.
-    const s = createState({ ball: [210, 300], rods: { 5: 60 } });
+    const s = createState({ ball: [225, 300], rods: { 5: 60 } });
     for (let i = 0; i < 240; i++) step(s, holdRod(5, 0, SLIDE_INPUT_ONE));
     expect(figureGap(s)).toBeGreaterThan(-1);
     expect(toMm(s[rodBase(5) + R.y])).toBeLessThan(RODS[5].travel);

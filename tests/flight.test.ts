@@ -52,7 +52,7 @@ function until(s: SimState, check: () => boolean, input = createInput()): boolea
 
 test('a thrown ball rises as high as gravity allows', () => {
   const up = 6;
-  const s = launch([140, 0, 0], [0, 0, up]);
+  const s = launch([150, 0, 0], [0, 0, up]);
   let top = 0;
   for (let i = 0; i < 60; i++) {
     step(s, createInput());
@@ -63,7 +63,7 @@ test('a thrown ball rises as high as gravity allows', () => {
 });
 
 test('a dropped ball bounces lower each time and comes to rest on the pitch', () => {
-  const s = launch([140, 30, 180], [0, 0, 0]);
+  const s = launch([150, 30, 180], [0, 0, 0]);
   const tops: number[] = [];
   let last = 0;
   for (let i = 0; i < 800; i++) {
@@ -76,7 +76,7 @@ test('a dropped ball bounces lower each time and comes to rest on the pitch', ()
   for (let i = 1; i < tops.length; i++) expect(tops[i]).toBeLessThan(tops[i - 1] * 0.5);
   expect(height(s)).toBe(0);
   expect(s[S.ballVZ]).toBe(0);
-  expect(ballX(s)).toBeCloseTo(140, 3);
+  expect(ballX(s)).toBeCloseTo(150, 3);
 });
 
 test('an upright kick keeps the ball low, and scooping one from further ahead lifts it', () => {
@@ -96,7 +96,7 @@ test('an upright kick keeps the ball low, and scooping one from further ahead li
 });
 
 test('a high ball flies over the wall, which is no goal, and comes back to its spot', () => {
-  const s = launch([140, 0, 0], [0, 20, 12]);
+  const s = launch([165, 0, 0], [0, 20, 12]);
   expect(until(s, () => s[S.goalTimer] > 0)).toBe(true);
   expect(ballY(s)).toBeGreaterThan(TABLE_HALF_Y);
   expect([s[S.score_team_1], s[S.score_team_2]]).toEqual([0, 0]);
@@ -104,11 +104,11 @@ test('a high ball flies over the wall, which is no goal, and comes back to its s
   expect(until(s, () => toMm(s[S.ballZ]) < -300)).toBe(true);
   for (let i = 0; i < GOAL_PAUSE_TICKS; i++) step(s, createInput());
   expect(s[S.goalTimer]).toBe(0);
-  expect([ballX(s), ballY(s), height(s)]).toEqual([140, 0, 0]);
+  expect([ballX(s), ballY(s), height(s)]).toEqual([165, 0, 0]);
 });
 
 test('a ball that comes to lie on the rail is out of play', () => {
-  const s = launch([140, 365, RAIL_TOP + 5], [0, 0, 0]);
+  const s = launch([150, 365, RAIL_TOP + 5], [0, 0, 0]);
   expect(until(s, () => s[S.goalTimer] > 0)).toBe(true);
   expect(s[S.tick]).toBeGreaterThan(STRANDED_TICKS);
   expect(s[S.score_team_1]).toBe(0);
@@ -126,11 +126,11 @@ test('a ball flying over a goal end bounces off the posts of the scoreboard', ()
 
 test('a ball under the bar is a goal, on the bar it comes back, and over it there is none', () => {
   const shot = (z: number) => {
-    const s = launch([535, 60, z], [18, 0, 0]);
+    const s = launch([575, 60, z], [18, 0, 0]);
     let back = false;
     for (let i = 0; i < 30; i++) {
       step(s, createInput());
-      back ||= s[S.ballVX] < 0 && ballX(s) < 545;
+      back ||= s[S.ballVX] < 0 && ballX(s) < 585;
     }
     return { goal: s[S.score_team_1] === 1, back };
   };
@@ -141,11 +141,11 @@ test('a ball under the bar is a goal, on the bar it comes back, and over it ther
 
 test('a ball in the air bounces off the bar of a row and off the bodies of its figures', () => {
   // Between two figures there is only the steel bar.
-  const bar = launch([170, 95, 70], [14, 0, 0]);
+  const bar = launch([185, 95, 70], [14, 0, 0]);
   expect(until(bar, () => bar[S.ballVX] < 0, holdRod(5))).toBe(true);
   expect(ballX(bar)).toBeLessThan(RODS[5].x);
   // A little above the bar, at the head of the middle figure.
-  const head = launch([170, 0, 100], [14, 0, 0]);
+  const head = launch([185, 0, 100], [14, 0, 0]);
   expect(until(head, () => head[S.ballVX] < 0, holdRod(5))).toBe(true);
   expect(ballX(head)).toBeLessThan(RODS[5].x);
 });
@@ -153,7 +153,7 @@ test('a ball in the air bounces off the bar of a row and off the bodies of its f
 test('a full-speed shot into the body of a free or held figure drops off it instead of flying back', () => {
   for (const input of [createInput(), holdRod(7)]) {
     for (const z of [50, 60, 70]) {
-      const s = launch([400, 0, z], [BALL_MAX_SPEED, 0, 0]);
+      const s = launch([430, 0, z], [BALL_MAX_SPEED, 0, 0]);
       expect(until(s, () => s[S.ballVX] < BALL_MAX_SPEED * 32768, input)).toBe(true);
       const back = -toMm(s[S.ballVX]) / BALL_MAX_SPEED;
       expect(back).toBeLessThan(0.25);

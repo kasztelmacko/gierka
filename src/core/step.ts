@@ -1,5 +1,6 @@
 import {
   AIR_DRAG,
+  BALL_ARM,
   BALL_INERTIA,
   BALL_MAX_SPEED,
   BALL_R,
@@ -75,6 +76,8 @@ const TOUCH = 0.02;
 const MIN_ADVANCE = 1 / 64;
 /** Upper bound on the distance from a rod's axis to any point of its figures. */
 const REACH = LEG_LENGTH + FOOT_HALF_THICKNESS;
+/** Farthest from a row, along the table, that a toe can still touch a ball on the pitch. */
+const BALL_REACH = sqrt((LEG_LENGTH + BALL_R) * (LEG_LENGTH + BALL_R) - BALL_ARM * BALL_ARM);
 /** Passes over all touching contacts. A ball in a narrow wedge needs the most. */
 const SOLVER_PASSES = 60;
 const SOLVED = 1e-7;
@@ -600,6 +603,10 @@ function slowBall(): void {
   ball.wz = ball.wz < 0 ? -pivot : pivot;
 }
 
+/** Whether the ball lies on a rail or between two rows, where no figure can play it. */
+const outOfReach = () =>
+  ball.z > 2 * BALL_R || RODS.every(({ x }) => Math.abs(ball.x - x) > BALL_REACH);
+
 function moveBall(s: SimState): void {
   ball.x = toMm(s[S.ballX]);
   ball.y = toMm(s[S.ballY]);
@@ -631,7 +638,7 @@ function moveBall(s: SimState): void {
   limitSpeed();
 
   const still = touching > 0 && ballSpeed() < STILL;
-  s[S.stranded] = still && ball.z > 2 * BALL_R ? s[S.stranded] + 1 : 0;
+  s[S.stranded] = still && outOfReach() ? s[S.stranded] + 1 : 0;
   storeRods(s);
   s[S.ballX] = toUnits(ball.x);
   s[S.ballY] = toUnits(ball.y);

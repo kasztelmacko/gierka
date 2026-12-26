@@ -42,14 +42,18 @@ at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics 
   sole, like any ball between two flat surfaces, until the sole runs off it.
 - A ball caught between a foot and a wall stops the rod.
 - The foot is a wedge that tapers to a narrow toe, as on professional tables. Its faces look
-  slightly down, so they press the ball onto the pitch until the leg leans about 14 degrees.
+  slightly down, so they press the ball onto the pitch until the leg leans about 13 degrees.
 - The ball has weight and height. An upright kick keeps it low. Scooping a ball that lies
   further ahead lifts it, and a hard scoop can send it over the wall. It bounces off the
   pitch, the rods, the figures, the rails and the crossbar.
 - The ball and the feet go no faster than 10 m/s. A ball that hits the body of a figure
   drops off it, because the rod gives way.
-- A ball that leaves the table, or comes to lie on a rail, is out of play. Nobody scores and
-  it returns to its spot. A goal counts once the middle of the ball is over the line,
+- The table has the proportions of a real full-size one: a pitch of 1200 by 680 mm, rows
+  150 mm apart, bars 77 mm above the pitch and feet that reach 73 mm down. Feet of facing
+  rows therefore pass each other with 4 mm to spare.
+- A ball that leaves the table, comes to lie on a rail, or stops in the 14 mm strip halfway
+  between two rows, where no foot reaches, is out of play. Nobody scores and it returns to
+  its spot. A goal counts once the middle of the ball is over the line,
   under the crossbar.
 
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
