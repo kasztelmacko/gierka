@@ -5,8 +5,7 @@ import { RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
 import {
   loadSettings,
-  MOUSE_RATIO,
-  readMouseRatio,
+  readSensitivity,
   saveSettings,
   TEAM_PALETTE,
 } from './settings.ts';
@@ -25,12 +24,11 @@ let playing = false;
 /** Esc that just left play must not start play again on the same press. */
 let ignoreMenuEsc = false;
 
-const ratioSlider = byId<HTMLInputElement>('mouse-ratio');
-Object.assign(ratioSlider, MOUSE_RATIO);
+const sensitivitySlider = byId<HTMLInputElement>('sensitivity');
 
-function refreshMouse(): void {
-  ratioSlider.value = String(settings.mouseRatio);
-  byId('mouse-ratio-value').textContent = `${settings.mouseRatio.toFixed(2)} cm mouse = 1 cm foot`;
+function refreshSensitivity(): void {
+  sensitivitySlider.value = String(settings.mouseSensitivity);
+  byId('sensitivity-value').textContent = settings.mouseSensitivity.toFixed(2);
 }
 
 const swatches: { team: Team; hex: string; input: HTMLInputElement }[] = [];
@@ -68,10 +66,10 @@ function addSwatches(team: Team, host: string): void {
 addSwatches(team_1, 'colors-team-1');
 addSwatches(team_2, 'colors-team-2');
 
-ratioSlider.addEventListener('input', () => {
-  settings.mouseRatio = readMouseRatio(ratioSlider.valueAsNumber);
+sensitivitySlider.addEventListener('input', () => {
+  settings.mouseSensitivity = readSensitivity(sensitivitySlider.valueAsNumber);
   saveSettings(settings);
-  refreshMouse();
+  refreshSensitivity();
 });
 
 function retry(): void {
@@ -124,7 +122,7 @@ function choice(
 }
 
 function refresh(): void {
-  refreshMouse();
+  refreshSensitivity();
   applyTeamColors();
   choice(
     'choose-team',

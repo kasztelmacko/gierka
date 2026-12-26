@@ -142,7 +142,7 @@ input:focus-visible {
 }
 
 .slider output {
-  min-width: 178px;
+  min-width: 32px;
   font-variant-numeric: tabular-nums;
   color: var(--dim);
 }

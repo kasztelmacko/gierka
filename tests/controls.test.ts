@@ -251,48 +251,42 @@ describe('saved settings', () => {
       expect(settings).not.toHaveProperty('mouseDpi');
       expect(settings).toMatchObject({
         team: 1,
-        mouseRatio: 0.2,
+        mouseSensitivity: 0.5,
         colors: DEFAULT_TEAM_COLORS,
       });
     }
   });
 
-  test('an older foot travel per mouse count loads as the nearest ratio', () => {
-    expect(parseSettings(JSON.stringify({ sensitivity: 0.15 })).mouseRatio).toBe(0.2);
-    expect(parseSettings(JSON.stringify({ mouseMm: 0.3 })).mouseRatio).toBe(0.1);
-    expect(parseSettings(JSON.stringify({ sensitivity: 0 })).mouseRatio).toBe(0.2);
-    expect(parseSettings(JSON.stringify({ sensitivity: 0.15, mouseRatio: 1.5 })).mouseRatio).toBe(1.5);
-  });
-
-  test('keep the mouse ratio within what the menu can show', () => {
-    expect(parseSettings('{"mouseRatio":99}').mouseRatio).toBe(3);
-    expect(parseSettings('{"mouseRatio":-1}').mouseRatio).toBe(0.05);
-  });
-
-  test('the ratio is how far an 800 DPI mouse moves for each cm the rod slides', () => {
-    for (const mouseRatio of [0.2, 1, 1.5]) {
-      const controls = new RodControls();
-      const s = createState({ ball: [0, 0] });
-      const input = createInput();
-      const perCount = mmPerCount(mouseRatio);
-      const counts = ((10 * mouseRatio) / 25.4) * 800;
-      const rod = rodBase(TEAM_RODS[0][ATTACK]);
-      const before = toMm(s[rod + R.y]);
-      for (let i = 0; i < 200; i++) {
-        if (i < 100) controls.handle(move(0, counts / 100));
-        input.fill(0);
-        controls.sample({ team: 0, mmPerCount: perCount, state: s }, input);
-        step(s, input);
+  test('of earlier versions keep the feel of the mouse', () => {
+    const load = (saved: object) => parseSettings(JSON.stringify(saved)).mouseSensitivity;
+    // Foot travel per count, then cm of an 800 DPI mouse per cm of foot travel.
+    for (const mm of [0.05, 0.15, 0.3, 1]) {
+      for (const saved of [{ sensitivity: mm }, { mouseMm: mm }, { mouseRatio: 25.4 / 800 / mm }]) {
+        expect(mmPerCount(load(saved)) / mm).toBeCloseTo(1, 1);
       }
-      expect(Math.abs(toMm(s[rod + R.y]) - before)).toBeCloseTo(10, 1);
+    }
+    expect(load({ sensitivity: 0 })).toBe(0.5);
+    expect(load({ mouseRatio: 0 })).toBe(0.5);
+    expect(load({ sensitivity: 0.15, mouseRatio: 1, mouseSensitivity: 0.7 })).toBe(0.7);
+  });
+
+  test('keep the sensitivity from 0 to 1', () => {
+    expect(parseSettings('{"mouseSensitivity":99}').mouseSensitivity).toBe(1);
+    expect(parseSettings('{"mouseSensitivity":-1}').mouseSensitivity).toBe(0);
+  });
+
+  test('sensitivity 0.5 is 0.15 mm per count, and 0.15 more doubles it anywhere on the slider', () => {
+    expect(mmPerCount(0.5)).toBeCloseTo(0.15, 6);
+    for (const from of [0, 0.4, 0.85]) {
+      expect(mmPerCount(from + 0.15) / mmPerCount(from)).toBeCloseTo(2, 1);
     }
   });
 
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
-    expect(defaults.mouseRatio).toBe(0.2);
+    expect(defaults.mouseSensitivity).toBe(0.5);
     expect(defaults.colors).toEqual(DEFAULT_TEAM_COLORS);
-    for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","mouseRatio":null}']) {
+    for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","mouseSensitivity":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }
   });

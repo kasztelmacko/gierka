@@ -2,24 +2,27 @@ import { team_1, team_2, type Team } from '../core/index.ts';
 
 export interface Settings {
   team: Team;
-  /** How far the mouse moves for 1 cm of foot travel on the table, in cm. */
-  mouseRatio: number;
+  /** From 0, slow and precise, to 1, fast. */
+  mouseSensitivity: number;
   /** Figure colour of each team: two different `TEAM_PALETTE` values. */
   colors: [string, string];
 }
 
-export const MOUSE_RATIO = { min: 0.05, max: 3, step: 0.05 };
+/** Foot travel in mm for one mouse count at sensitivity 0 and at 1. */
+const SLOWEST = 0.015;
+const FASTEST = 1.5;
 
 /**
- * Counts per inch every mouse is taken to send, as a browser cannot read the real value.
- * With another mouse the ratio is off by a fixed factor, which the slider makes up for.
+ * Foot travel in mm for one mouse count. Each step of the slider changes it by the same
+ * factor, so the slow end is as easy to tune as the fast one. 0.15 more doubles it.
  */
-const MOUSE_DPI = 800;
-const MM_PER_COUNT = 25.4 / MOUSE_DPI;
+export function mmPerCount(sensitivity: number): number {
+  return SLOWEST * (FASTEST / SLOWEST) ** sensitivity;
+}
 
-/** Foot travel in mm for one mouse count. */
-export function mmPerCount(mouseRatio: number): number {
-  return MM_PER_COUNT / mouseRatio;
+/** The sensitivity that comes closest to a foot travel per mouse count. */
+function sensitivityFor(mm: number): number {
+  return readSensitivity(Math.log(mm / SLOWEST) / Math.log(FASTEST / SLOWEST));
 }
 
 /** The only colours a team can have. */
@@ -43,17 +46,16 @@ const KEY = 'pilkarzyk-settings';
 
 const DEFAULTS: Settings = {
   team: team_1,
-  mouseRatio: 0.2,
+  mouseSensitivity: 0.5,
   colors: [...DEFAULT_TEAM_COLORS],
 };
 
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-/** The nearest ratio the slider can show. */
-export function readMouseRatio(value: number): number {
-  const { min, max, step } = MOUSE_RATIO;
-  return Number((Math.round(Math.min(max, Math.max(min, value)) / step) * step).toFixed(2));
+/** Within 0 to 1, in the slider's steps of 0.01. */
+export function readSensitivity(value: number): number {
+  return Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
 }
 
 function paletteColor(value: unknown): string | null {
@@ -78,9 +80,13 @@ export function parseSettings(text: string | null): Settings {
     if (saved.team === team_1 || saved.team === team_2) settings.team = saved.team;
     // Earlier versions saved mm of foot travel per mouse count.
     const perCount = isNumber(saved.sensitivity) ? saved.sensitivity : saved.mouseMm;
-    if (isNumber(saved.mouseRatio)) settings.mouseRatio = readMouseRatio(saved.mouseRatio);
-    else if (isNumber(perCount) && perCount > 0) {
-      settings.mouseRatio = readMouseRatio(MM_PER_COUNT / perCount);
+    if (isNumber(saved.mouseSensitivity)) {
+      settings.mouseSensitivity = readSensitivity(saved.mouseSensitivity);
+    } else if (isNumber(saved.mouseRatio) && saved.mouseRatio > 0) {
+      // Or cm of movement of an 800 DPI mouse for 1 cm of foot travel.
+      settings.mouseSensitivity = sensitivityFor(25.4 / 800 / saved.mouseRatio);
+    } else if (isNumber(perCount) && perCount > 0) {
+      settings.mouseSensitivity = sensitivityFor(perCount);
     }
     settings.colors = readColors(saved.colors);
     return settings;

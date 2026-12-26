@@ -105,7 +105,7 @@ export class Game {
     this.controls.sample(
       {
         team: this.settings.team,
-        mmPerCount: mmPerCount(this.settings.mouseRatio),
+        mmPerCount: mmPerCount(this.settings.mouseSensitivity),
         state: this.state,
       },
       this.input,
