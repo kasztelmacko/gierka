@@ -109,7 +109,7 @@ describe('the ball leaves at the speed of the mouse', () => {
 
 test('a mouse sample is played back over the time it was measured in', () => {
   const queue = new InputQueue();
-  for (let i = 0; i < 5; i++) queue.add({ t: i * 8, type: 'move', dx: 8, dy: -4 });
+  for (let i = 0; i < 5; i++) queue.add({ t: i * 8, type: 'move', dx: 40, dy: -20 });
   let x = 0;
   let y = 0;
   const steps: number[] = [];
@@ -123,9 +123,9 @@ test('a mouse sample is played back over the time it was measured in', () => {
     steps.push(step);
     x += step;
   }
-  for (const step of steps) expect(step).toBeCloseTo(2, 6);
-  expect(x).toBeCloseTo(40, 6);
-  expect(y).toBeCloseTo(-20, 6);
+  for (const step of steps) expect(step).toBeCloseTo(10, 6);
+  expect(x).toBeCloseTo(200, 6);
+  expect(y).toBeCloseTo(-100, 6);
 });
 
 describe('a slow hand pushes the ball instead of knocking it away', () => {
@@ -140,7 +140,8 @@ describe('a slow hand pushes the ball instead of knocking it away', () => {
         const mm = 0.15;
         const every = 1000 / hz;
         // A quick movement before, so that the queue knows how often this mouse reports.
-        for (let i = -90; i < -10; i++) queue.add({ t: i * every, type: 'move', dx: i % 2 === 0 ? 5 : -5, dy: 0 });
+        const start = 1000;
+        for (let i = -90; i < -10; i++) queue.add({ t: start + i * every, type: 'move', dx: i % 2 === 0 ? 5 : -5, dy: 0 });
         queue.clear();
         // Single counts at slightly uneven times, seen at the mouse's next report.
         const moves = new Map<number, number>();
@@ -153,19 +154,43 @@ describe('a slow hand pushes the ball instead of knocking it away', () => {
         for (let i = 1; i * TICK_MS < 1500; i++) {
           while (waiting.length > 0 && waiting[0][0] <= i * TICK_MS) {
             const [t, dx] = waiting.shift()!;
-            queue.add({ t, type: 'move', dx, dy: 0 });
+            queue.add({ t: start + t, type: 'move', dx, dy: 0 });
           }
           input.fill(0);
-          for (const event of queue.take(i * TICK_MS)) controls.handle(event);
+          for (const event of queue.take(start + i * TICK_MS)) controls.handle(event);
           controls.sample({ team: 0, mmPerCount: mm, state: s }, input);
           step(s, input);
-          expect(figureGap(s, 5)).toBeLessThan(0.6);
-          expect(ballSpeed(s) * 1000).toBeLessThan(mmPerSecond + 15);
+          expect(figureGap(s, 5)).toBeLessThan(0.3);
+          expect(ballSpeed(s) * 1000).toBeLessThan(mmPerSecond + 10);
         }
         expect(toMm(s[S.ballX])).toBeGreaterThan(251);
       });
     }
   }
+});
+
+test('a slow hand moves the foot without stops, also when a key is pressed', () => {
+  const queue = new InputQueue();
+  let moved = 0;
+  // One count every 20 ms from a 1000 Hz mouse.
+  for (let i = 0; i < 100; i++) queue.add({ t: 1000 + i, type: 'move', dx: i % 2 === 0 ? 5 : -5, dy: 0 });
+  queue.take(1200);
+  for (let i = 1; i * TICK_MS < 2000; i++) {
+    const now = 1200 + i * TICK_MS;
+    if (i * TICK_MS < 1000 && Math.floor(i * TICK_MS / 20) > Math.floor((i - 1) * TICK_MS / 20)) {
+      queue.add({ t: now, type: 'move', dx: 1, dy: 0 });
+    }
+    if (i === 240) queue.add({ t: now, type: 'key', code: 'KeyD', down: true });
+    let step = 0;
+    for (const event of queue.take(now)) if (event.type === 'move') step += event.dx;
+    moved += step;
+    // The hand covers a twentieth of a count per ms.
+    if (i * TICK_MS > 300 && i * TICK_MS < 1000) {
+      expect(step / TICK_MS).toBeGreaterThan(0.025);
+      expect(step / TICK_MS).toBeLessThan(0.1);
+    }
+  }
+  expect(moved).toBeCloseTo(49, 6);
 });
 
 describe('real-world behaviour of the ball', () => {
