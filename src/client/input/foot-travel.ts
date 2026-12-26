@@ -1,14 +1,15 @@
 import { BALL_ARM, ballInFront, pushesBall } from '../../core/index.ts';
 
-/**
- * Where the foot pushes the ball to when its rod turns, so that mouse distance can
- * be turned into a rod angle that moves the ball by the same distance.
- *
- * With a fixed angle per mouse count, a foot that swings through the ball pushes it
- * faster and faster as the leg leans over. Here the rod turns to match, so the ball keeps
- * to mouse speed until the edge of the sole has risen to the ball's centre and the foot lets go of it. From
- * there on, the rod turns at the speed it has for an upright leg.
- */
+// Where the foot pushes the ball to when its rod turns, so that mouse distance can
+// be turned into a rod angle that moves the ball by the same distance.
+//
+// With a fixed angle per mouse count, a foot that swings through the ball pushes it
+// faster and faster as the leg leans over. Here the rod turns to match, so the ball
+// keeps to mouse speed until the edge of the sole has risen to the ball's centre and
+// the foot lets go of it. From there on, the rod turns at the speed it has for an
+// upright leg.
+
+/** The largest value for which the condition still holds. */
 const bisect = (inside: (x: number) => boolean, lo: number, hi: number): number => {
   for (let i = 0; i < 60; i++) {
     const mid = (lo + hi) / 2;

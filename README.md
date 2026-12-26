@@ -28,10 +28,14 @@ rod you picked before along with it. No mouse button is needed.
 | Mouse up / down | Slide the rod |
 | Mouse left / right | Turn the rod |
 | Shift | Move the previous rod too |
+| `R` | Try again from the saved position |
+| `F` | Save this position for `R` |
+| `T` | Put the ball back at the start |
+| Esc | Open the menu |
 
 The foot goes where the mouse puts it, and the ball leaves at the speed of the
-foot. There is no speed boost, no smoothing of quick movements and no softening of light touches. Pushing
-at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics acts:
+foot. There is no speed boost. Pushing at 1 m/s gives a ball at 1 m/s, sideways or
+forwards. From then on only physics acts:
 
 - A struck ball slides first. Friction with the pitch sets it rolling, which costs it up
   to 2/7 of its speed, as on a real table. Then rolling resistance and air slow it down.

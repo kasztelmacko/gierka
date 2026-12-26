@@ -60,7 +60,7 @@ export const R = {
   size: 9,
 } as const;
 
-export const STATE_SIZE = S.rods + ROD_COUNT * R.size;
+const STATE_SIZE = S.rods + ROD_COUNT * R.size;
 
 export const rodBase = (rod: number) => S.rods + rod * R.size;
 

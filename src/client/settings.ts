@@ -1,5 +1,4 @@
 import { team_1, team_2, type Team } from '../core/index.ts';
-import { sensitivityFor } from './input/sensitivity.ts';
 
 export interface Settings {
   team: Team;
@@ -62,12 +61,8 @@ export function parseSettings(text: string | null): Settings {
     const saved = JSON.parse(text ?? '{}') ?? {};
     const settings: Settings = { ...DEFAULTS, colors: [...DEFAULT_TEAM_COLORS] };
     if (saved.team === team_1 || saved.team === team_2) settings.team = saved.team;
-    // Earlier versions saved mm of foot travel per mouse count.
-    const perCount = isNumber(saved.sensitivity) ? saved.sensitivity : saved.mouseMm;
     if (isNumber(saved.mouseSensitivity)) {
       settings.mouseSensitivity = readSensitivity(saved.mouseSensitivity);
-    } else if (isNumber(perCount) && perCount > 0) {
-      settings.mouseSensitivity = readSensitivity(sensitivityFor(perCount));
     }
     settings.colors = readColors(saved.colors);
     return settings;

@@ -4,8 +4,9 @@ import { PI } from './math.ts';
 export const PHYSICS_VERSION = 37;
 
 /**
- * Within a tick a rod turns at an even rate while the arc of the leg speeds the ball up, so
- * the ball leaves a little faster than the mouse. Shorter ticks make that error smaller.
+ * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds
+ * the ball up, so the ball leaves a little faster than the mouse. Shorter ticks make that
+ * error smaller.
  */
 export const TICK_RATE = 480;
 
@@ -35,8 +36,7 @@ export const LEG_LENGTH = 73;
 /**
  * The foot is a wedge, as on professional tables: seen from the side it is thickest at
  * its shoulder and tapers to a narrow toe, so its front and back faces look slightly down.
- * The sizes are estimates from a photo. They keep the ball in front of an upright foot
- * where it was with the earlier straight foot.
+ * The sizes are estimates from a photo.
  */
 export const FOOT_HALF_WIDTH = 11;
 /** At the shoulder, the thickest place. */
@@ -90,7 +90,7 @@ export type Team = 0 | 1;
 export const team_1: Team = 0;
 export const team_2: Team = 1;
 
-export interface RodSpec {
+interface RodSpec {
   readonly team: Team;
   readonly x: number;
   readonly count: number;
@@ -151,7 +151,7 @@ export const SLIDE_MAX = BALL_MAX_SPEED;
  * The friction and bounce values are estimates for hard plastic on a table; no
  * published measurement for table football was found.
  */
-export const BALL_KG = 0.027;
+const BALL_KG = 0.027;
 export const GRAVITY = perTick2(9810);
 /** Solid sphere of mass 1. */
 export const BALL_INERTIA = (2 / 5) * BALL_R * BALL_R;

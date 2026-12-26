@@ -22,12 +22,13 @@ const MAX_CATCH_UP_MS = 500;
  * to run and which input events belong to each.
  */
 export class Game {
-  state: SimState;
+  state = createState(START_LAYOUT);
   /** The state one tick earlier, for interpolation. */
-  before: SimState;
+  before = createState(START_LAYOUT);
 
   private readonly input = createInput();
-  private situation: SimState;
+  /** What retry() returns to. */
+  private situation = createState(START_LAYOUT);
   private clock = 0;
   private running = false;
 
@@ -35,23 +36,14 @@ export class Game {
     private readonly queue: InputQueue,
     private readonly settings: Settings,
     private readonly controls: RodControls,
-  ) {
-    this.situation = this.freshSituation();
-    this.state = this.situation.slice();
-    this.before = this.state.slice();
-    this.place(this.situation);
-  }
+  ) {}
 
-  private freshSituation(): SimState {
-    return createState(START_LAYOUT);
-  }
-
+  /** Puts everything where it was in that state, but keeps the score. */
   private place(from: SimState): void {
-    const { score_team_1, score_team_2 } = S;
-    const score = [this.state[score_team_1], this.state[score_team_2]];
+    const last = this.state;
     this.state = from.slice();
-    this.state[score_team_1] = score[0];
-    this.state[score_team_2] = score[1];
+    this.state[S.score_team_1] = last[S.score_team_1];
+    this.state[S.score_team_2] = last[S.score_team_2];
     this.before = this.state.slice();
   }
 
@@ -70,7 +62,7 @@ export class Game {
 
   /** Puts the ball back on the team_1 middle attacker. */
   resetSituation(): void {
-    this.situation = this.freshSituation();
+    this.situation = createState(START_LAYOUT);
     this.place(this.situation);
   }
 

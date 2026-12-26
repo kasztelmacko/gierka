@@ -27,7 +27,7 @@ export interface HeldRod {
   readonly previous: boolean;
 }
 
-export interface SampleContext {
+interface SampleContext {
   readonly team: Team;
   /** Travel of the foot per mouse count, in mm, both along the rod and across it. */
   readonly mmPerCount: number;
@@ -45,7 +45,7 @@ const SHIFT = ['ShiftLeft', 'ShiftRight'];
  * this time.
  */
 const FOLLOW_TICKS = 0.05 * TICK_RATE;
-/** It closes the distance twice as fast when it is this far behind, and faster yet beyond, so quick shots stay direct. */
+/** This far behind it closes the distance twice as fast, and further behind faster still, so quick shots stay direct. */
 const FOLLOW_MM = 4;
 /** Smallest step, about one unit of a rod command. Less would round to nothing and stop the foot short. */
 const MIN_STEP_MM = 0.006;

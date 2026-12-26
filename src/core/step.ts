@@ -111,6 +111,7 @@ function brake(v: number, constant: number): number {
   return v < 0 ? -slower : slower;
 }
 
+/** The same as HAND_ACCEL, in position units. */
 const ACCEL = HAND_ACCEL * POS_ONE;
 /**
  * Distance the foot moves the ball for each unit of turn, in position units. Measured like

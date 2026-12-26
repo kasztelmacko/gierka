@@ -10,8 +10,3 @@ const RANGE = 4;
 export function mmPerCount(sensitivity: number): number {
   return USUAL * RANGE ** (2 * sensitivity - 1);
 }
-
-/** The inverse of mmPerCount. */
-export function sensitivityFor(mm: number): number {
-  return 0.5 + Math.log(mm / USUAL) / Math.log(RANGE) / 2;
-}

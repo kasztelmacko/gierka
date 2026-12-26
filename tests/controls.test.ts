@@ -266,18 +266,6 @@ describe('saved settings', () => {
     }
   });
 
-  test('of earlier versions keep the feel of the mouse where the slider allows', () => {
-    const load = (saved: object) => parseSettings(JSON.stringify(saved)).mouseSensitivity;
-    for (const mm of [0.05, 0.1, 0.15, 0.3, 0.45]) {
-      for (const saved of [{ sensitivity: mm }, { mouseMm: mm }]) {
-        expect(mmPerCount(load(saved)) / mm).toBeCloseTo(1, 1);
-      }
-    }
-    expect(load({ sensitivity: 1 })).toBe(1);
-    expect(load({ sensitivity: 0 })).toBe(0.5);
-    expect(load({ sensitivity: 0.3, mouseSensitivity: 0.7 })).toBe(0.7);
-  });
-
   test('sensitivity 0.5 is 0.15 mm per count, and 0.25 more doubles it anywhere on the slider', () => {
     for (const from of [0, 0.25, 0.5, 0.75]) {
       expect(mmPerCount(from)).toBeCloseTo(0.15 * 2 ** (4 * from - 2), 6);
@@ -293,7 +281,7 @@ describe('saved settings', () => {
     const defaults = parseSettings(null);
     expect(defaults.mouseSensitivity).toBe(0.5);
     expect(defaults.colors).toEqual(DEFAULT_TEAM_COLORS);
-    for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","mouseSensitivity":null}']) {
+    for (const text of ['', '{', 'null', '7', '[]', '{"mouseSensitivity":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }
   });

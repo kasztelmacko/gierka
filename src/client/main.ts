@@ -3,12 +3,7 @@ import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
-import {
-  loadSettings,
-  readSensitivity,
-  saveSettings,
-  TEAM_PALETTE,
-} from './settings.ts';
+import { loadSettings, readSensitivity, saveSettings, TEAM_PALETTE } from './settings.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -77,23 +72,16 @@ function retry(): void {
   byId('toast').classList.remove('show');
 }
 
-const ACTIONS: Record<string, { key: string; text: string; run: () => void }> = {
-  KeyR: { key: 'R', text: 'retry', run: retry },
-  KeyT: {
-    key: 'T',
-    text: 'reset ball',
-    run: () => {
-      game.resetSituation();
-      toast('Reset');
-    },
+/** What the other keys do, by key code. */
+const ACTIONS: Record<string, () => void> = {
+  KeyR: retry,
+  KeyT: () => {
+    game.resetSituation();
+    toast('Reset');
   },
-  KeyF: {
-    key: 'F',
-    text: 'save for R',
-    run: () => {
-      game.saveSituation();
-      toast('Saved. R returns here');
-    },
+  KeyF: () => {
+    game.saveSituation();
+    toast('Saved. R returns here');
   },
 };
 
@@ -150,13 +138,8 @@ function toast(text: string): void {
 }
 
 async function captureMouse(): Promise<void> {
-  const options = {
-    get unadjustedMovement() {
-      return true;
-    },
-  };
   try {
-    await canvas.requestPointerLock(options);
+    await canvas.requestPointerLock({ unadjustedMovement: true });
   } catch (error) {
     if ((error as DOMException).name !== 'NotSupportedError') throw error;
     await canvas.requestPointerLock();
@@ -211,7 +194,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   const action = ACTIONS[event.code];
-  if (action) action.run();
+  if (action) action();
   else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
 });
 document.addEventListener('keyup', (event) => {
