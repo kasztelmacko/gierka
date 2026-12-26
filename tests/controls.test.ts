@@ -242,16 +242,16 @@ describe('saved settings', () => {
   test('of earlier versions still load, without what this version dropped', () => {
     for (const scheme of ['selected', 'hands', 42]) {
       const settings = parseSettings(
-        JSON.stringify({ scheme, team: 1, rowAcceleration: true }),
+        JSON.stringify({ scheme, team: 1, rowAcceleration: true, mouseDpi: 1600 }),
       );
       expect(settings).not.toHaveProperty('scheme');
       expect(settings).not.toHaveProperty('rowAcceleration');
       expect(settings).not.toHaveProperty('graphics');
       expect(settings).not.toHaveProperty('mouseRaw');
+      expect(settings).not.toHaveProperty('mouseDpi');
       expect(settings).toMatchObject({
         team: 1,
         mouseRatio: 0.2,
-        mouseDpi: 800,
         colors: DEFAULT_TEAM_COLORS,
       });
     }
@@ -264,21 +264,18 @@ describe('saved settings', () => {
     expect(parseSettings(JSON.stringify({ sensitivity: 0.15, mouseRatio: 1.5 })).mouseRatio).toBe(1.5);
   });
 
-  test('keep the mouse ratio and DPI within what the menu can show', () => {
-    expect(parseSettings('{"mouseRatio":99,"mouseDpi":1}')).toMatchObject({ mouseRatio: 3, mouseDpi: 100 });
-    expect(parseSettings('{"mouseRatio":-1,"mouseDpi":1600.4}')).toMatchObject({
-      mouseRatio: 0.05,
-      mouseDpi: 1600,
-    });
+  test('keep the mouse ratio within what the menu can show', () => {
+    expect(parseSettings('{"mouseRatio":99}').mouseRatio).toBe(3);
+    expect(parseSettings('{"mouseRatio":-1}').mouseRatio).toBe(0.05);
   });
 
-  test('1.5 cm of mouse movement slides the rod 1 cm at any DPI', () => {
-    for (const mouseDpi of [400, 800, 1600]) {
+  test('the ratio is how far an 800 DPI mouse moves for each cm the rod slides', () => {
+    for (const mouseRatio of [0.2, 1, 1.5]) {
       const controls = new RodControls();
       const s = createState({ ball: [0, 0] });
       const input = createInput();
-      const perCount = mmPerCount({ mouseRatio: 1.5, mouseDpi });
-      const counts = (15 / 25.4) * mouseDpi;
+      const perCount = mmPerCount(mouseRatio);
+      const counts = ((10 * mouseRatio) / 25.4) * 800;
       const rod = rodBase(TEAM_RODS[0][ATTACK]);
       const before = toMm(s[rod + R.y]);
       for (let i = 0; i < 200; i++) {
@@ -295,7 +292,7 @@ describe('saved settings', () => {
     const defaults = parseSettings(null);
     expect(defaults.mouseRatio).toBe(0.2);
     expect(defaults.colors).toEqual(DEFAULT_TEAM_COLORS);
-    for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","mouseRatio":null,"mouseDpi":"x"}']) {
+    for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","mouseRatio":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }
   });

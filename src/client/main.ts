@@ -5,9 +5,7 @@ import { RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
 import {
   loadSettings,
-  MOUSE_DPI,
   MOUSE_RATIO,
-  readMouseDpi,
   readMouseRatio,
   saveSettings,
   TEAM_PALETTE,
@@ -28,13 +26,10 @@ let playing = false;
 let ignoreMenuEsc = false;
 
 const ratioSlider = byId<HTMLInputElement>('mouse-ratio');
-const dpiField = byId<HTMLInputElement>('mouse-dpi');
 Object.assign(ratioSlider, MOUSE_RATIO);
-Object.assign(dpiField, MOUSE_DPI);
 
 function refreshMouse(): void {
   ratioSlider.value = String(settings.mouseRatio);
-  dpiField.value = String(settings.mouseDpi);
   byId('mouse-ratio-value').textContent = `${settings.mouseRatio.toFixed(2)} cm mouse = 1 cm foot`;
 }
 
@@ -75,12 +70,6 @@ addSwatches(team_2, 'colors-team-2');
 
 ratioSlider.addEventListener('input', () => {
   settings.mouseRatio = readMouseRatio(ratioSlider.valueAsNumber);
-  saveSettings(settings);
-  refreshMouse();
-});
-// On change, so that a number can be typed without being corrected halfway.
-dpiField.addEventListener('change', () => {
-  if (Number.isFinite(dpiField.valueAsNumber)) settings.mouseDpi = readMouseDpi(dpiField.valueAsNumber);
   saveSettings(settings);
   refreshMouse();
 });

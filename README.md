@@ -61,8 +61,8 @@ its bearings stop it.
 
 The menu has a slider for mouse movement and ten colours to pick from for each team. The
 slider sets how many centimetres the mouse moves for 1 cm of foot travel on the table, and
-changes nothing else in the physics. For true centimetres enter the DPI of your mouse, as a
-browser cannot read it.
+changes nothing else in the physics. It takes every mouse to have 800 DPI, as a browser
+cannot read the real value.
 
 ## How it works
 

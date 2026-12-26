@@ -4,20 +4,22 @@ export interface Settings {
   team: Team;
   /** How far the mouse moves for 1 cm of foot travel on the table, in cm. */
   mouseRatio: number;
-  /** Counts the mouse sends per inch. A browser cannot read it, so the player enters it. */
-  mouseDpi: number;
   /** Figure colour of each team: two different `TEAM_PALETTE` values. */
   colors: [string, string];
 }
 
 export const MOUSE_RATIO = { min: 0.05, max: 3, step: 0.05 };
-export const MOUSE_DPI = { min: 100, max: 32000 };
 
-const MM_PER_INCH = 25.4;
+/**
+ * Counts per inch every mouse is taken to send, as a browser cannot read the real value.
+ * With another mouse the ratio is off by a fixed factor, which the slider makes up for.
+ */
+const MOUSE_DPI = 800;
+const MM_PER_COUNT = 25.4 / MOUSE_DPI;
 
 /** Foot travel in mm for one mouse count. */
-export function mmPerCount({ mouseRatio, mouseDpi }: Pick<Settings, 'mouseRatio' | 'mouseDpi'>): number {
-  return MM_PER_INCH / mouseDpi / mouseRatio;
+export function mmPerCount(mouseRatio: number): number {
+  return MM_PER_COUNT / mouseRatio;
 }
 
 /** The only colours a team can have. */
@@ -42,7 +44,6 @@ const KEY = 'pilkarzyk-settings';
 const DEFAULTS: Settings = {
   team: team_1,
   mouseRatio: 0.2,
-  mouseDpi: 800,
   colors: [...DEFAULT_TEAM_COLORS],
 };
 
@@ -53,10 +54,6 @@ const isNumber = (value: unknown): value is number =>
 export function readMouseRatio(value: number): number {
   const { min, max, step } = MOUSE_RATIO;
   return Number((Math.round(Math.min(max, Math.max(min, value)) / step) * step).toFixed(2));
-}
-
-export function readMouseDpi(value: number): number {
-  return Math.round(Math.min(MOUSE_DPI.max, Math.max(MOUSE_DPI.min, value)));
 }
 
 function paletteColor(value: unknown): string | null {
@@ -79,12 +76,11 @@ export function parseSettings(text: string | null): Settings {
     const saved = JSON.parse(text ?? '{}') ?? {};
     const settings: Settings = { ...DEFAULTS, colors: [...DEFAULT_TEAM_COLORS] };
     if (saved.team === team_1 || saved.team === team_2) settings.team = saved.team;
-    if (isNumber(saved.mouseDpi)) settings.mouseDpi = readMouseDpi(saved.mouseDpi);
     // Earlier versions saved mm of foot travel per mouse count.
     const perCount = isNumber(saved.sensitivity) ? saved.sensitivity : saved.mouseMm;
     if (isNumber(saved.mouseRatio)) settings.mouseRatio = readMouseRatio(saved.mouseRatio);
     else if (isNumber(perCount) && perCount > 0) {
-      settings.mouseRatio = readMouseRatio(MM_PER_INCH / settings.mouseDpi / perCount);
+      settings.mouseRatio = readMouseRatio(MM_PER_COUNT / perCount);
     }
     settings.colors = readColors(saved.colors);
     return settings;
