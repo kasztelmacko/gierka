@@ -40,6 +40,7 @@ import {
   type SimState,
   TABLE_BOTTOM,
   TABLE_HALF_X,
+  TABLE_HALF_Y,
   type Team,
   TEAM_RODS,
   team_1,
@@ -65,6 +66,13 @@ const ENEMY_HELD_COLOR = 0xff4d8d;
 const BAR_COLOR = 0xc9ced4;
 /** The two greens of the pitch stripes. The goal floors have the first one. */
 const PITCH_GREENS = ['#1a7a40', '#17713a'] as const;
+const OUTLINE_COLOR = 0xf8e9b5;
+/**
+ * The table is drawn first and the ball's outline second, only where the table is in front of
+ * the ball. Everything else comes later, so what stands in front of the table covers the outline.
+ */
+const TABLE_ORDER = -2;
+const OUTLINE_ORDER = -1;
 const SCORE_EDGE = 2.6;
 const SCORE_UNUSED = 0x4a4f55;
 const SCORE_SLIDE_MS = 280;
@@ -214,12 +222,46 @@ function roundedBox(w: number, h: number, d: number, radius: number, material: T
   return mesh;
 }
 
+/** Draws the rim of the ball, and only the part of it that the table hides. */
+function outlineMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(OUTLINE_COLOR) } },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vec4 view = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalMatrix * normal;
+        vView = -view.xyz;
+        gl_Position = projectionMatrix * view;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 color;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        // 0 in the middle of the ball as seen from the camera, 1 on its rim.
+        float facing = dot(normalize(vNormal), normalize(vView));
+        float radius = sqrt(max(0.0, 1.0 - facing * facing));
+        gl_FragColor = vec4(color, smoothstep(0.78, 0.86, radius));
+        #include <colorspace_fragment>
+      }
+    `,
+    depthFunc: THREE.GreaterDepth,
+    depthWrite: false,
+    // Blends without counting as transparent, which would draw it after everything else.
+    blending: THREE.CustomBlending,
+  });
+}
+
 export class TableScene {
   readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 50, 6000);
   private readonly rods: RodView[] = [];
   private readonly ball: THREE.Mesh;
+  private readonly ballOutline: THREE.Mesh;
   private readonly labels = new Map<string, THREE.Texture>();
   private readonly scoreCubes: ScoreCube[] = [];
   private readonly scoreShown = [0, 0];
@@ -248,6 +290,9 @@ export class TableScene {
       new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.35 }),
     );
     this.ball.castShadow = true;
+    this.ballOutline = new THREE.Mesh(this.ball.geometry, outlineMaterial());
+    this.ballOutline.renderOrder = OUTLINE_ORDER;
+    this.ball.add(this.ballOutline);
     this.scene.add(this.ball);
 
     this.addScoreboard();
@@ -276,7 +321,8 @@ export class TableScene {
 
   private addTable(): void {
     const frame = standard(0x111214, 0.45);
-    const add = (mesh: THREE.Object3D, x: number, y: number, z: number) => {
+    const add = (mesh: THREE.Mesh, x: number, y: number, z: number) => {
+      if (mesh.material === frame) mesh.renderOrder = TABLE_ORDER;
       mesh.position.set(x, y, z);
       this.scene.add(mesh);
     };
@@ -604,6 +650,8 @@ export class TableScene {
       );
     }
     this.ball.position.set(x, toMm(mix(S.ballZ)), y);
+    // A ball that fell off the table is out of play and needs no outline.
+    this.ballOutline.visible = Math.abs(x) < TABLE_HALF_X && Math.abs(y) < TABLE_HALF_Y;
     this.renderer.render(this.scene, this.camera);
   }
 }
