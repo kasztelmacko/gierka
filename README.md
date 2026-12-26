@@ -95,9 +95,8 @@ its own speed.
 
 **Mouse.** Each mouse sample carries its own time and is played back over the time it was
 measured in, so a flick is the same on any display and with a 125 Hz or a 1000 Hz mouse.
-A slow hand sends single counts with pauses in between. The foot follows it as one even
-movement, a millimetre or so behind, so it pushes the ball instead of knocking it
-away. A quick movement has many counts per report and is not smoothed.
+A very slow hand sends single counts with pauses in between. Those are spread over up to
+about 20 ms, so the foot pushes the ball evenly instead of knocking it away.
 `input/foot-travel.ts` turns mouse distance into a rod angle so that the ball in front of
 the foot moves by that distance, whatever the lean.
 
