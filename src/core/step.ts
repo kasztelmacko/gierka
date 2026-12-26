@@ -567,7 +567,11 @@ function applyGravity(): void {
   }
 }
 
-/** True once the ball is in the goal: over the line and under the bar. */
+/**
+ * True once the ball is in the goal: its centre over the line and under the bar.
+ * The same test slows the ball and counts the goal. No keeper can fetch a ball
+ * back from there, so one that stopped without scoring would be stuck.
+ */
 const inGoal = () =>
   Math.abs(ball.x) > FIELD_HALF_X && Math.abs(ball.y) < GOAL_HALF_Y && ball.z > 0 && ball.z < BAR_BOTTOM;
 
@@ -667,7 +671,7 @@ function updateGoal(s: SimState): void {
     s[S.goalTimer] = GOAL_PAUSE_TICKS;
     return;
   }
-  if (Math.abs(x) <= FIELD_HALF_X + BALL_R || toMm(s[S.ballZ]) >= BAR_BOTTOM) return;
+  if (!inGoal()) return;
   const score = x > 0 ? S.score_team_1 : S.score_team_2;
   if (s[score] < MAX_SCORE) s[score]++;
   s[S.goalTimer] = GOAL_PAUSE_TICKS;

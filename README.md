@@ -47,7 +47,8 @@ at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics 
 - The ball and the feet go no faster than 10 m/s. A ball that hits the body of a figure
   drops off it, because the rod gives way.
 - A ball that leaves the table, or comes to lie on a rail, is out of play. Nobody scores and
-  it returns to its spot. A goal only counts under the crossbar.
+  it returns to its spot. A goal counts once the middle of the ball is over the line,
+  under the crossbar.
 
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.
