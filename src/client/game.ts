@@ -45,6 +45,7 @@ export class Game {
     this.state[S.score_team_1] = last[S.score_team_1];
     this.state[S.score_team_2] = last[S.score_team_2];
     this.before = this.state.slice();
+    this.controls.dropFlicks();
   }
 
   start(now: number): void {

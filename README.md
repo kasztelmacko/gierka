@@ -19,19 +19,28 @@ The mouse acceleration of the system stays off. That needs Chrome or Edge on Win
 ## Controls
 
 Both sides have their four rows. `1` to `4` pick a rod. Moving the mouse up and
-down slides it, and moving it left and right turns it. Hold Shift to move the
-rod you picked before along with it. No mouse button is needed.
+down slides it, and moving it left and right turns it. The rod you
+picked before it goes to the keyboard, so you play two rods at once, like with two
+hands. No mouse button is needed.
 
 | Input | What it does |
 | --- | --- |
-| `1` to `4` | Pick a rod |
+| `1` to `4` | Pick the rod for the mouse. The one before it goes to the keys |
 | Mouse up / down | Slide the rod |
 | Mouse left / right | Turn the rod |
-| Shift | Move the previous rod too |
+| `W` / `S` | Slide the keyboard rod up / down |
+| `A` / `D` | Flick the keyboard rod left / right |
 | `R` | Try again from the saved position |
 | `F` | Save this position for `R` |
 | `T` | Put the ball back at the start |
 | Esc | Open the menu |
+
+A flick swings the leg 70 degrees and brings it back upright when the key is let go. While
+the key is held the foot stays up and the ball passes under it. Holding the opposite key
+first winds the shot up. A tap shoots at about 3 m/s and a wound-up flick at no more than about
+4.4 m/s. A mouse shot from 5 cm back reaches 5 m/s, and more from further, so the hardest need the
+mouse. A slide starts at 0.25 m/s and reaches 1.2 m/s after 0.2 s. The numbers are in
+`src/client/input/key-row.ts`.
 
 The foot goes where the mouse puts it, and the ball leaves at the speed of the
 foot. There is no speed boost. Pushing at 1 m/s gives a ball at 1 m/s, sideways or
@@ -117,7 +126,7 @@ the foot moves by that distance, whatever the lean.
 
 The controls (`src/client/input/rod-controls.ts`) turn keys and mouse movement into a
 slide, spin and hold for each rod. The simulation takes a separate slide and spin for
-every rod in the same tick, so holding Shift can move two rods together.
+every rod in the same tick, so the mouse and the keys can move two rods together.
 
 Input addresses rods rather than players, so up to four players can each send the
 commands of the rods they own. The state is small (93 integers), cheap to copy and
