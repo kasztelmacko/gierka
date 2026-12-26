@@ -1,7 +1,17 @@
 /** Raw input with the time it happened, on the performance.now() clock. */
 export type InputEvent =
   | { readonly t: number; readonly type: 'key'; readonly code: string; readonly down: boolean }
-  | { readonly t: number; readonly type: 'move'; readonly dx: number; readonly dy: number };
+  | {
+      readonly t: number;
+      readonly type: 'move';
+      readonly dx: number;
+      readonly dy: number;
+      /** Made with the control button held. */
+      readonly fine?: boolean;
+    };
+
+/** The left mouse button in the `buttons` of a pointer event. */
+const CONTROL_BUTTON = 1;
 
 /** A longer silence means the mouse stood still, not that it reports this slowly. */
 const MAX_INTERVAL_MS = 20;
@@ -75,11 +85,18 @@ export class InputQueue {
     for (const sample of samples) {
       restX -= sample.movementX;
       restY -= sample.movementY;
-      this.add({ t: sample.timeStamp, type: 'move', dx: sample.movementX, dy: sample.movementY });
+      this.add({
+        t: sample.timeStamp,
+        type: 'move',
+        dx: sample.movementX,
+        dy: sample.movementY,
+        fine: (sample.buttons & CONTROL_BUTTON) !== 0,
+      });
     }
     // Covers browsers whose samples carry no movement of their own.
     if (restX !== 0 || restY !== 0) {
-      this.add({ t: event.timeStamp, type: 'move', dx: restX, dy: restY });
+      const fine = (event.buttons & CONTROL_BUTTON) !== 0;
+      this.add({ t: event.timeStamp, type: 'move', dx: restX, dy: restY, fine });
     }
   }
 

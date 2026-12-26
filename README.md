@@ -20,7 +20,8 @@ Mouse acceleration stays off. That needs Chrome or Edge on Windows or macOS.
 
 Both sides have their four rows. `1` to `4` pick a rod. Moving the mouse up and
 down slides it, and moving it left and right turns it. Hold Shift to move the
-rod you picked before along with it. No mouse button is needed.
+rod you picked before along with it. Hold the left mouse button to place the ball: the
+foot then moves a third as far for the same mouse movement.
 
 | Input | What it does |
 | --- | --- |
@@ -28,6 +29,7 @@ rod you picked before along with it. No mouse button is needed.
 | Mouse up / down | Slide the rod |
 | Mouse left / right | Turn the rod |
 | Shift | Move the previous rod too |
+| Left mouse button | Fine control, a third of the usual foot travel |
 
 The foot goes exactly where the mouse puts it, and the ball leaves at the speed of the
 foot. There is no speed boost, no smoothing of quick movements and no softening of light touches. Pushing

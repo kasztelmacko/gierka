@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
-import type { InputEvent } from '../src/client/input/queue.ts';
-import { RodControls } from '../src/client/input/rod-controls.ts';
+import { type InputEvent, InputQueue } from '../src/client/input/queue.ts';
+import { FINE_SHARE, RodControls } from '../src/client/input/rod-controls.ts';
 import { DEFAULT_TEAM_COLORS, parseSettings } from '../src/client/settings.ts';
 import {
   createInput,
@@ -54,6 +54,51 @@ function setUp(team: Team = 0, ballX = 0) {
   const rod = (slot: number, field: number) => s[rodBase(TEAM_RODS[team][slot]) + field];
   return { controls, s, tick, run, command, rod };
 }
+
+describe('control button', () => {
+  test('the foot goes a third as far, sliding and turning, and Shift still moves both rods', () => {
+    const travel = (fine: boolean) => {
+      const { run, rod } = setUp(0, 255);
+      run(1, down('ShiftLeft'));
+      const before = [ATTACK, MIDFIELD].map((slot) => angleToTravel(rod(slot, R.angle) * RAD_PER_UNIT));
+      run(20, { t: 0, type: 'move', dx: -3, dy: 3, fine });
+      return [ATTACK, MIDFIELD].flatMap((slot, i) => [
+        toMm(rod(slot, R.y)),
+        angleToTravel(rod(slot, R.angle) * RAD_PER_UNIT) - before[i],
+      ]);
+    };
+    const usual = travel(false);
+    travel(true).forEach((mm, i) => {
+      expect(Math.abs(usual[i])).toBeGreaterThan(10);
+      expect(mm / usual[i]).toBeCloseTo(FINE_SHARE, 2);
+    });
+  });
+
+  test('only movement made while it is held is fine, without a jump at the change', () => {
+    const queue = new InputQueue();
+    const sample = (t: number, buttons: number) =>
+      ({ timeStamp: t, movementX: 6, movementY: 0, buttons }) as PointerEvent;
+    for (let i = 0; i < 60; i++) {
+      const own = sample(1000 + i * 8, i >= 20 && i < 40 ? 1 : 0);
+      // Browsers deliver samples both ways: with coalesced ones and without.
+      queue.addMove(i % 2 === 0 ? own : ({ ...own, getCoalescedEvents: () => [own] }) as PointerEvent);
+    }
+    let usual = 0;
+    let fine = 0;
+    for (let t = 1002; t <= 1600; t += 2) {
+      let step = 0;
+      for (const event of queue.take(t)) {
+        if (event.type !== 'move') continue;
+        step += event.dx;
+        if (event.fine) fine += event.dx;
+        else usual += event.dx;
+      }
+      expect(step).toBeLessThan(1.6);
+    }
+    expect(fine).toBeCloseTo(120, 6);
+    expect(usual).toBeCloseTo(240, 6);
+  });
+});
 
 describe('picked rod', () => {
   test('starts on attack, with midfield as the previous rod', () => {
