@@ -39,19 +39,13 @@
         <fieldset>
           <legend>Team colors</legend>
           <div class="team-colors">
-            <div class="team-color" data-team="team_1">
-              <span class="team-color-name">Team 1</span>
-              <input id="color-team-1" type="color" value="#17181b" aria-label="Team 1 color" />
-              <label>R <input id="color-team-1-r" type="number" min="0" max="255" step="1" /></label>
-              <label>G <input id="color-team-1-g" type="number" min="0" max="255" step="1" /></label>
-              <label>B <input id="color-team-1-b" type="number" min="0" max="255" step="1" /></label>
+            <div class="team-color">
+              <span class="team-name" data-team="team_1">Team 1</span>
+              <div class="swatches" id="colors-team-1" role="radiogroup" aria-label="Team 1 color"></div>
             </div>
-            <div class="team-color" data-team="team_2">
-              <span class="team-color-name">Team 2</span>
-              <input id="color-team-2" type="color" value="#7df02a" aria-label="Team 2 color" />
-              <label>R <input id="color-team-2-r" type="number" min="0" max="255" step="1" /></label>
-              <label>G <input id="color-team-2-g" type="number" min="0" max="255" step="1" /></label>
-              <label>B <input id="color-team-2-b" type="number" min="0" max="255" step="1" /></label>
+            <div class="team-color">
+              <span class="team-name" data-team="team_2">Team 2</span>
+              <div class="swatches" id="colors-team-2" role="radiogroup" aria-label="Team 2 color"></div>
             </div>
           </div>
         </fieldset>

@@ -1,14 +1,12 @@
 :root {
   color-scheme: dark;
-  --ink: #eef1f4;
-  --dim: #a3abb5;
-  --panel: rgb(14 17 21 / 0.78);
-  --line: rgb(255 255 255 / 0.12);
-  --accent: #7df02a;
-  --team-1: #17181b;
-  --team-2: #7df02a;
+  --main-light: #f8e9b5;
+  --main-second: #c1d375;
+  --main-dark: #073b4c;
+  --dim: rgb(248 233 181 / 0.72);
+  --line: rgb(248 233 181 / 0.22);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: var(--ink);
+  color: var(--main-light);
 }
 
 * {
@@ -40,7 +38,7 @@ body {
   transform: translateX(-50%);
   padding: 9px 18px;
   border-radius: 999px;
-  background: rgb(14 17 21 / 0.92);
+  background: var(--main-dark);
   border: 1px solid var(--line);
   font-size: 15px;
   white-space: nowrap;
@@ -66,7 +64,7 @@ body {
 .card {
   width: min(620px, 100%);
   padding: 24px 28px;
-  background: #15191e;
+  background: var(--main-dark);
   border: 1px solid var(--line);
   border-radius: 16px;
 }
@@ -102,16 +100,16 @@ button {
   padding: 7px 13px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: #20262d;
+  background: transparent;
 }
 
 button:hover {
-  background: #2b333c;
+  background: rgb(248 233 181 / 0.1);
 }
 
 button:focus-visible,
 input:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--main-light);
   outline-offset: 2px;
 }
 
@@ -121,12 +119,12 @@ input:focus-visible {
   border: 1px solid var(--line);
   font-size: 18px;
   font-weight: 700;
-  color: #10220a;
-  background: var(--accent);
+  color: var(--main-dark);
+  background: var(--main-second);
 }
 
 #play:hover {
-  filter: brightness(1.08);
+  background: var(--main-light);
 }
 
 .note {
@@ -151,7 +149,7 @@ input:focus-visible {
 
 .slider input {
   flex: 1;
-  accent-color: var(--accent);
+  accent-color: var(--main-second);
 }
 
 .choices {
@@ -167,64 +165,74 @@ input:focus-visible {
   gap: 6px;
 }
 
-.choices label[data-team='team_1'] {
-  color: var(--team-1);
+.choices input {
+  accent-color: var(--main-second);
 }
 
-.choices label[data-team='team_2'] {
-  color: var(--team-2);
+/* The team's colour is a dot beside its name, as the dark ones are not readable as text. */
+[data-team]::after {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--main-light);
+  border-radius: 50%;
+}
+
+[data-team='team_1']::after {
+  background: var(--team-1);
+}
+
+[data-team='team_2']::after {
+  background: var(--team-2);
 }
 
 .team-colors {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .team-color {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 8px 16px;
   font-size: 14px;
 }
 
-.team-color-name {
-  min-width: 58px;
-  font-weight: 650;
+.team-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.team-color[data-team='team_1'] .team-color-name {
-  color: var(--team-1);
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.team-color[data-team='team_2'] .team-color-name {
-  color: var(--team-2);
-}
-
-.team-color input[type='color'] {
-  width: 42px;
-  height: 28px;
-  padding: 0;
+.swatches input {
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  margin: 0;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: transparent;
+  border-radius: 8px;
   cursor: pointer;
 }
 
-.team-color label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--dim);
+.swatches input:checked {
+  box-shadow:
+    0 0 0 2px var(--main-dark),
+    0 0 0 4px var(--main-light);
 }
 
-.team-color input[type='number'] {
-  width: 58px;
-  padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #20262d;
-  color: inherit;
-  font: inherit;
+.swatches input:focus-visible {
+  outline-offset: 5px;
 }
 
+.swatches input:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}

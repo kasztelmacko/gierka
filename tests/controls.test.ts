@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { InputEvent } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
-import { parseSettings } from '../src/client/settings.ts';
+import { DEFAULT_TEAM_COLORS, parseSettings } from '../src/client/settings.ts';
 import {
   createInput,
   createState,
@@ -250,7 +250,7 @@ describe('saved settings', () => {
       expect(settings).toMatchObject({
         team: 1,
         sensitivity: 0.15,
-        colors: ['#17181b', '#7df02a'],
+        colors: DEFAULT_TEAM_COLORS,
       });
     }
   });
@@ -262,21 +262,24 @@ describe('saved settings', () => {
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
     expect(defaults.sensitivity).toBe(0.15);
-    expect(defaults.colors).toEqual(['#17181b', '#7df02a']);
+    expect(defaults.colors).toEqual(DEFAULT_TEAM_COLORS);
     for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","help":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }
   });
 
-  test('keep saved team colors and ignore a broken color', () => {
-    expect(parseSettings(JSON.stringify({ colors: ['#112233', '#AABBCC'] })).colors).toEqual([
-      '#112233',
-      '#aabbcc',
-    ]);
-    expect(parseSettings(JSON.stringify({ colors: ['red', '#00ff00'] })).colors).toEqual([
-      '#17181b',
-      '#00ff00',
-    ]);
-    expect(parseSettings(JSON.stringify({ colors: ['#123'] })).colors).toEqual(['#17181b', '#7df02a']);
+  test('keep palette colors and replace any other color with the default', () => {
+    const colors = (saved: unknown) => parseSettings(JSON.stringify({ colors: saved })).colors;
+    expect(colors(['#881b34', '#06d6a0'])).toEqual(['#881b34', '#06d6a0']);
+    expect(colors(['#17181b', '#7df02a'])).toEqual(DEFAULT_TEAM_COLORS);
+    expect(colors(['red', '#06d6a0'])).toEqual([DEFAULT_TEAM_COLORS[0], '#06d6a0']);
+    expect(colors(['#881b34'])).toEqual(['#881b34', DEFAULT_TEAM_COLORS[1]]);
+  });
+
+  test('never give both teams the same color', () => {
+    const [first, second] = DEFAULT_TEAM_COLORS;
+    for (const saved of [['#06d6a0', '#06d6a0'], [second, '#7df02a'], ['#17181b', first]]) {
+      expect(parseSettings(JSON.stringify({ colors: saved })).colors).toEqual(DEFAULT_TEAM_COLORS);
+    }
   });
 });

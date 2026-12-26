@@ -4,13 +4,11 @@ import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
 import {
-  hexToRgb,
   loadSettings,
-  parseHexColor,
-  rgbToHex,
   SENSITIVITY_MAX,
   SENSITIVITY_MIN,
   saveSettings,
+  TEAM_PALETTE,
 } from './settings.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -42,72 +40,40 @@ function refreshSensitivity(): void {
   byId('menu-sensitivity-value').textContent = sensitivityLabel();
 }
 
-function luminance(hex: string): number {
-  const { r, g, b } = hexToRgb(hex);
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-}
+const swatches: { team: Team; hex: string; input: HTMLInputElement }[] = [];
 
-function contrastInk(hex: string): string {
-  return luminance(hex) > 0.55 ? '#10220a' : '#eef1f4';
-}
-
-/** Near-black team colours stay readable as text on the dark menu and scoreboard. */
-function readableTeamColor(hex: string): string {
-  if (luminance(hex) >= 0.18) return hex;
-  const { r, g, b } = hexToRgb(hex);
-  const lift = (channel: number) => Math.round(channel + (255 - channel) * 0.72);
-  return rgbToHex(lift(r), lift(g), lift(b));
-}
-
+/** Shows the team colours in the menu and on the table. A colour one team has is off for the other. */
 function applyTeamColors(): void {
   const root = document.documentElement;
-  root.style.setProperty('--team-1', readableTeamColor(settings.colors[team_1]));
-  root.style.setProperty('--team-2', readableTeamColor(settings.colors[team_2]));
-  const yours = settings.colors[settings.team];
-  const play = readableTeamColor(yours);
-  root.style.setProperty('--accent', play);
-  byId('play').style.color = contrastInk(play);
+  root.style.setProperty('--team-1', settings.colors[team_1]);
+  root.style.setProperty('--team-2', settings.colors[team_2]);
+  for (const { team, hex, input } of swatches) {
+    input.checked = settings.colors[team] === hex;
+    input.disabled = settings.colors[team === team_1 ? team_2 : team_1] === hex;
+  }
   scene.setTeamColors(settings.colors);
 }
 
-function teamKey(team: Team): 'team-1' | 'team-2' {
-  return team === team_1 ? 'team-1' : 'team-2';
-}
-
-function fillColorInputs(team: Team): void {
-  const hex = settings.colors[team];
-  const { r, g, b } = hexToRgb(hex);
-  const key = teamKey(team);
-  byId<HTMLInputElement>(`color-${key}`).value = hex;
-  byId<HTMLInputElement>(`color-${key}-r`).value = String(r);
-  byId<HTMLInputElement>(`color-${key}-g`).value = String(g);
-  byId<HTMLInputElement>(`color-${key}-b`).value = String(b);
-}
-
-function setTeamColor(team: Team, hex: string): void {
-  const color = parseHexColor(hex);
-  if (!color) return;
-  settings.colors[team] = color;
-  fillColorInputs(team);
-  applyTeamColors();
-  saveSettings(settings);
-}
-
-function readRgb(team: Team): void {
-  const key = teamKey(team);
-  const channel = (name: string) => Number(byId<HTMLInputElement>(`color-${key}-${name}`).value);
-  setTeamColor(team, rgbToHex(channel('r'), channel('g'), channel('b')));
-}
-
-for (const team of [team_1, team_2] as const) {
-  const key = teamKey(team);
-  byId(`color-${key}`).addEventListener('input', () => {
-    setTeamColor(team, byId<HTMLInputElement>(`color-${key}`).value);
-  });
-  for (const channel of ['r', 'g', 'b'] as const) {
-    byId(`color-${key}-${channel}`).addEventListener('input', () => readRgb(team));
+function addSwatches(team: Team, host: string): void {
+  for (const { name, hex } of TEAM_PALETTE) {
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = host;
+    input.title = name;
+    input.setAttribute('aria-label', name);
+    input.style.backgroundColor = hex;
+    input.addEventListener('change', () => {
+      settings.colors[team] = hex;
+      applyTeamColors();
+      saveSettings(settings);
+    });
+    swatches.push({ team, hex, input });
+    byId(host).append(input);
   }
 }
+
+addSwatches(team_1, 'colors-team-1');
+addSwatches(team_2, 'colors-team-2');
 
 byId('menu-sensitivity').addEventListener('input', () => {
   setSensitivity(Number(byId<HTMLInputElement>('menu-sensitivity').value));
@@ -164,8 +130,6 @@ function choice(
 
 function refresh(): void {
   refreshSensitivity();
-  fillColorInputs(team_1);
-  fillColorInputs(team_2);
   applyTeamColors();
   choice(
     'choose-team',

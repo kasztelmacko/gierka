@@ -51,6 +51,7 @@ import {
   TURN,
 } from '../core/index.ts';
 import type { HeldRod } from './input/rod-controls.ts';
+import { DEFAULT_TEAM_COLORS } from './settings.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.
@@ -224,7 +225,7 @@ export class TableScene {
   private lastTime = 0;
   private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
   private team: Team = team_1;
-  private colors: [string, string] = ['#17181b', '#7df02a'];
+  private colors: [string, string] = [...DEFAULT_TEAM_COLORS];
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -397,17 +398,16 @@ export class TableScene {
 
   private scoreColor(team: Team): number {
     const hex = this.colors[team];
-    return luminance(hex) < 0.45 ? mixHex(hex, 0xffffff, 0.72) : hexNumber(hex);
+    return luminance(hex) < 0.3 ? mixHex(hex, 0xffffff, 0.72) : hexNumber(hex);
   }
 
   private addFigure(
     parent: THREE.Group,
-    team: Team,
     z: number,
     plastic: THREE.Material,
     trims: THREE.MeshStandardMaterial[],
   ): void {
-    const trim = standard(team === team_1 ? 0xe8e8e8 : 0x0f3d12, 0.5);
+    const trim = standard(0xffffff, 0.5);
     trims.push(trim);
     const part = (mesh: THREE.Mesh, y: number, material = plastic) => {
       mesh.material = material;
@@ -442,17 +442,18 @@ export class TableScene {
     barMesh.castShadow = true;
     spinner.add(barMesh);
 
-    const grip = standard(team === team_1 ? 0x1b1c1f : 0x55c41a, 0.7);
+    // setTeamColors() paints the grip, the figures and their trim.
+    const grip = standard(0xffffff, 0.7);
     const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(15, 13, 110, 20), grip);
     gripMesh.rotation.x = Math.PI / 2;
     gripMesh.position.z = near * (barEnd + 50);
     gripMesh.castShadow = true;
     spinner.add(gripMesh);
 
-    const plastic = standard(team === team_1 ? 0x17181b : 0x7df02a, 0.38);
+    const plastic = standard(0xffffff, 0.38);
     const trims: THREE.MeshStandardMaterial[] = [];
     for (let i = 0; i < count; i++) {
-      this.addFigure(spinner, team, (i - (count - 1) / 2) * spacing, plastic, trims);
+      this.addFigure(spinner, (i - (count - 1) / 2) * spacing, plastic, trims);
     }
     const rubber = standard(0x2a2c30, 0.9);
     const bumperSpan = ((count - 1) / 2) * spacing + 25;

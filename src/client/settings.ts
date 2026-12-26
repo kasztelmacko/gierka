@@ -4,16 +4,31 @@ export interface Settings {
   team: Team;
   /** Rod travel in mm for one mouse count. */
   sensitivity: number;
-  /** Figure colour of each team, as `#rrggbb`. */
+  /** Figure colour of each team: two different `TEAM_PALETTE` values. */
   colors: [string, string];
 }
 
 export const SENSITIVITY_MIN = 0.05;
 export const SENSITIVITY_MAX = 1;
-export const DEFAULT_TEAM_COLORS: [string, string] = ['#17181b', '#7df02a'];
+
+/** The only colours a team can have. */
+export const TEAM_PALETTE = [
+  { name: 'Dark amaranth', hex: '#881b34' },
+  { name: 'Bubblegum pink', hex: '#ef476f' },
+  { name: 'Golden pollen', hex: '#ffd166' },
+  { name: 'Vanilla custard', hex: '#f8e9b5' },
+  { name: 'Golden sand', hex: '#e0d26e' },
+  { name: 'Pale amber', hex: '#c1d375' },
+  { name: 'Moss green', hex: '#83d483' },
+  { name: 'Emerald', hex: '#06d6a0' },
+  { name: 'Ocean blue', hex: '#118ab2' },
+  { name: 'Dark teal', hex: '#073b4c' },
+] as const;
+
+/** Ocean blue against bubblegum pink. The golden colours look like the marker of the picked rod. */
+export const DEFAULT_TEAM_COLORS: [string, string] = ['#118ab2', '#ef476f'];
 
 const KEY = 'pilkarzyk-settings';
-const HEX = /^#[0-9a-fA-F]{6}$/;
 
 const DEFAULTS: Settings = {
   team: team_1,
@@ -25,29 +40,18 @@ function clampSensitivity(value: number): number {
   return Math.min(SENSITIVITY_MAX, Math.max(SENSITIVITY_MIN, value));
 }
 
-export function parseHexColor(value: unknown): string | null {
-  return typeof value === 'string' && HEX.test(value) ? value.toLowerCase() : null;
+function paletteColor(value: unknown): string | null {
+  return TEAM_PALETTE.find(({ hex }) => hex === value)?.hex ?? null;
 }
 
-export function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
-}
-
-export function rgbToHex(r: number, g: number, b: number): string {
-  const channel = (value: number) =>
-    Math.min(255, Math.max(0, Math.round(value))).toString(16).padStart(2, '0');
-  return `#${channel(r)}${channel(g)}${channel(b)}`;
-}
-
+/** Colours outside the palette, which earlier versions allowed, become the default. */
 function readColors(saved: unknown): [string, string] {
-  const colors: [string, string] = [...DEFAULT_TEAM_COLORS];
-  if (!Array.isArray(saved)) return colors;
-  for (const team of [0, 1] as const) {
-    const color = parseHexColor(saved[team]);
-    if (color) colors[team] = color;
-  }
-  return colors;
+  if (!Array.isArray(saved)) return [...DEFAULT_TEAM_COLORS];
+  const colors: [string, string] = [
+    paletteColor(saved[0]) ?? DEFAULT_TEAM_COLORS[0],
+    paletteColor(saved[1]) ?? DEFAULT_TEAM_COLORS[1],
+  ];
+  return colors[0] === colors[1] ? [...DEFAULT_TEAM_COLORS] : colors;
 }
 
 /** Reads saved settings, leaving out what this version does not know or cannot use. */
