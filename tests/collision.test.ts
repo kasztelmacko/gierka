@@ -39,7 +39,7 @@ import {
   TORSO_HALF_THICKNESS,
 } from '../src/core/index.ts';
 import { createContact, SOLIDS, solidContact } from '../src/core/collision.ts';
-import { ballX, ballY, figureGap, holdRod, PRACTICE_LAYOUTS, random, wildInputs } from './helpers.ts';
+import { ballX, ballY, figureGap, holdRod, PRACTICE_LAYOUTS, random, wildInputs, STEPS } from './helpers.ts';
 
 function shoot(s: SimState, vx: number, vy: number): void {
   s[S.ballVX] = toUnits(vx);
@@ -91,7 +91,7 @@ describe('ball and walls', () => {
 
   test('a wall hit takes a little speed off the ball', () => {
     const s = createState({ ball: [0, FIELD_HALF_Y - BALL_R - 1] });
-    shoot(s, 0, 8);
+    shoot(s, 0, 8 / STEPS);
     const before = speed(s);
     step(s, createInput());
     expect(ballY(s)).toBeLessThan(FIELD_HALF_Y - BALL_R);
@@ -137,15 +137,15 @@ describe('ball and walls', () => {
 
   test('a ball on the post is deflected', () => {
     const s = createState({ ball: [540, 88] });
-    shoot(s, 20, 0);
-    for (let i = 0; i < 4; i++) step(s, createInput());
+    shoot(s, 20 / STEPS, 0);
+    for (let i = 0; i < 4 * STEPS; i++) step(s, createInput());
     expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(1);
   });
 
   test('after a goal the ball comes back to its spot at rest', () => {
     const s = createState({ ball: [570, 60] });
-    shoot(s, 40, 0);
-    for (let i = 0; i < 400; i++) step(s, createInput());
+    shoot(s, 40 / STEPS, 0);
+    for (let i = 0; i < 400 * STEPS; i++) step(s, createInput());
     expect(s[S.score_team_1]).toBe(1);
     expect(s[S.goalTimer]).toBe(0);
     expect(ballX(s)).toBeCloseTo(570, 0);
@@ -156,7 +156,7 @@ describe('ball and walls', () => {
     const s = createState({ ball: [570, 60] });
     s[S.score_team_1] = MAX_SCORE - 1;
     s[S.score_team_2] = 4;
-    shoot(s, 40, 0);
+    shoot(s, 40 / STEPS, 0);
     for (let i = 0; i < 5; i++) step(s, createInput());
     expect(s[S.score_team_1]).toBe(MAX_SCORE);
     expect(s[S.score_team_2]).toBe(4);
@@ -240,10 +240,10 @@ describe('ball and figures', () => {
   test('a rod keeps turning past the top instead of stopping there', () => {
     const s = createState({ ball: [0, 300] });
     const start = s[rodBase(5) + R.angle];
-    for (let i = 0; i < 40; i++) step(s, holdRod(5, 4000));
+    for (let i = 0; i < 40 * STEPS; i++) step(s, holdRod(5, 4000 / STEPS));
     const mid = s[rodBase(5) + R.angle];
     expect(mid).toBeGreaterThan(start + 2 ** 23);
-    for (let i = 0; i < 40; i++) step(s, holdRod(5, 4000));
+    for (let i = 0; i < 40 * STEPS; i++) step(s, holdRod(5, 4000 / STEPS));
     expect(s[rodBase(5) + R.angle]).toBeGreaterThan(mid);
     expect(s[rodBase(5) + R.angle] - start).toBeGreaterThan(2 ** 24);
   });
@@ -357,13 +357,13 @@ describe('ball and figures', () => {
     const s = createState(PRACTICE_LAYOUTS[0](0));
     const slide = 400;
     for (let i = 0; i < 2; i++) step(s, holdRod(5, 0, slide));
-    for (let i = 0; i < 12; i++) step(s, holdRod(5, 900, slide));
-    expect(toMm(s[S.ballVY])).toBeGreaterThan(0.3);
+    for (let i = 0; i < 12 * STEPS; i++) step(s, holdRod(5, 900 / STEPS, slide));
+    expect(toMm(s[S.ballVY])).toBeGreaterThan(0.3 / STEPS);
   });
 
   test('a slow ball meets a still figure without bouncing away or sticking', () => {
     const s = createState({ ball: [225 - 40, 0] });
-    shoot(s, 0.8, 0);
+    shoot(s, 0.8 / STEPS, 0);
     for (let i = 0; i < 80; i++) step(s, createInput());
     expect(toMm(s[S.ballVX])).toBeGreaterThanOrEqual(0);
     expect(toMm(s[S.ballVX])).toBeLessThan(0.2);

@@ -23,6 +23,7 @@ import {
   GOAL_HALF_Y,
   GOAL_PAUSE_TICKS,
   GRAVITY,
+  JAM_SPEED,
   LEG_LENGTH,
   MAX_SCORE,
   PITCH_BOUNCE,
@@ -37,6 +38,7 @@ import {
   ROD_MAX_SPIN,
   RODS,
   ROLL_FRICTION,
+  ROLLING_SLIP,
   ROOM_FLOOR,
   SHAFT_INERTIA,
   SHAFT_MASS,
@@ -45,6 +47,7 @@ import {
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
   SPIN_INPUT_SHIFT,
+  STILL_SPEED,
   STRANDED_TICKS,
   TABLE_BOTTOM,
   TABLE_FRICTION,
@@ -81,10 +84,6 @@ const BALL_REACH = sqrt((LEG_LENGTH + BALL_R) * (LEG_LENGTH + BALL_R) - BALL_ARM
 /** Passes over all touching contacts. A ball in a narrow wedge needs the most. */
 const SOLVER_PASSES = 60;
 const SOLVED = 1e-7;
-/** Slip at the ground below which the ball counts as rolling, in mm/tick. */
-const ROLLING_SLIP = 0.01;
-/** Speed below which the ball counts as lying still, in mm/tick. */
-const STILL = 0.02;
 /** Below this horizontal share of the normal the ball is under the sole, not beside it. */
 const UNDER_SOLE = 0.45;
 const PRESS_UNITS = PRESS_TRAVEL / LEG_LENGTH / RAD_PER_UNIT;
@@ -397,7 +396,7 @@ function stopJammedRods(s: SimState, t: number): boolean {
     const c = touches[i];
     if (c.rod < 0 || heldRod[c.rod] === 0) continue;
     const rest = -normalSpeed(c);
-    if (rest < 0.001 || rest < 0.02 * c.closing) continue;
+    if (rest < JAM_SPEED || rest < 0.02 * c.closing) continue;
     const lever = c.spinX * c.nx + c.spinZ * c.nz;
     const turn = lever * moveA[c.rod];
     const slide = moveY[c.rod] * c.ny;
@@ -637,7 +636,7 @@ function moveBall(s: SimState): void {
   slowBall();
   limitSpeed();
 
-  const still = touching > 0 && ballSpeed() < STILL;
+  const still = touching > 0 && ballSpeed() < STILL_SPEED;
   s[S.stranded] = still && outOfReach() ? s[S.stranded] + 1 : 0;
   storeRods(s);
   s[S.ballX] = toUnits(ball.x);

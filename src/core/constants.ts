@@ -1,9 +1,13 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 35;
+export const PHYSICS_VERSION = 36;
 
-export const TICK_RATE = 240;
+/**
+ * Within a tick a rod turns at an even rate while the arc of the leg speeds the ball up, so
+ * the ball leaves a little faster than the mouse. Shorter ticks make that error smaller.
+ */
+export const TICK_RATE = 480;
 
 /** Converts mm/s to mm/tick. */
 const perTick = (v: number) => v / TICK_RATE;
@@ -199,13 +203,20 @@ export const PRESS_TRAVEL = 1;
 export const PRESS_LOAD = perTick2((10 / BALL_KG) * 1000);
 
 /** A ball that lies still this long where no figure can play it is out of play. */
-export const STRANDED_TICKS = 60;
+export const STRANDED_TICKS = 0.25 * TICK_RATE;
+
+/** Slip at the ground below which the ball counts as rolling. */
+export const ROLLING_SLIP = perTick(2.4);
+/** Speed below which the ball counts as lying still. */
+export const STILL_SPEED = perTick(4.8);
+/** Speed left between a held foot and the ball it cannot push away, above which the rod is stopped. */
+export const JAM_SPEED = perTick(0.24);
 
 export const SHOT_MIN_SPEED = perTick(1500);
-export const SHOT_MERGE_TICKS = 30;
+export const SHOT_MERGE_TICKS = 0.125 * TICK_RATE;
 
 /** Time from a goal, or from the ball leaving play, to its return to its spot. */
-export const GOAL_PAUSE_TICKS = 360;
+export const GOAL_PAUSE_TICKS = 1.5 * TICK_RATE;
 
 /** A match ends at this score, then both sides go back to 0. */
 export const MAX_SCORE = 10;

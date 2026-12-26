@@ -21,7 +21,7 @@ import {
   WALL_BOUNCE,
 } from '../src/core/index.ts';
 import { createContact } from '../src/core/collision.ts';
-import { holdRod, legContact, random } from './helpers.ts';
+import { holdRod, legContact, random, STEPS } from './helpers.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
 const MM_PER_COUNT = 0.1;
@@ -72,7 +72,7 @@ describe('the ball leaves at the speed of the mouse', () => {
         for (const speed of [0.2, 0.5, 1, 2, 4]) {
           const ratio = sweep(axis, speed, hz).peak / speed;
           expect(ratio).toBeGreaterThan(0.95);
-          expect(ratio).toBeLessThan(speed >= 2 ? 1.12 : 1.05);
+          expect(ratio).toBeLessThan(speed > 2 ? 1.08 : 1.04);
         }
       });
     }
@@ -131,11 +131,11 @@ test('a mouse sample is played back over the time it was measured in', () => {
 describe('real-world behaviour of the ball', () => {
   const launch = (x: number, y: number, vx: number, vy: number, rolling = false) => {
     const s = createState({ ball: [x, y] });
-    s[S.ballVX] = toUnits(vx);
-    s[S.ballVY] = toUnits(vy);
+    s[S.ballVX] = toUnits(vx / STEPS);
+    s[S.ballVY] = toUnits(vy / STEPS);
     if (rolling) {
-      s[S.ballWY] = toUnits(vx / BALL_R);
-      s[S.ballWX] = toUnits(-vy / BALL_R);
+      s[S.ballWY] = toUnits(vx / STEPS / BALL_R);
+      s[S.ballWX] = toUnits(-vy / STEPS / BALL_R);
     }
     return s;
   };
@@ -143,24 +143,24 @@ describe('real-world behaviour of the ball', () => {
   test('a sliding ball starts to roll and keeps five sevenths of its speed', () => {
     const s = launch(-140, 155, 4, 0);
     let ticks = 0;
-    while (Math.abs(toMm(s[S.ballVX]) - BALL_R * toMm(s[S.ballWY])) > 0.01 && ticks < 200) {
+    while (Math.abs(toMm(s[S.ballVX]) - BALL_R * toMm(s[S.ballWY])) > 0.01 / STEPS && ticks < 200 * STEPS) {
       step(s, createInput());
       ticks++;
     }
-    expect(ticks).toBeLessThan(200);
-    expect(toMm(s[S.ballVX]) / 4).toBeCloseTo(5 / 7, 1);
+    expect(ticks).toBeLessThan(200 * STEPS);
+    expect((toMm(s[S.ballVX]) * STEPS) / 4).toBeCloseTo(5 / 7, 1);
   });
 
   test('a ball bounces off a held figure and off a wall by the set share', () => {
     for (const speed of [4, 12, 25]) {
       const figure = launch(265, 0, -speed, 0);
       while (toMm(figure[S.ballVX]) < 0) step(figure, holdRod(5));
-      expect(toMm(figure[S.ballVX]) / speed).toBeGreaterThan(FOOT_BOUNCE - 0.09);
-      expect(toMm(figure[S.ballVX]) / speed).toBeLessThan(FOOT_BOUNCE + 0.01);
+      expect((toMm(figure[S.ballVX]) * STEPS) / speed).toBeGreaterThan(FOOT_BOUNCE - 0.09);
+      expect((toMm(figure[S.ballVX]) * STEPS) / speed).toBeLessThan(FOOT_BOUNCE + 0.01);
       const wall = launch(0, 310, 0, speed);
       while (toMm(wall[S.ballVY]) > 0) step(wall, createInput());
-      expect(-toMm(wall[S.ballVY]) / speed).toBeGreaterThan(WALL_BOUNCE - 0.09);
-      expect(-toMm(wall[S.ballVY]) / speed).toBeLessThan(WALL_BOUNCE + 0.01);
+      expect((-toMm(wall[S.ballVY]) * STEPS) / speed).toBeGreaterThan(WALL_BOUNCE - 0.09);
+      expect((-toMm(wall[S.ballVY]) * STEPS) / speed).toBeLessThan(WALL_BOUNCE + 0.01);
     }
   });
 
@@ -169,7 +169,7 @@ describe('real-world behaviour of the ball', () => {
     for (let run = 0; run < 60; run++) {
       const a = next() * 2 * Math.PI;
       const s = launch(next() * 60 - 30, next() * 500 - 250, 20 * Math.cos(a), 20 * Math.sin(a), run % 2 === 0);
-      s[S.ballVZ] = toUnits(run % 3 === 0 ? 5 : 0);
+      s[S.ballVZ] = toUnits(run % 3 === 0 ? 5 / STEPS : 0);
       const energy = () => {
         const spin = [S.ballWX, S.ballWY, S.ballWZ].map((i) => toMm(s[i]) * BALL_R);
         const ball = toMm(s[S.ballVX]) ** 2 + toMm(s[S.ballVY]) ** 2 + toMm(s[S.ballVZ]) ** 2;
@@ -178,7 +178,7 @@ describe('real-world behaviour of the ball', () => {
       const held = createInput();
       for (let rod = 0; rod < 8; rod++) held[rod * 3 + 2] = 1;
       let last = energy();
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 200 * STEPS; i++) {
         step(s, held);
         // The raised corners are a slope, which does speed a ball up.
         if (Math.abs(toMm(s[S.ballX])) > 400) break;

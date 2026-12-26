@@ -14,11 +14,18 @@ import {
   S,
   type Team,
   TEAM_RODS,
+  TICK_RATE,
   type TickInput,
   toMm,
 } from '../src/core/index.ts';
 import { type Contact, createContact, PART_COUNT, partContact } from '../src/core/collision.ts';
 import { cos, sin } from '../src/core/math.ts';
+
+/**
+ * Speeds, turns and times in the tests are written for 240 ticks per second.
+ * One such tick is this many real ones.
+ */
+export const STEPS = TICK_RATE / 240;
 
 /** Small seeded generator so that fuzz runs are repeatable. */
 export function random(seed: number): () => number {

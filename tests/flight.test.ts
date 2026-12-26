@@ -23,7 +23,7 @@ import {
   toMm,
   toUnits,
 } from '../src/core/index.ts';
-import { ballX, ballY, holdRod } from './helpers.ts';
+import { ballX, ballY, holdRod, STEPS } from './helpers.ts';
 
 const height = (s: SimState) => toMm(s[S.ballZ]) - BALL_R;
 
@@ -35,15 +35,15 @@ function launch(
   s[S.ballX] = toUnits(x);
   s[S.ballY] = toUnits(y);
   s[S.ballZ] = toUnits(z + BALL_R);
-  s[S.ballVX] = toUnits(vx);
-  s[S.ballVY] = toUnits(vy);
-  s[S.ballVZ] = toUnits(vz);
+  s[S.ballVX] = toUnits(vx / STEPS);
+  s[S.ballVY] = toUnits(vy / STEPS);
+  s[S.ballVZ] = toUnits(vz / STEPS);
   return s;
 }
 
 /** Runs until the check holds, for at most two seconds. Returns whether it did. */
 function until(s: SimState, check: () => boolean, input = createInput()): boolean {
-  for (let i = 0; i < 480; i++) {
+  for (let i = 0; i < 480 * STEPS; i++) {
     step(s, input);
     if (check()) return true;
   }
@@ -51,10 +51,10 @@ function until(s: SimState, check: () => boolean, input = createInput()): boolea
 }
 
 test('a thrown ball rises as high as gravity allows', () => {
-  const up = 6;
-  const s = launch([150, 0, 0], [0, 0, up]);
+  const s = launch([150, 0, 0], [0, 0, 6]);
+  const up = toMm(s[S.ballVZ]);
   let top = 0;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 60 * STEPS; i++) {
     step(s, createInput());
     top = Math.max(top, height(s));
   }
@@ -66,7 +66,7 @@ test('a dropped ball bounces lower each time and comes to rest on the pitch', ()
   const s = launch([150, 30, 180], [0, 0, 0]);
   const tops: number[] = [];
   let last = 0;
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 800 * STEPS; i++) {
     step(s, createInput());
     const vz = s[S.ballVZ];
     if (last > 0 && vz <= 0 && height(s) > 0.5) tops.push(height(s));
@@ -83,8 +83,8 @@ test('an upright kick keeps the ball low, and scooping one from further ahead li
   const kick = (ahead: number) => {
     const s = createState({ ball: [RODS[5].x + ahead, 0], rods: { 7: 80 } });
     let top = 0;
-    for (let i = 0; i < 120; i++) {
-      step(s, holdRod(5, s[rodBase(5) + R.angle] < degToAngle(60) ? 2500 : 0));
+    for (let i = 0; i < 120 * STEPS; i++) {
+      step(s, holdRod(5, s[rodBase(5) + R.angle] < degToAngle(60) ? 2500 / STEPS : 0));
       top = Math.max(top, height(s));
     }
     return top;
@@ -128,7 +128,7 @@ test('a ball under the bar is a goal, on the bar it comes back, and over it ther
   const shot = (z: number) => {
     const s = launch([575, 60, z], [18, 0, 0]);
     let back = false;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 30 * STEPS; i++) {
       step(s, createInput());
       back ||= s[S.ballVX] < 0 && ballX(s) < 585;
     }
@@ -153,7 +153,7 @@ test('a ball in the air bounces off the bar of a row and off the bodies of its f
 test('a full-speed shot into the body of a free or held figure drops off it instead of flying back', () => {
   for (const input of [createInput(), holdRod(7)]) {
     for (const z of [50, 60, 70]) {
-      const s = launch([430, 0, z], [BALL_MAX_SPEED, 0, 0]);
+      const s = launch([430, 0, z], [BALL_MAX_SPEED * STEPS, 0, 0]);
       expect(until(s, () => s[S.ballVX] < BALL_MAX_SPEED * 32768, input)).toBe(true);
       const back = -toMm(s[S.ballVX]) / BALL_MAX_SPEED;
       expect(back).toBeLessThan(0.25);

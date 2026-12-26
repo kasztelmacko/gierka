@@ -70,7 +70,7 @@ changes how far the foot goes for a mouse movement, and nothing else in the phys
 | `src/client` | three.js view, input and controls |
 | `src/server` | Bun server that serves the page |
 
-**Ticks.** The simulation advances at 240 Hz from the previous state and one
+**Ticks.** The simulation advances at 480 Hz from the previous state and one
 `TickInput`: slide, spin and hold for each of the 8 rods, as 16-bit integers. The
 display interpolates between the last two ticks.
 

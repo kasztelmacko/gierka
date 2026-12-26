@@ -15,6 +15,7 @@ import {
   type Layout,
   type SimState,
 } from '../src/core/index.ts';
+import { STEPS } from './helpers.ts';
 
 interface Command {
   readonly rod: number;
@@ -56,7 +57,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(5, 420)] },
       { ticks: 40, commands: [hold(5)] },
     ],
-    hash: '8a864a72284ac0fd',
+    hash: '2063a6c9284216eb',
   },
   {
     name: 'high speed kick',
@@ -65,7 +66,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, -400)] },
       { ticks: 7, commands: [hold(5, 12000)] },
     ],
-    hash: '4909f20d0168c1e6',
+    hash: '89180d14b7195dd8',
   },
   {
     name: 'kick onto a held body',
@@ -75,7 +76,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400), hold(6)] },
       { ticks: 70, commands: [hold(5), hold(6)] },
     ],
-    hash: 'b7d1a2762b7695c2',
+    hash: 'c4981703a61186a2',
   },
   {
     name: 'kick onto an unheld body',
@@ -85,7 +86,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400)] },
       { ticks: 70, commands: [hold(5)] },
     ],
-    hash: 'bd40257d6114b945',
+    hash: 'e1046dac56f2209f',
   },
   {
     name: 'sideways hit',
@@ -94,7 +95,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 10, commands: [hold(5, 0, slideShare(0.2))] },
       { ticks: 30, commands: [hold(5)] },
     ],
-    hash: 'da1583094d17044b',
+    hash: '83a79fdf7c7936ba',
   },
   {
     name: 'hit with the side of the figure',
@@ -103,35 +104,35 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 0, slideShare(0.12))] },
       { ticks: 28, commands: [hold(5)] },
     ],
-    hash: '5d8c9377ccc3c5bd',
+    hash: '860d63f0dd701276',
   },
   {
     name: 'ball rolling into a held figure',
     layout: { ball: [265, 0], rods: { 5: 0 } },
     ballV: [-8, 0],
     strokes: [{ ticks: 36, commands: [hold(5)] }],
-    hash: '036d046b1a1b8658',
+    hash: '1517dae33f2e015a',
   },
   {
     name: 'ball rolling into an unheld figure',
     layout: { ball: [265, 0], rods: { 5: 0 } },
     ballV: [-8, 0],
     strokes: [{ ticks: 36 }],
-    hash: '010629e1bfd8cf91',
+    hash: '04f5287207b0dc4e',
   },
   {
     name: 'ball hitting a held figure from the side',
     layout: { ball: [ATTACK, 28], rods: { 5: 0 } },
     ballV: [0, -6],
     strokes: [{ ticks: 30, commands: [hold(5)] }],
-    hash: '84d1c3933566cbf4',
+    hash: 'b13490f1400bcfa1',
   },
   {
     name: 'ball hitting an unheld figure from the side',
     layout: { ball: [ATTACK, 28], rods: { 5: 0 } },
     ballV: [0, -6],
     strokes: [{ ticks: 30 }],
-    hash: 'ff1576b40bcdfe15',
+    hash: '03b4c42d24557a5d',
   },
   {
     name: 'gentle turn',
@@ -140,7 +141,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, 40)] },
       { ticks: 20, commands: [hold(5)] },
     ],
-    hash: 'd8177d28ce909400',
+    hash: '4842488928fd07c4',
   },
   {
     name: 'high speed kick into the keeper',
@@ -150,27 +151,27 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 1800)] },
       { ticks: 36, commands: [hold(5)] },
     ],
-    hash: '394348bcaaa2d143',
+    hash: '45b930cbc44cf570',
   },
   {
     name: 'wall bounce',
     layout: { ball: [0, 300] },
     ballV: [0, 8],
     strokes: [{ ticks: 40 }],
-    hash: '5f094ece4472e11c',
+    hash: '96b4a7e3eb21f5fe',
   },
   {
     name: 'goal',
     layout: { ball: [540, 40] },
     ballV: [12, 0],
     strokes: [{ ticks: 30 }],
-    hash: '9c0172370a359ed2',
+    hash: '726dc7c09638c3fd',
   },
   {
     name: 'corner return',
     layout: { ball: [580, 320] },
     strokes: [{ ticks: 240 }],
-    hash: 'aac736272b7271b3',
+    hash: '94340a77f04c48d6',
   },
   {
     name: 'snake trap and sideways slide',
@@ -180,7 +181,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 100, commands: [hold(5, -40)] },
       { ticks: 20, commands: [hold(5, 0, slideShare(0.012))] },
     ],
-    hash: '9651ff015e4b0f84',
+    hash: 'f42b9b121c0333c9',
   },
   {
     name: 'snake shot',
@@ -191,20 +192,20 @@ const CASES: readonly LockCase[] = [
       { ticks: 70, commands: [hold(5, 900)] },
       { ticks: 16, commands: [hold(5)] },
     ],
-    hash: 'bc22e1dd67e145c0',
+    hash: 'e070a44189a41502',
   },
   {
     name: 'leaning corner slide',
     layout: { ball: [ATTACK + 64, 10], rods: { 5: 0 } },
     pose: { rod: 5, deg: 51 },
     strokes: [{ ticks: 20, commands: [hold(5, 0, slideShare(0.2))] }],
-    hash: '0c2c073efac86f38',
+    hash: '547696355346df22',
   },
   {
     name: 'wedge against the side wall',
     layout: { ball: [ATTACK, 300], rods: { 5: 60 } },
     strokes: [{ ticks: 40, commands: [hold(5, 0, slideShare(0.1))] }],
-    hash: 'fb9f88a76b8c668d',
+    hash: 'c18b654f855005ca',
   },
   {
     name: 'scooped shot that flies',
@@ -213,7 +214,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 7, commands: [hold(5, 3000)] },
       { ticks: 100, commands: [hold(5)] },
     ],
-    hash: '29861782d3a0edb7',
+    hash: '1b593e9184f1e30e',
   },
   {
     name: 'team_2 normal kick',
@@ -223,15 +224,15 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(2, -420)] },
       { ticks: 40, commands: [hold(2)] },
     ],
-    hash: '91fe4a9599b9f652',
+    hash: 'a72dd60a4bb45039',
   },
 ];
 
 function startOf(lock: LockCase): SimState {
   const s = createState(lock.layout);
   if (lock.ballV) {
-    s[S.ballVX] = toUnits(lock.ballV[0]);
-    s[S.ballVY] = toUnits(lock.ballV[1]);
+    s[S.ballVX] = toUnits(lock.ballV[0] / STEPS);
+    s[S.ballVY] = toUnits(lock.ballV[1] / STEPS);
   }
   if (lock.pose) {
     const angle = degToAngle(lock.pose.deg);
@@ -249,10 +250,10 @@ function play(lock: LockCase): SimState {
     for (const command of stroke.commands ?? []) {
       const base = command.rod * I.size;
       input[base + I.hold] = command.hold === false ? 0 : 1;
-      input[base + I.spin] = command.spin ?? 0;
+      input[base + I.spin] = (command.spin ?? 0) / STEPS;
       input[base + I.slide] = command.slide ?? 0;
     }
-    for (let i = 0; i < stroke.ticks; i++) step(s, input);
+    for (let i = 0; i < stroke.ticks * STEPS; i++) step(s, input);
   }
   return s;
 }

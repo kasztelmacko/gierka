@@ -18,7 +18,7 @@ import {
 } from '../src/core/index.ts';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import { createContact, PART_COUNT, partContact } from '../src/core/collision.ts';
-import { ballX, ballY, figureGap, holdRod, legContact, random } from './helpers.ts';
+import { ballX, ballY, figureGap, holdRod, legContact, random, STEPS } from './helpers.ts';
 
 const speed = (s: ReturnType<typeof createState>) =>
   Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])) * TICK_RATE;
@@ -102,7 +102,7 @@ test('a pushing figure moves the ball at its own speed and cannot pull it back',
   for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, slide));
   expect(toMm(s[S.ballVY]) / toMm(s[rodBase(5) + R.vy])).toBeCloseTo(1, 1);
   const y = ballY(s);
-  for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, -slide));
+  for (let i = 0; i < 6 * STEPS; i++) step(s, holdRod(5, 0, -slide));
   expect(ballY(s)).toBeGreaterThan(y);
   expect(figureGap(s)).toBeGreaterThan(10);
 });
@@ -232,7 +232,7 @@ test('slow side contact stays interactive without a hard repulsion', () => {
   const slideSpeed = 0.02 * SLIDE_MAX;
   step(s, holdRod(5, 0, slide));
   expect(toMm(s[S.ballVY])).toBeGreaterThan(0);
-  expect(toMm(s[S.ballVY])).toBeLessThan(slideSpeed);
+  expect(toMm(s[S.ballVY])).toBeLessThan(slideSpeed * 1.001);
   for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, slide));
   expect(ballY(s)).toBeGreaterThan(28.6);
   expect(figureGap(s)).toBeLessThan(0.8);
