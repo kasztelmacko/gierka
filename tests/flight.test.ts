@@ -1,0 +1,136 @@
+import { expect, test } from 'bun:test';
+import {
+  BALL_R,
+  BAR_BOTTOM,
+  createInput,
+  createState,
+  degToAngle,
+  GOAL_PAUSE_TICKS,
+  GRAVITY,
+  PITCH_BOUNCE,
+  R,
+  RAIL_TOP,
+  RODS,
+  rodBase,
+  S,
+  type SimState,
+  step,
+  STRANDED_TICKS,
+  TABLE_HALF_Y,
+  toMm,
+  toUnits,
+} from '../src/core/index.ts';
+import { ballX, ballY, holdRod } from './helpers.ts';
+
+const height = (s: SimState) => toMm(s[S.ballZ]) - BALL_R;
+
+function launch(
+  [x, y, z]: readonly [number, number, number],
+  [vx, vy, vz]: readonly [number, number, number],
+): SimState {
+  const s = createState({ ball: [x, y] });
+  s[S.ballX] = toUnits(x);
+  s[S.ballY] = toUnits(y);
+  s[S.ballZ] = toUnits(z + BALL_R);
+  s[S.ballVX] = toUnits(vx);
+  s[S.ballVY] = toUnits(vy);
+  s[S.ballVZ] = toUnits(vz);
+  return s;
+}
+
+/** Runs until the check holds, for at most two seconds. Returns whether it did. */
+function until(s: SimState, check: () => boolean, input = createInput()): boolean {
+  for (let i = 0; i < 480; i++) {
+    step(s, input);
+    if (check()) return true;
+  }
+  return false;
+}
+
+test('a thrown ball rises as high as gravity allows', () => {
+  const up = 6;
+  const s = launch([140, 0, 0], [0, 0, up]);
+  let top = 0;
+  for (let i = 0; i < 60; i++) {
+    step(s, createInput());
+    top = Math.max(top, height(s));
+  }
+  expect(top / ((up * up) / (2 * GRAVITY))).toBeGreaterThan(0.94);
+  expect(top / ((up * up) / (2 * GRAVITY))).toBeLessThan(1);
+});
+
+test('a dropped ball bounces lower each time and comes to rest on the pitch', () => {
+  const s = launch([140, 30, 180], [0, 0, 0]);
+  const tops: number[] = [];
+  let last = 0;
+  for (let i = 0; i < 800; i++) {
+    step(s, createInput());
+    const vz = s[S.ballVZ];
+    if (last > 0 && vz <= 0 && height(s) > 0.5) tops.push(height(s));
+    last = vz;
+  }
+  expect(tops[0] / 180).toBeCloseTo(PITCH_BOUNCE ** 2, 1);
+  for (let i = 1; i < tops.length; i++) expect(tops[i]).toBeLessThan(tops[i - 1] * 0.5);
+  expect(height(s)).toBe(0);
+  expect(s[S.ballVZ]).toBe(0);
+  expect(ballX(s)).toBeCloseTo(140, 3);
+});
+
+test('an upright kick keeps the ball low, and scooping one from further ahead lifts it', () => {
+  const kick = (ahead: number) => {
+    const s = createState({ ball: [RODS[5].x + ahead, 0], rods: { 7: 80 } });
+    let top = 0;
+    for (let i = 0; i < 120; i++) {
+      step(s, holdRod(5, s[rodBase(5) + R.angle] < degToAngle(60) ? 2500 : 0));
+      top = Math.max(top, height(s));
+    }
+    return top;
+  };
+  expect(kick(23.5)).toBeLessThan(15);
+  expect(kick(46)).toBeGreaterThan(40);
+});
+
+test('a high ball flies over the wall, which is no goal, and comes back to its spot', () => {
+  const s = launch([140, 0, 0], [0, 20, 12]);
+  expect(until(s, () => s[S.goalTimer] > 0)).toBe(true);
+  expect(ballY(s)).toBeGreaterThan(TABLE_HALF_Y);
+  expect([s[S.score_team_1], s[S.score_team_2]]).toEqual([0, 0]);
+  // It falls past the table to the floor of the room.
+  expect(until(s, () => toMm(s[S.ballZ]) < -300)).toBe(true);
+  for (let i = 0; i < GOAL_PAUSE_TICKS; i++) step(s, createInput());
+  expect(s[S.goalTimer]).toBe(0);
+  expect([ballX(s), ballY(s), height(s)]).toEqual([140, 0, 0]);
+});
+
+test('a ball that comes to lie on the rail is out of play', () => {
+  const s = launch([140, 365, RAIL_TOP + 5], [0, 0, 0]);
+  expect(until(s, () => s[S.goalTimer] > 0)).toBe(true);
+  expect(s[S.tick]).toBeGreaterThan(STRANDED_TICKS);
+  expect(s[S.score_team_1]).toBe(0);
+});
+
+test('a ball under the bar is a goal, on the bar it comes back, and over it there is none', () => {
+  const shot = (z: number) => {
+    const s = launch([535, 60, z], [18, 0, 0]);
+    let back = false;
+    for (let i = 0; i < 30; i++) {
+      step(s, createInput());
+      back ||= s[S.ballVX] < 0 && ballX(s) < 545;
+    }
+    return { goal: s[S.score_team_1] === 1, back };
+  };
+  expect(shot(30)).toEqual({ goal: true, back: false });
+  expect(shot(BAR_BOTTOM - BALL_R + 4)).toEqual({ goal: false, back: true });
+  expect(shot(RAIL_TOP + 20).goal).toBe(false);
+});
+
+test('a ball in the air bounces off the bar of a row and off the bodies of its figures', () => {
+  // Between two figures there is only the steel bar.
+  const bar = launch([170, 95, 70], [14, 0, 0]);
+  expect(until(bar, () => bar[S.ballVX] < 0, holdRod(5))).toBe(true);
+  expect(ballX(bar)).toBeLessThan(RODS[5].x);
+  // A little above the bar, at the head of the middle figure.
+  const head = launch([170, 0, 100], [14, 0, 0]);
+  expect(until(head, () => head[S.ballVX] < 0, holdRod(5))).toBe(true);
+  expect(ballX(head)).toBeLessThan(RODS[5].x);
+});

@@ -41,6 +41,11 @@ at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics 
 - Pressing the sole on the ball traps it. It then rolls sideways at half the speed of the
   sole, like any ball between two flat surfaces, until the sole runs off it.
 - A ball caught between a foot and a wall stops the rod.
+- The ball has weight and height. An upright kick keeps it low. Scooping a ball that lies
+  further ahead lifts it, and a hard scoop can send it over the wall. It bounces off the
+  pitch, the rods, the figures, the rails and the crossbar.
+- A ball that leaves the table, or comes to lie on a rail, is out of play. Nobody scores and
+  it returns to its spot. A goal only counts under the crossbar.
 
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.
@@ -77,7 +82,7 @@ rolling all come out of that one solver. The constants are real quantities in
 **One simplification** keeps kicks at mouse speed: a held foot passes on its own speed
 without bounce, and only the speed the ball brings along bounces. By the book, a foot
 that returns half of an incoming ball's speed would also kick a still ball at 1.5 times
-its own speed. The ball also never leaves the pitch.
+its own speed.
 
 **Mouse.** Each mouse sample carries its own time and is played back over the time it was
 measured in, so a flick is the same on any display and with a 125 Hz or a 1000 Hz mouse.
@@ -93,6 +98,6 @@ slide, spin and hold for each rod. The simulation takes a separate slide and spi
 every rod in the same tick, so holding Shift can move two rods together.
 
 Input addresses rods rather than players, so up to four players can each send the
-commands of the rods they own. The state is small (66 integers), cheap to copy and
+commands of the rods they own. The state is small (69 integers), cheap to copy and
 hashable, which is what a server-authoritative game with rollback needs. None of
 the networking exists yet.

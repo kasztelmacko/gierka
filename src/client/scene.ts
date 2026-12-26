@@ -3,6 +3,9 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import {
   attackSign,
   BALL_R,
+  BAR_BOTTOM,
+  BAR_R,
+  BAR_THICKNESS,
   team_1,
   CORNER_X,
   CORNER_Y,
@@ -13,21 +16,38 @@ import {
   FOOT_HALF_WIDTH,
   GOAL_DEPTH,
   GOAL_HALF_Y,
+  HEAD_HEIGHT,
+  HEAD_R,
   LEG_LENGTH,
   MAX_SCORE,
   POS_ONE,
   R,
+  RAIL_TOP,
+  RAIL_WIDTH,
   RAD_PER_UNIT,
   ROD_HEIGHT,
   RODS,
   rodBase,
+  ROOM_FLOOR,
   S,
+  SCORE_CUBE,
+  SCORE_GAP,
+  SCORE_HEIGHT,
+  SCORE_SPAN,
+  SCORE_X,
   type SimState,
+  TABLE_BOTTOM,
+  TABLE_HALF_X,
   type Team,
   TEAM_RODS,
   team_2,
   TICK_RATE,
   toMm,
+  TORSO_BOTTOM,
+  TORSO_EDGE,
+  TORSO_HALF_THICKNESS,
+  TORSO_HALF_WIDTH,
+  TORSO_TOP,
   TURN,
 } from '../core/index.ts';
 import type { HeldRod } from './input/rod-controls.ts';
@@ -35,22 +55,13 @@ import type { HeldRod } from './input/rod-controls.ts';
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.
 
-const RAIL = 58;
-const RAIL_TOP = 104;
 const PICKED_COLOR = 0xffa526;
 const PREVIOUS_COLOR = 0x35c6ff;
 const ENEMY_HELD_COLOR = 0xff4d8d;
 const BAR_COLOR = 0xc9ced4;
-const SCORE_CUBE = 22;
-const SCORE_GAP = 3;
 const SCORE_EDGE = 2.6;
 const SCORE_UNUSED = 0x4a4f55;
 const SCORE_SLIDE_MS = 280;
-const SCORE_PACK = MAX_SCORE * SCORE_CUBE + (MAX_SCORE - 1) * SCORE_GAP;
-const SCORE_SPAN = SCORE_PACK + 70;
-const SCORE_SHELF = 28;
-const SCORE_X = FIELD_HALF_X + GOAL_DEPTH + 26;
-const SCORE_Y = RAIL_TOP + 24;
 
 const standard = (color: number, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -273,13 +284,13 @@ export class TableScene {
     pitch.receiveShadow = true;
     this.scene.add(pitch);
 
-    const bodyDepth = 150;
+    const bodyDepth = -TABLE_BOTTOM;
     const railH = RAIL_TOP + bodyDepth;
     const railY = RAIL_TOP - railH / 2;
-    const endWidth = GOAL_DEPTH + 40 + SCORE_SHELF;
+    const endWidth = TABLE_HALF_X - FIELD_HALF_X;
     const fullLength = (FIELD_HALF_X + endWidth) * 2;
     for (const side of [1, -1]) {
-      add(box(fullLength, railH, RAIL, frame), 0, railY, side * (FIELD_HALF_Y + RAIL / 2));
+      add(box(fullLength, railH, RAIL_WIDTH, frame), 0, railY, side * (FIELD_HALF_Y + RAIL_WIDTH / 2));
       const wall = FIELD_HALF_Y - GOAL_HALF_Y;
       const x = side * (FIELD_HALF_X + endWidth / 2);
       for (const s of [1, -1]) {
@@ -298,6 +309,12 @@ export class TableScene {
         add(box(8, RAIL_TOP - 14, 8, white), side * FIELD_HALF_X, (RAIL_TOP - 14) / 2, s * (GOAL_HALF_Y + 4));
       }
       add(box(8, 8, GOAL_HALF_Y * 2 + 16, white), side * FIELD_HALF_X, RAIL_TOP - 14, 0);
+      const net = new THREE.MeshStandardMaterial({ color: 0xf2f4f1, transparent: true, opacity: 0.18 });
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(GOAL_DEPTH, BAR_THICKNESS / 2, GOAL_HALF_Y * 2),
+        net,
+      );
+      add(roof, side * (FIELD_HALF_X + GOAL_DEPTH / 2), BAR_BOTTOM + (BAR_THICKNESS * 3) / 4, 0);
       for (const s of [1, -1]) {
         add(box(80, 700, 80, frame), side * (fullLength / 2 - 60), -bodyDepth - 350, s * (FIELD_HALF_Y - 10));
       }
@@ -305,7 +322,7 @@ export class TableScene {
 
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), standard(0x3a3f47, 0.95));
     floor.rotation.x = -Math.PI / 2;
-    add(floor, 0, -850, 0);
+    add(floor, 0, ROOM_FLOOR, 0);
   }
 
   private addScoreboard(): void {
@@ -316,7 +333,7 @@ export class TableScene {
       const x = (team === team_1 ? -1 : 1) * SCORE_X;
       const rod = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, rodLength, 12), rodMaterial);
       rod.rotation.x = Math.PI / 2;
-      rod.position.set(x, SCORE_Y, 0);
+      rod.position.set(x, SCORE_HEIGHT, 0);
       rod.castShadow = true;
       this.scene.add(rod);
       for (let index = 0; index < MAX_SCORE; index++) {
@@ -353,7 +370,7 @@ export class TableScene {
         z = from + (target - from) * eased;
       }
       const x = (cube.team === team_1 ? -1 : 1) * SCORE_X;
-      cube.mesh.position.set(x, SCORE_Y, z);
+      cube.mesh.position.set(x, SCORE_HEIGHT, z);
       cube.material.color.setHex(scored ? this.scoreColor(cube.team) : SCORE_UNUSED);
     }
   }
@@ -404,9 +421,9 @@ export class TableScene {
     part(roundedBox(depth, 30, width, FOOT_EDGE, plastic), -LEG_LENGTH + 15);
     part(roundedBox(depth - 2, LEG_LENGTH - 48, width - 5, 1.4, plastic), -30 - (LEG_LENGTH - 48) / 2);
     part(roundedBox(depth + 0.6, 4, width + 0.6, 1.2, trim), -LEG_LENGTH + 32, trim);
-    part(roundedBox(20, 50, 34, 2.4, plastic), -8);
+    part(roundedBox(TORSO_HALF_THICKNESS * 2, TORSO_BOTTOM - TORSO_TOP, TORSO_HALF_WIDTH * 2, TORSO_EDGE, plastic), -(TORSO_TOP + TORSO_BOTTOM) / 2);
     part(roundedBox(20.6, 5, 34.6, 1.4, trim), -26, trim);
-    part(new THREE.Mesh(new THREE.SphereGeometry(12.5, 20, 14)), 29);
+    part(new THREE.Mesh(new THREE.SphereGeometry(HEAD_R, 20, 14)), HEAD_HEIGHT);
   }
 
   private addRod(index: number): RodView {
@@ -418,9 +435,9 @@ export class TableScene {
     root.add(spinner);
 
     const bar = standard(BAR_COLOR, 0.25, 0.75);
-    const wall = FIELD_HALF_Y + RAIL;
+    const wall = FIELD_HALF_Y + RAIL_WIDTH;
     const barEnd = wall + travel + 12;
-    const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, barEnd * 2, 16), bar);
+    const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(BAR_R, BAR_R, barEnd * 2, 16), bar);
     barMesh.rotation.x = Math.PI / 2;
     barMesh.castShadow = true;
     spinner.add(barMesh);
@@ -578,7 +595,7 @@ export class TableScene {
         new THREE.Quaternion().setFromAxisAngle(spin.normalize(), turn),
       );
     }
-    this.ball.position.set(x, BALL_R, y);
+    this.ball.position.set(x, toMm(mix(S.ballZ)), y);
     this.renderer.render(this.scene, this.camera);
   }
 }

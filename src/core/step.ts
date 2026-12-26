@@ -1,5 +1,6 @@
 import {
   AIR_DRAG,
+  BAR_BOTTOM,
   BALL_INERTIA,
   BALL_MAX_SPEED,
   BALL_R,
@@ -8,7 +9,6 @@ import {
   CORNER_X,
   CORNER_Y,
   FIELD_HALF_X,
-  FIELD_HALF_Y,
   FIGURE_INERTIA,
   FIGURE_MASS,
   FOOT_BOUNCE,
@@ -17,24 +17,25 @@ import {
   FREE_DRAG,
   FREE_SLIDE_FRICTION,
   FREE_SPIN_FRICTION,
-  GOAL_BACK_BOUNCE,
-  GOAL_DEPTH,
   GOAL_DRAG,
   GOAL_HALF_Y,
   GOAL_PAUSE_TICKS,
   GRAVITY,
   LEG_LENGTH,
   MAX_SCORE,
+  PITCH_BOUNCE,
   PIVOT_FRICTION,
   POS_ONE,
   PRESS_LOAD,
   PRESS_TRAVEL,
   RAD_PER_UNIT,
   ROD_COUNT,
+  ROD_HEIGHT,
   ROD_MAX_ANGLE,
   ROD_MAX_SPIN,
   RODS,
   ROLL_FRICTION,
+  ROOM_FLOOR,
   SHAFT_INERTIA,
   SHAFT_MASS,
   SHOT_MERGE_TICKS,
@@ -42,12 +43,23 @@ import {
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
   SPIN_INPUT_SHIFT,
+  STRANDED_TICKS,
+  TABLE_BOTTOM,
   TABLE_FRICTION,
+  TABLE_HALF_X,
+  TABLE_HALF_Y,
   TURN,
-  WALL_BOUNCE,
   WALL_FRICTION,
 } from './constants.ts';
-import { createContact, figureContact, FIRST_GOAL_BACK, WALL_COUNT, wallContact } from './collision.ts';
+import {
+  barContact,
+  createContact,
+  PART_COUNT,
+  partContact,
+  placeScore,
+  SOLIDS,
+  solidContact,
+} from './collision.ts';
 import { I, type TickInput } from './input.ts';
 import { clamp, cos, round, sin, sqrt } from './math.ts';
 import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
@@ -64,6 +76,10 @@ const REACH = LEG_LENGTH + FOOT_HALF_THICKNESS;
 /** Passes over all touching contacts. A ball in a narrow wedge needs the most. */
 const SOLVER_PASSES = 60;
 const SOLVED = 1e-7;
+/** Slip at the ground below which the ball counts as rolling, in mm/tick. */
+const ROLLING_SLIP = 0.01;
+/** Speed below which the ball counts as lying still, in mm/tick. */
+const STILL = 0.02;
 /** Below this horizontal share of the normal the ball is under the sole, not beside it. */
 const UNDER_SOLE = 0.45;
 const PRESS_UNITS = PRESS_TRAVEL / LEG_LENGTH / RAD_PER_UNIT;
@@ -178,18 +194,40 @@ function recordShot(s: SimState, rod: number, speed: number, spin: number): void
   s[S.shotSpin] = round(spin / RAD_PER_UNIT);
 }
 
-/**
- * Ball position, velocity and spin while a tick is being solved, in mm, mm/tick
- * and rad/tick. vz only lives inside the contact solver: the ball stays on the pitch.
- */
-const ball = { x: 0, y: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
+/** Ball position, velocity and spin while a tick is being solved, in mm, mm/tick and rad/tick. */
+const ball = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 
-/** Measures the ball against figure i of a rod at time t of the tick. */
-function touchFigure(rod: number, i: number, t: number): void {
+const FIGURE_SHAPES = 1;
+/** Shapes on a rod: the bar, then the parts of each figure. */
+const shapeCount = (rod: number) => FIGURE_SHAPES + RODS[rod].count * PART_COUNT;
+
+/** Measures the ball against one shape of a rod at time t of the tick. */
+function touchShape(rod: number, shape: number, t: number): void {
   const { x, count, spacing } = RODS[rod];
+  if (shape < FIGURE_SHAPES) {
+    barContact(ball.x - x, ball.z - ROD_HEIGHT, contact);
+    return;
+  }
+  const part = (shape - FIGURE_SHAPES) % PART_COUNT;
+  const i = (shape - FIGURE_SHAPES - part) / PART_COUNT;
   const angle = poseA[rod] + moveA[rod] * t;
   const figY = poseY[rod] + moveY[rod] * t + (i - (count - 1) / 2) * spacing;
-  figureContact(ball.x - x, ball.y - figY, sin(angle), cos(angle), contact);
+  partContact(part, ball.x - x, ball.y - figY, ball.z - ROD_HEIGHT, sin(angle), cos(angle), contact);
+}
+
+/** Height of the surface under the ball: the pitch, or the floor of the room beside the table. */
+function groundHeight(): number {
+  const over = Math.abs(ball.x) <= TABLE_HALF_X && Math.abs(ball.y) <= TABLE_HALF_Y;
+  return over && ball.z > TABLE_BOTTOM ? 0 : ROOM_FLOOR;
+}
+
+function touchGround(): void {
+  contact.gap = ball.z - groundHeight() - BALL_R;
+  contact.nx = 0;
+  contact.ny = 0;
+  contact.nz = 1;
+  contact.spinX = 0;
+  contact.spinZ = 0;
 }
 
 function canReach(rod: number, margin: number): boolean {
@@ -240,7 +278,7 @@ function addTouch(rod: number, friction: number, bounce: number): void {
   if (rod >= 0 && heldRod[rod] !== 0) {
     // The hand drives a held foot, so the foot's own motion is passed on one to
     // one and only the speed the ball brings along bounces.
-    hit = Math.min(hit, Math.max(0, -(ball.vx * nx + ball.vy * ny)));
+    hit = Math.min(hit, Math.max(0, -(ball.vx * nx + ball.vy * ny + ball.vz * nz)));
   }
   c.bounce = bounce * Math.max(0, hit - BOUNCE_LOSS);
 }
@@ -322,13 +360,7 @@ function solveFriction(c: Touch, t: number): number {
   return Math.abs(jx) + Math.abs(jy) + Math.abs(jz);
 }
 
-/** The pitch under the ball. It carries whatever load the other contacts press on it. */
-const pitch: Touch = {
-  rod: -1, gap: 0, nx: 0, ny: 0, nz: 1, spinX: 0, spinZ: 0, friction: TABLE_FRICTION,
-  closing: 0, bounce: 0, press: 0, normal: 0, fx: 0, fy: 0, fz: 0,
-};
-
-const before = { vx: 0, vy: 0, wx: 0, wy: 0, wz: 0 };
+const before = { vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 const beforeY = new Float64Array(ROD_COUNT);
 const beforeA = new Float64Array(ROD_COUNT);
 
@@ -337,21 +369,14 @@ function findImpulses(t: number): void {
     const c = touches[i];
     c.normal = c.fx = c.fy = c.fz = 0;
   }
-  pitch.normal = pitch.fx = pitch.fy = pitch.fz = 0;
   for (let pass = 0; pass < SOLVER_PASSES; pass++) {
     let change = 0;
     for (let i = 0; i < touching; i++) {
       change += solveNormal(touches[i], t);
       change += solveFriction(touches[i], t);
     }
-    // The ball is kept on the pitch, so this normal impulse may point either way.
-    const j = -ball.vz;
-    pitch.normal += j;
-    ball.vz = 0;
-    change += Math.abs(j) + solveFriction(pitch, t);
     if (change < SOLVED) break;
   }
-  ball.vz = 0;
 }
 
 /**
@@ -405,16 +430,17 @@ function resolveTouching(s: SimState, t: number): boolean {
   touching = 0;
   for (let rod = 0; rod < ROD_COUNT; rod++) {
     if (!canReach(rod, 0)) continue;
-    for (let i = 0; i < RODS[rod].count; i++) {
-      touchFigure(rod, i, t);
+    for (let shape = 0; shape < shapeCount(rod); shape++) {
+      touchShape(rod, shape, t);
       if (contact.gap < TOUCH) addTouch(rod, FOOT_FRICTION, FOOT_BOUNCE);
     }
   }
-  for (let wall = 0; wall < WALL_COUNT; wall++) {
-    wallContact(wall, ball.x, ball.y, contact);
-    if (contact.gap >= TOUCH) continue;
-    addTouch(-1, WALL_FRICTION, wall >= FIRST_GOAL_BACK ? GOAL_BACK_BOUNCE : WALL_BOUNCE);
+  for (const solid of SOLIDS) {
+    solidContact(solid, ball.x, ball.y, ball.z, contact);
+    if (contact.gap < TOUCH) addTouch(-1, WALL_FRICTION, solid.bounce);
   }
+  touchGround();
+  if (contact.gap < TOUCH) addTouch(-1, TABLE_FRICTION, PITCH_BOUNCE);
   if (touching === 0) return false;
 
   let closing = false;
@@ -422,6 +448,7 @@ function resolveTouching(s: SimState, t: number): boolean {
   if (closing) {
     before.vx = ball.vx;
     before.vy = ball.vy;
+    before.vz = ball.vz;
     before.wx = ball.wx;
     before.wy = ball.wy;
     before.wz = ball.wz;
@@ -433,6 +460,7 @@ function resolveTouching(s: SimState, t: number): boolean {
       if (attempt === 4 || !stopJammedRods(s, t)) break;
       ball.vx = before.vx;
       ball.vy = before.vy;
+      ball.vz = before.vz;
       ball.wx = before.wx;
       ball.wy = before.wy;
       ball.wz = before.wz;
@@ -441,64 +469,56 @@ function resolveTouching(s: SimState, t: number): boolean {
       }
     }
     limitSpeed();
-    const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+    const speed = ballSpeed();
     for (let i = 0; i < touching; i++) {
       const c = touches[i];
+      if (c.rod < 0 && c.nz > 0.9 && c.normal > 0) supported = true;
       if (c.rod >= 0 && c.normal > 0) recordShot(s, c.rod, speed, moveA[c.rod]);
     }
   }
   // Clears the rounding overlap of the sweep. It moves the ball without giving it speed.
-  const { x, y } = ball;
+  const { x, y, z } = ball;
   for (let i = 0; i < touching; i++) clearOverlap(touches[i]);
-  return ball.x !== x || ball.y !== y;
+  return ball.x !== x || ball.y !== y || ball.z !== z;
 }
 
-function clearOverlap({ gap, nx, ny }: { gap: number; nx: number; ny: number }): void {
+function clearOverlap({ gap, nx, ny, nz }: Pick<Touch, 'gap' | 'nx' | 'ny' | 'nz'>): void {
   if (gap >= 0) return;
-  const flat = sqrt(nx * nx + ny * ny);
-  // A ball under the sole is held there. Shoving it sideways would not clear it.
-  if (flat < UNDER_SOLE) return;
-  ball.x -= (gap * nx) / (flat * flat);
-  ball.y -= (gap * ny) / (flat * flat);
+  if (nz < 0 && ball.z - groundHeight() - BALL_R < TOUCH) {
+    // Pressed from above on the ground, the ball can only move aside. Under the sole it is held.
+    const flat = sqrt(nx * nx + ny * ny);
+    if (flat < UNDER_SOLE) return;
+    ball.x -= (gap * nx) / (flat * flat);
+    ball.y -= (gap * ny) / (flat * flat);
+    return;
+  }
+  ball.x -= gap * nx;
+  ball.y -= gap * ny;
+  ball.z -= gap * nz;
 }
+
+/** The table wins over a figure that squeezes the ball into it. */
+function keepOutOfTable(): void {
+  for (const solid of SOLIDS) {
+    solidContact(solid, ball.x, ball.y, ball.z, contact);
+    clearOverlap(contact);
+  }
+  touchGround();
+  clearOverlap(contact);
+}
+
+const ballSpeed = () => sqrt(ball.vx * ball.vx + ball.vy * ball.vy + ball.vz * ball.vz);
 
 function limitSpeed(): void {
-  const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+  const speed = ballSpeed();
   if (speed <= BALL_MAX_SPEED) return;
   const keep = BALL_MAX_SPEED / speed;
   ball.vx *= keep;
   ball.vy *= keep;
+  ball.vz *= keep;
   ball.wx *= keep;
   ball.wy *= keep;
   ball.wz *= keep;
-}
-
-/** Keeps a ball that was placed back in reach from being left through a wall. */
-function keepOnTable(): void {
-  const wide = Math.abs(ball.y) > GOAL_HALF_Y - BALL_R;
-  const maxX = (wide ? FIELD_HALF_X : FIELD_HALF_X + GOAL_DEPTH) - BALL_R;
-  if (ball.x > maxX) ball.x = maxX;
-  if (ball.x < -maxX) ball.x = -maxX;
-  const maxY = (Math.abs(ball.x) > FIELD_HALF_X ? GOAL_HALF_Y : FIELD_HALF_Y) - BALL_R;
-  if (ball.y > maxY) ball.y = maxY;
-  if (ball.y < -maxY) ball.y = -maxY;
-}
-
-/** Pushes the ball out of figures and walls without giving it a new hit. */
-function separateOverlap(): void {
-  for (let n = 0; n < 4; n++) {
-    for (let rod = 0; rod < ROD_COUNT; rod++) {
-      if (!canReach(rod, 0)) continue;
-      for (let i = 0; i < RODS[rod].count; i++) {
-        touchFigure(rod, i, 1);
-        clearOverlap(contact);
-      }
-    }
-    for (let wall = 0; wall < WALL_COUNT; wall++) {
-      wallContact(wall, ball.x, ball.y, contact);
-      clearOverlap(contact);
-    }
-  }
 }
 
 /**
@@ -510,60 +530,64 @@ function safeAdvance(t: number): number {
   let advance = 1 - t;
   for (let rod = 0; rod < ROD_COUNT; rod++) {
     if (!canReach(rod, BALL_MAX_SPEED)) continue;
-    for (let i = 0; i < RODS[rod].count; i++) {
-      touchFigure(rod, i, t);
-      const along = ball.vx * contact.nx + (ball.vy - moveY[rod]) * contact.ny;
+    for (let shape = 0; shape < shapeCount(rod); shape++) {
+      touchShape(rod, shape, t);
+      const along =
+        ball.vx * contact.nx + (ball.vy - moveY[rod]) * contact.ny + ball.vz * contact.nz;
       const closing = Math.max(0, -along) + Math.abs(moveA[rod]) * REACH;
       if (closing > 0) advance = Math.min(advance, contact.gap / closing);
     }
   }
-  for (let wall = 0; wall < WALL_COUNT; wall++) {
-    wallContact(wall, ball.x, ball.y, contact);
-    const closing = -(ball.vx * contact.nx + ball.vy * contact.ny);
+  for (const solid of SOLIDS) {
+    solidContact(solid, ball.x, ball.y, ball.z, contact);
+    const closing = -(ball.vx * contact.nx + ball.vy * contact.ny + ball.vz * contact.nz);
     if (closing > 0) advance = Math.min(advance, contact.gap / closing);
+  }
+  if (ball.vz < 0) {
+    touchGround();
+    advance = Math.min(advance, contact.gap / -ball.vz);
   }
   return Math.min(Math.max(advance, MIN_ADVANCE), 1 - t);
 }
 
-/**
- * One tick of the pitch and the air on the ball. Sliding friction acts on the
- * point that touches the pitch until the ball rolls; then only rolling resistance is left.
- */
-function rollBall(): void {
-  const inGoal = Math.abs(ball.x) > FIELD_HALF_X;
-  if (!inGoal && Math.abs(ball.x) > CORNER_X && Math.abs(ball.y) > CORNER_Y) {
+/** Whether the ball rested on or hit something below it in this tick. */
+let supported = false;
+
+/** Weight, and the slope of the raised corners for a ball that lies on them. */
+function applyGravity(): void {
+  ball.vz -= GRAVITY;
+  const onPitch = ball.z - groundHeight() - BALL_R < TOUCH;
+  if (!onPitch || Math.abs(ball.x) > FIELD_HALF_X) return;
+  if (Math.abs(ball.x) > CORNER_X && Math.abs(ball.y) > CORNER_Y) {
     ball.vx -= ball.x > 0 ? CORNER_ACCEL : -CORNER_ACCEL;
     ball.vy -= ball.y > 0 ? CORNER_ACCEL : -CORNER_ACCEL;
   }
+}
 
-  const sx = ball.vx - BALL_R * ball.wy;
-  const sy = ball.vy + BALL_R * ball.wx;
-  const slip = sqrt(sx * sx + sy * sy);
-  const toRoll = slip / (1 + (BALL_R * BALL_R) / BALL_INERTIA);
-  const grip = Math.min(toRoll, TABLE_FRICTION * GRAVITY);
-  if (slip > 0) {
-    const jx = (grip * sx) / slip;
-    const jy = (grip * sy) / slip;
-    ball.vx -= jx;
-    ball.vy -= jy;
-    ball.wx -= (BALL_R * jy) / BALL_INERTIA;
-    ball.wy += (BALL_R * jx) / BALL_INERTIA;
-  }
+/** True once the ball is in the goal: over the line and under the bar. */
+const inGoal = () =>
+  Math.abs(ball.x) > FIELD_HALF_X && Math.abs(ball.y) < GOAL_HALF_Y && ball.z > 0 && ball.z < BAR_BOTTOM;
 
-  const speed = sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+/** Air drag, and rolling resistance for a ball that rolls on something. */
+function slowBall(): void {
+  const speed = ballSpeed();
   if (speed > 0) {
     let loss = AIR_DRAG * speed * speed;
-    if (inGoal) loss += GOAL_DRAG * speed;
-    const rolling = grip === toRoll;
+    if (inGoal()) loss += GOAL_DRAG * speed;
+    const sx = ball.vx - BALL_R * ball.wy;
+    const sy = ball.vy + BALL_R * ball.wx;
+    const rolling = supported && sx * sx + sy * sy < ROLLING_SLIP * ROLLING_SLIP;
     if (rolling) loss += ROLL_FRICTION;
     const keep = Math.max(0, speed - loss) / speed;
     ball.vx *= keep;
     ball.vy *= keep;
+    ball.vz *= keep;
     if (rolling) {
       ball.wx *= keep;
       ball.wy *= keep;
     }
   }
+  if (!supported) return;
   const pivot = Math.max(0, Math.abs(ball.wz) - PIVOT_FRICTION);
   ball.wz = ball.wz < 0 ? -pivot : pivot;
 }
@@ -571,12 +595,16 @@ function rollBall(): void {
 function moveBall(s: SimState): void {
   ball.x = toMm(s[S.ballX]);
   ball.y = toMm(s[S.ballY]);
+  ball.z = toMm(s[S.ballZ]);
   ball.vx = toMm(s[S.ballVX]);
   ball.vy = toMm(s[S.ballVY]);
-  ball.vz = 0;
+  ball.vz = toMm(s[S.ballVZ]);
   ball.wx = s[S.ballWX] / POS_ONE;
   ball.wy = s[S.ballWY] / POS_ONE;
   ball.wz = s[S.ballWZ] / POS_ONE;
+  placeScore(s[S.score_team_1], s[S.score_team_2]);
+  supported = false;
+  applyGravity();
 
   let t = 0;
   // The last pass, at t = 1, only resolves contacts.
@@ -586,22 +614,23 @@ function moveBall(s: SimState): void {
     const advance = safeAdvance(t);
     ball.x += ball.vx * advance;
     ball.y += ball.vy * advance;
+    ball.z += ball.vz * advance;
     // Land on 1 exactly instead of leaving a rounding remainder.
     t = advance === 1 - t ? 1 : t + advance;
   }
-
-  const placedX = ball.x;
-  const placedY = ball.y;
-  keepOnTable();
-  if (ball.x !== placedX || ball.y !== placedY) separateOverlap();
-  rollBall();
+  keepOutOfTable();
+  slowBall();
   limitSpeed();
 
+  const still = touching > 0 && ballSpeed() < STILL;
+  s[S.stranded] = still && ball.z > 2 * BALL_R ? s[S.stranded] + 1 : 0;
   storeRods(s);
   s[S.ballX] = toUnits(ball.x);
   s[S.ballY] = toUnits(ball.y);
+  s[S.ballZ] = toUnits(ball.z);
   s[S.ballVX] = toUnits(ball.vx);
   s[S.ballVY] = toUnits(ball.vy);
+  s[S.ballVZ] = toUnits(ball.vz);
   s[S.ballWX] = round(ball.wx * POS_ONE);
   s[S.ballWY] = round(ball.wy * POS_ONE);
   s[S.ballWZ] = round(ball.wz * POS_ONE);
@@ -613,6 +642,8 @@ function updateGoal(s: SimState): void {
     if (s[S.goalTimer] === 0) {
       s[S.ballX] = s[S.spotX];
       s[S.ballY] = s[S.spotY];
+      s[S.ballZ] = toUnits(BALL_R);
+      s[S.ballVZ] = 0;
       s[S.ballVX] = 0;
       s[S.ballVY] = 0;
       s[S.ballWX] = 0;
@@ -626,7 +657,14 @@ function updateGoal(s: SimState): void {
     return;
   }
   const x = toMm(s[S.ballX]);
-  if (Math.abs(x) <= FIELD_HALF_X + BALL_R) return;
+  const outside = Math.abs(x) > TABLE_HALF_X || Math.abs(toMm(s[S.ballY])) > TABLE_HALF_Y;
+  if (outside || s[S.stranded] >= STRANDED_TICKS) {
+    // Out of play: no goal, the ball just comes back to its spot.
+    s[S.stranded] = 0;
+    s[S.goalTimer] = GOAL_PAUSE_TICKS;
+    return;
+  }
+  if (Math.abs(x) <= FIELD_HALF_X + BALL_R || toMm(s[S.ballZ]) >= BAR_BOTTOM) return;
   const score = x > 0 ? S.score_team_1 : S.score_team_2;
   if (s[score] < MAX_SCORE) s[score]++;
   s[S.goalTimer] = GOAL_PAUSE_TICKS;
@@ -647,16 +685,14 @@ export function figureGap(s: SimState, only?: number): number {
     if (only !== undefined && rod !== only) continue;
     const { x, count, spacing } = RODS[rod];
     const angle = s[rodBase(rod) + R.angle] * RAD_PER_UNIT;
+    const dx = toMm(s[S.ballX]) - x;
+    const dz = toMm(s[S.ballZ]) - ROD_HEIGHT;
     for (let i = 0; i < count; i++) {
-      const figY = toMm(s[rodBase(rod) + R.y]) + (i - (count - 1) / 2) * spacing;
-      figureContact(
-        toMm(s[S.ballX]) - x,
-        toMm(s[S.ballY]) - figY,
-        sin(angle),
-        cos(angle),
-        contact,
-      );
-      gap = Math.min(gap, contact.gap);
+      const dy = toMm(s[S.ballY]) - toMm(s[rodBase(rod) + R.y]) - (i - (count - 1) / 2) * spacing;
+      for (let part = 0; part < PART_COUNT; part++) {
+        partContact(part, dx, dy, dz, sin(angle), cos(angle), contact);
+        gap = Math.min(gap, contact.gap);
+      }
     }
   }
   return gap;

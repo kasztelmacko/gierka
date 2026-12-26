@@ -1,14 +1,37 @@
 import {
   BALL_R,
+  BAR_BOTTOM,
+  BAR_R,
+  BAR_THICKNESS,
   FIELD_HALF_X,
   FIELD_HALF_Y,
   FOOT_EDGE,
   FOOT_HALF_THICKNESS,
   FOOT_HALF_WIDTH,
+  GOAL_BACK_BOUNCE,
   GOAL_DEPTH,
   GOAL_HALF_Y,
+  HEAD_HEIGHT,
+  HEAD_R,
   LEG_LENGTH,
+  MAX_SCORE,
+  NET_BOUNCE,
+  RAIL_TOP,
   ROD_HEIGHT,
+  SCORE_CUBE,
+  SCORE_GAP,
+  SCORE_HEIGHT,
+  SCORE_SPAN,
+  SCORE_X,
+  TABLE_BOTTOM,
+  TABLE_HALF_X,
+  TABLE_HALF_Y,
+  TORSO_BOTTOM,
+  TORSO_EDGE,
+  TORSO_HALF_THICKNESS,
+  TORSO_HALF_WIDTH,
+  TORSO_TOP,
+  WALL_BOUNCE,
 } from './constants.ts';
 import { sqrt } from './math.ts';
 
@@ -18,7 +41,6 @@ export interface Contact {
   gap: number;
   nx: number;
   ny: number;
-  /** Vertical part of the normal. The ball itself only moves in the plane. */
   nz: number;
   /** Velocity of the touching point per radian of rod rotation. */
   spinX: number;
@@ -27,8 +49,8 @@ export interface Contact {
 
 export const createContact = (): Contact => ({ gap: 0, nx: 0, ny: 0, nz: 0, spinX: 0, spinZ: 0 });
 
-/** Ball centre height relative to the rod axis. */
-const BALL_Z = BALL_R - ROD_HEIGHT;
+/** Height of a ball on the pitch, relative to the rod axis. */
+const ON_PITCH = BALL_R - ROD_HEIGHT;
 
 function writeContact(
   out: Contact,
@@ -49,26 +71,63 @@ function writeContact(
   out.spinZ = qa * sinA + qc * cosA;
 }
 
+/** A box with evenly rounded edges, fixed to a rod. Its length runs along the leg. */
+interface Part {
+  readonly top: number;
+  readonly bottom: number;
+  readonly thickness: number;
+  readonly width: number;
+  readonly edge: number;
+}
+
+const LEG: Part = {
+  top: 0,
+  bottom: LEG_LENGTH,
+  thickness: FOOT_HALF_THICKNESS,
+  width: FOOT_HALF_WIDTH,
+  edge: FOOT_EDGE,
+};
+const TORSO: Part = {
+  top: TORSO_TOP,
+  bottom: TORSO_BOTTOM,
+  thickness: TORSO_HALF_THICKNESS,
+  width: TORSO_HALF_WIDTH,
+  edge: TORSO_EDGE,
+};
+/** The head is a ball: a box without size, rounded by its radius. */
+const HEAD: Part = {
+  top: -HEAD_HEIGHT - HEAD_R,
+  bottom: -HEAD_HEIGHT + HEAD_R,
+  thickness: HEAD_R,
+  width: HEAD_R,
+  edge: HEAD_R,
+};
+const PARTS: readonly Part[] = [LEG, TORSO, HEAD];
+export const PART_COUNT = PARTS.length;
+
 /**
- * Ball against one figure: a rectangular foot with a small, even edge radius.
- * (dx, dy) is the ball centre relative to the figure.
+ * Ball against one part of a figure: 0 the leg, 1 the torso, 2 the head.
+ * (dx, dy, dz) is the ball centre relative to the point where the figure sits on the bar.
  */
-export function figureContact(
+export function partContact(
+  index: number,
   dx: number,
   dy: number,
+  dz: number,
   sinA: number,
   cosA: number,
   out: Contact,
 ): void {
-  const along = dx * sinA - BALL_Z * cosA;
-  const across = dx * cosA + BALL_Z * sinA;
-  const innerA0 = FOOT_EDGE;
-  const innerA1 = LEG_LENGTH - FOOT_EDGE;
-  const innerC = FOOT_HALF_THICKNESS - FOOT_EDGE;
-  const innerY = FOOT_HALF_WIDTH - FOOT_EDGE;
+  const { top, bottom, thickness, width, edge } = PARTS[index];
+  const along = dx * sinA - dz * cosA;
+  const across = dx * cosA + dz * sinA;
+  const innerA0 = top + edge;
+  const innerA1 = bottom - edge;
+  const innerC = thickness - edge;
+  const innerY = width - edge;
   let qa = along < innerA0 ? innerA0 : along > innerA1 ? innerA1 : along;
   let qc = across < -innerC ? -innerC : across > innerC ? innerC : across;
-  let qy = dy < -innerY ? -innerY : dy > innerY ? innerY : dy;
+  const qy = dy < -innerY ? -innerY : dy > innerY ? innerY : dy;
   let na = along - qa;
   let nc = across - qc;
   let ny = dy - qy;
@@ -78,75 +137,147 @@ export function figureContact(
     na /= dist;
     nc /= dist;
     ny /= dist;
-    gap = dist - FOOT_EDGE - BALL_R;
-    qa += na * FOOT_EDGE;
-    qc += nc * FOOT_EDGE;
+    gap = dist - edge - BALL_R;
   } else {
     const exitA = Math.min(along - innerA0, innerA1 - along);
-    const exitC = innerC - (across < 0 ? -across : across);
-    const exitY = innerY - (dy < 0 ? -dy : dy);
-    if (exitA <= exitC && exitA <= exitY) {
-      na = along < (innerA0 + innerA1) / 2 ? -1 : 1;
-      nc = 0;
-      ny = 0;
-      gap = -(exitA + FOOT_EDGE) - BALL_R;
-      qa = na < 0 ? 0 : LEG_LENGTH;
-    } else if (exitC <= exitY) {
-      na = 0;
-      nc = across < 0 ? -1 : 1;
-      ny = 0;
-      gap = -(exitC + FOOT_EDGE) - BALL_R;
-      qc = nc * FOOT_HALF_THICKNESS;
-    } else {
-      na = 0;
-      nc = 0;
-      ny = dy < 0 ? -1 : 1;
-      gap = -(exitY + FOOT_EDGE) - BALL_R;
-    }
+    const exitC = innerC - Math.abs(across);
+    const exitY = innerY - Math.abs(dy);
+    na = 0;
+    nc = 0;
+    ny = 0;
+    if (exitA <= exitC && exitA <= exitY) na = along < (innerA0 + innerA1) / 2 ? -1 : 1;
+    else if (exitC <= exitY) nc = across < 0 ? -1 : 1;
+    else ny = dy < 0 ? -1 : 1;
+    gap = -Math.min(exitA, exitC, exitY) - edge - BALL_R;
+    if (na !== 0) qa = na < 0 ? innerA0 : innerA1;
+    if (nc !== 0) qc = nc * innerC;
   }
+  qa += na * edge;
+  qc += nc * edge;
   writeContact(out, gap, na, nc, ny, qa, qc, sinA, cosA);
 }
 
-/**
- * Walls, each a convex shape so that a straight ball path has a simple lower
- * bound on the gap: 0-1 the sides, 2-5 the end walls either side of each goal
- * (their corners are the posts), 6-7 the backs of the goals.
- */
-export const WALL_COUNT = 8;
-export const FIRST_GOAL_BACK = 6;
+/** Ball against the leg of a figure, for a ball on the pitch unless a height is given. */
+export function figureContact(
+  dx: number,
+  dy: number,
+  sinA: number,
+  cosA: number,
+  out: Contact,
+  dz = ON_PITCH,
+): void {
+  partContact(0, dx, dy, dz, sinA, cosA, out);
+}
 
-export function wallContact(wall: number, x: number, y: number, out: Contact): void {
-  out.nz = 0;
+/** Ball against the round steel bar of a row. */
+export function barContact(dx: number, dz: number, out: Contact): void {
+  const d = sqrt(dx * dx + dz * dz);
+  out.gap = d - BAR_R - BALL_R;
+  out.nx = d > 0 ? dx / d : 0;
+  out.ny = 0;
+  out.nz = d > 0 ? dz / d : 1;
+  out.spinX = -BAR_R * out.nz;
+  out.spinZ = BAR_R * out.nx;
+}
+
+/** A block of the table that does not move. */
+export interface Solid {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z0: number;
+  z1: number;
+  bounce: number;
+}
+
+function block(
+  xa: number,
+  xb: number,
+  ya: number,
+  yb: number,
+  z0: number,
+  z1: number,
+  bounce: number,
+): Solid {
+  return {
+    x0: Math.min(xa, xb),
+    x1: Math.max(xa, xb),
+    y0: Math.min(ya, yb),
+    y1: Math.max(ya, yb),
+    z0,
+    z1,
+    bounce,
+  };
+}
+
+const BACK_X = FIELD_HALF_X + GOAL_DEPTH;
+const TABLE: readonly Solid[] = [1, -1].flatMap((side) => [
+  block(-TABLE_HALF_X, TABLE_HALF_X, side * FIELD_HALF_Y, side * TABLE_HALF_Y, TABLE_BOTTOM, RAIL_TOP, WALL_BOUNCE),
+  // The end of the table on either side of the goal. Its inner edges are the posts.
+  ...[1, -1].map((s) =>
+    block(side * FIELD_HALF_X, side * TABLE_HALF_X, s * GOAL_HALF_Y, s * FIELD_HALF_Y, TABLE_BOTTOM, RAIL_TOP, WALL_BOUNCE),
+  ),
+  block(side * BACK_X, side * TABLE_HALF_X, -GOAL_HALF_Y, GOAL_HALF_Y, TABLE_BOTTOM, RAIL_TOP, GOAL_BACK_BOUNCE),
+  // The crossbar is hard, the net behind it is not.
+  block(side * (FIELD_HALF_X - BAR_THICKNESS / 2), side * (FIELD_HALF_X + BAR_THICKNESS / 2), -GOAL_HALF_Y, GOAL_HALF_Y, BAR_BOTTOM, BAR_BOTTOM + BAR_THICKNESS, WALL_BOUNCE),
+  block(side * (FIELD_HALF_X + BAR_THICKNESS / 2), side * BACK_X, -GOAL_HALF_Y, GOAL_HALF_Y, BAR_BOTTOM, BAR_BOTTOM + BAR_THICKNESS, NET_BOUNCE),
+]);
+
+/** Everything solid: the table, then the scored and unused cubes behind either goal. */
+export const SOLIDS: Solid[] = [
+  ...TABLE,
+  ...[0, 1, 2, 3].map(() => block(0, 0, 0, 0, 0, 0, WALL_BOUNCE)),
+];
+
+/** Puts the rows of score cubes where they are at this score, as the table shows them. */
+export function placeScore(team1: number, team2: number): void {
+  for (let team = 0; team < 2; team++) {
+    const x = team === 0 ? -SCORE_X : SCORE_X;
+    const left = team === 0 ? 1 : -1;
+    const scored = team === 0 ? team1 : team2;
+    for (let row = 0; row < 2; row++) {
+      const count = row === 0 ? scored : MAX_SCORE - scored;
+      const side = row === 0 ? left : -left;
+      const length = Math.max(0, count * (SCORE_CUBE + SCORE_GAP) - SCORE_GAP);
+      const outer = (side * SCORE_SPAN) / 2;
+      const inner = outer - side * length;
+      const solid = SOLIDS[TABLE.length + team * 2 + row];
+      solid.x0 = x - SCORE_CUBE / 2;
+      solid.x1 = x + SCORE_CUBE / 2;
+      solid.y0 = Math.min(outer, inner);
+      solid.y1 = Math.max(outer, inner);
+      solid.z0 = SCORE_HEIGHT - SCORE_CUBE / 2;
+      solid.z1 = count > 0 ? SCORE_HEIGHT + SCORE_CUBE / 2 : solid.z0;
+    }
+  }
+}
+
+export function solidContact(solid: Solid, x: number, y: number, z: number, out: Contact): void {
+  const { x0, x1, y0, y1, z0, z1 } = solid;
   out.spinX = 0;
   out.spinZ = 0;
-  const sign = (wall & 1) === 0 ? 1 : -1;
-  if (wall < 2) {
-    out.gap = FIELD_HALF_Y - sign * y - BALL_R;
-    out.nx = 0;
-    out.ny = -sign;
+  out.nx = x < x0 ? x - x0 : x > x1 ? x - x1 : 0;
+  out.ny = y < y0 ? y - y0 : y > y1 ? y - y1 : 0;
+  out.nz = z < z0 ? z - z0 : z > z1 ? z - z1 : 0;
+  if (z1 <= z0) {
+    out.gap = Infinity;
     return;
   }
-  if (wall >= FIRST_GOAL_BACK) {
-    out.gap = FIELD_HALF_X + GOAL_DEPTH - sign * x - BALL_R;
-    out.nx = -sign;
-    out.ny = 0;
-    return;
-  }
-  const side = wall < 4 ? 1 : -1;
-  const px = FIELD_HALF_X - sign * x;
-  const py = GOAL_HALF_Y - side * y;
-  if (px > 0 && py > 0) {
-    const d = sqrt(px * px + py * py);
+  const d = sqrt(out.nx * out.nx + out.ny * out.ny + out.nz * out.nz);
+  if (d > 0) {
     out.gap = d - BALL_R;
-    out.nx = (-sign * px) / d;
-    out.ny = (-side * py) / d;
-  } else if (px > py) {
-    out.gap = px - BALL_R;
-    out.nx = -sign;
-    out.ny = 0;
-  } else {
-    out.gap = py - BALL_R;
-    out.nx = 0;
-    out.ny = -side;
+    out.nx /= d;
+    out.ny /= d;
+    out.nz /= d;
+    return;
   }
+  // The centre is inside: leave through the nearest side.
+  const exit = Math.min(x - x0, x1 - x, y - y0, y1 - y, z1 - z);
+  out.gap = -exit - BALL_R;
+  if (exit === z1 - z) out.nz = 1;
+  else if (exit === x - x0) out.nx = -1;
+  else if (exit === x1 - x) out.nx = 1;
+  else if (exit === y - y0) out.ny = -1;
+  else out.ny = 1;
 }

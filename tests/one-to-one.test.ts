@@ -9,6 +9,7 @@ import {
   createState,
   degToAngle,
   FOOT_BOUNCE,
+  GRAVITY,
   hashState,
   R,
   RAD_PER_UNIT,
@@ -155,10 +156,11 @@ describe('real-world behaviour of the ball', () => {
     for (let run = 0; run < 60; run++) {
       const a = next() * 2 * Math.PI;
       const s = launch(next() * 60 - 30, next() * 500 - 250, 20 * Math.cos(a), 20 * Math.sin(a), run % 2 === 0);
+      s[S.ballVZ] = toUnits(run % 3 === 0 ? 5 : 0);
       const energy = () => {
         const spin = [S.ballWX, S.ballWY, S.ballWZ].map((i) => toMm(s[i]) * BALL_R);
-        const ball = toMm(s[S.ballVX]) ** 2 + toMm(s[S.ballVY]) ** 2;
-        return ball + 0.4 * spin.reduce((sum, w) => sum + w * w, 0);
+        const ball = toMm(s[S.ballVX]) ** 2 + toMm(s[S.ballVY]) ** 2 + toMm(s[S.ballVZ]) ** 2;
+        return ball + 2 * GRAVITY * toMm(s[S.ballZ]) + 0.4 * spin.reduce((sum, w) => sum + w * w, 0);
       };
       const held = createInput();
       for (let rod = 0; rod < 8; rod++) held[rod * 3 + 2] = 1;

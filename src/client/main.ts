@@ -266,8 +266,21 @@ window.addEventListener('blur', () => {
   if (playing) document.exitPointerLock();
 });
 
+/** Goals plus the pause of the last frame, to notice a ball that left play without a goal. */
+let lastGoals = 0;
+let wasPaused = false;
+
+function announceOut(): void {
+  const goals = game.state[S.score_team_1] + game.state[S.score_team_2];
+  const paused = game.state[S.goalTimer] > 0;
+  if (paused && !wasPaused && goals === lastGoals) toast('Out of play');
+  lastGoals = goals;
+  wasPaused = paused;
+}
+
 function frame(): void {
   const alpha = game.advance(performance.now());
+  announceOut();
   scene.setHeld(controls.held(), game.state);
   scene.setScore(game.state[S.score_team_1], game.state[S.score_team_2]);
   scene.render(game.before, game.state, alpha);

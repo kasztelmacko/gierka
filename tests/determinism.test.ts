@@ -18,7 +18,7 @@ describe('determinism', () => {
 
   test('a fixed run gives a known hash', () => {
     // A change here means the locked run no longer matches: bump PHYSICS_VERSION.
-    expect(wildRun(7, 20000)).toBe('e38af84fe473346f');
+    expect(wildRun(7, 20000)).toBe('1a2db729e61632cb');
   });
 
   test('interleaving two simulations leaks nothing between them', () => {
@@ -63,7 +63,7 @@ describe('determinism', () => {
     const allowed = /Math\.(abs|floor|min|max|imul)\b/g;
     for await (const file of new Glob('src/core/*.ts').scan()) {
       const code = (await Bun.file(file).text())
-        .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, 'e5f99308665a59bc')
+        .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '35c470ff7ca432a3')
         .replace(allowed, '');
       expect(code).not.toMatch(/\bMath\.|\bDate\b|performance|\*\*|window|document|three/);
       for (const [, from] of code.matchAll(/from '([^']+)'/g)) expect(from).toStartWith('./');

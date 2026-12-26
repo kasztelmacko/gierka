@@ -17,7 +17,7 @@ export type SimState = Int32Array;
 
 export const S = {
   tick: 0,
-  /** Ticks left until the ball returns to its spot after a goal, else 0. */
+  /** Ticks left until the ball returns to its spot after a goal or after leaving play, else 0. */
   goalTimer: 1,
   score_team_1: 2,
   score_team_2: 3,
@@ -37,7 +37,12 @@ export const S = {
   shotRod: 15,
   shotSpeed: 16,
   shotSpin: 17,
-  rods: 18,
+  /** Height of the ball's centre above the pitch. */
+  ballZ: 18,
+  ballVZ: 19,
+  /** Ticks the ball has been lying still off the pitch. */
+  stranded: 20,
+  rods: 21,
 } as const;
 
 export const R = { y: 0, vy: 1, angle: 2, target: 3, spin: 4, held: 5, size: 6 } as const;
@@ -61,6 +66,7 @@ export function createState(layout: Layout): SimState {
   const maxY = FIELD_HALF_Y - BALL_R;
   s[S.ballX] = s[S.spotX] = toUnits(clamp(layout.ball[0], -maxX, maxX));
   s[S.ballY] = s[S.spotY] = toUnits(clamp(layout.ball[1], -maxY, maxY));
+  s[S.ballZ] = toUnits(BALL_R);
   s[S.shotRod] = -1;
   for (const [rod, y] of Object.entries(layout.rods ?? {})) {
     const { travel } = RODS[Number(rod)];

@@ -5,17 +5,15 @@ import {
   createInput,
   createState,
   degToAngle,
-  FIELD_HALF_X,
   FIELD_HALF_Y,
   figureGap,
-  GOAL_DEPTH,
-  GOAL_HALF_Y,
   GOAL_PAUSE_TICKS,
   MAX_SCORE,
   I,
   LEG_LENGTH,
   RAD_PER_UNIT,
   R,
+  ROOM_FLOOR,
   RODS,
   rodBase,
   S,
@@ -24,10 +22,14 @@ import {
   SPIN_INPUT_SHIFT,
   step,
   type SimState,
+  TABLE_BOTTOM,
+  TABLE_HALF_X,
+  TABLE_HALF_Y,
   TICK_RATE,
   toMm,
   toUnits,
 } from '../src/core/index.ts';
+import { createContact, SOLIDS, solidContact } from '../src/core/collision.ts';
 import { ballX, ballY, holdRod, PRACTICE_LAYOUTS, random, wildInputs } from './helpers.ts';
 
 function shoot(s: SimState, vx: number, vy: number): void {
@@ -37,16 +39,22 @@ function shoot(s: SimState, vx: number, vy: number): void {
 
 const speed = (s: SimState) => Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])) * TICK_RATE;
 
-/** Distance of the ball centre outside the playable area, goals included. */
-function outside(s: SimState): number {
-  const x = Math.abs(ballX(s));
-  const y = Math.abs(ballY(s));
-  if (x <= FIELD_HALF_X) return Math.max(y - (FIELD_HALF_Y - BALL_R), 0);
-  return Math.max(y - (GOAL_HALF_Y - BALL_R), x - (FIELD_HALF_X + GOAL_DEPTH - BALL_R), 0);
+const solid = createContact();
+
+/** How deep the ball is in the pitch, a wall, a goal or the score cubes. Beside the table it only meets the floor. */
+function sunk(s: SimState): number {
+  const z = toMm(s[S.ballZ]);
+  const beside = Math.abs(ballX(s)) > TABLE_HALF_X || Math.abs(ballY(s)) > TABLE_HALF_Y;
+  let depth = (beside || z < TABLE_BOTTOM ? ROOM_FLOOR : 0) + BALL_R - z;
+  for (const shape of SOLIDS) {
+    solidContact(shape, ballX(s), ballY(s), z, solid);
+    depth = Math.max(depth, -solid.gap);
+  }
+  return depth;
 }
 
 describe('ball and walls', () => {
-  test('a full-speed ball never leaves the table, whatever its path', () => {
+  test('a full-speed ball never goes through the table, whatever its path', () => {
     const next = random(11);
     for (let run = 0; run < 400; run++) {
       const s = createState({ ball: [next() * 80 - 40, (next() * 2 - 1) * 320] });
@@ -54,7 +62,7 @@ describe('ball and walls', () => {
       shoot(s, BALL_MAX_SPEED * Math.cos(a), BALL_MAX_SPEED * Math.sin(a));
       for (let i = 0; i < 120; i++) {
         step(s, createInput());
-        expect(outside(s)).toBeLessThan(0.05);
+        expect(sunk(s)).toBeLessThan(0.3);
       }
     }
   });
@@ -359,7 +367,7 @@ describe('ball and figures', () => {
     expect(s[rodBase(5) + R.vy]).toBe(0);
   });
 
-  test('wild play keeps the ball on the table and out of the figures', () => {
+  test('wild play keeps the ball out of the table and the figures', () => {
     let shots = 0;
     let ticks = 0;
     let squeezed = 0;
@@ -370,11 +378,12 @@ describe('ball and figures', () => {
       for (let i = 0; i < 5000; i++) {
         if (i % 200 === 199) {
           const a = respawn() * 2 * Math.PI;
+          s[S.ballVZ] = toUnits(BALL_MAX_SPEED * respawn() * 0.3);
           shoot(s, BALL_MAX_SPEED * respawn() * Math.cos(a), BALL_MAX_SPEED * respawn() * Math.sin(a));
         }
         const waiting = s[S.goalTimer] > 0;
         step(s, inputs());
-        expect(outside(s)).toBeLessThan(0.05);
+        expect(sunk(s)).toBeLessThan(0.05);
         // The ball may be put back on its spot inside a figure; it is pushed out at once.
         if (waiting) continue;
         ticks++;

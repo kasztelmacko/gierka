@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 30;
+export const PHYSICS_VERSION = 31;
 
 export const TICK_RATE = 240;
 
@@ -30,6 +30,36 @@ export const FOOT_HALF_WIDTH = 11;
 export const FOOT_HALF_THICKNESS = 6;
 /** Slight rounding of every edge of the foot, in mm. */
 export const FOOT_EDGE = 2;
+
+/** Width of the side rails and height of their top above the pitch. */
+export const RAIL_WIDTH = 58;
+export const RAIL_TOP = 104;
+/** Outer edges of the table. Past them, the ball falls to the floor of the room. */
+export const TABLE_HALF_X = FIELD_HALF_X + GOAL_DEPTH + 68;
+export const TABLE_HALF_Y = FIELD_HALF_Y + RAIL_WIDTH;
+export const TABLE_BOTTOM = -150;
+export const ROOM_FLOOR = -850;
+/** The crossbar, and the net that closes the goal at the same height. */
+export const BAR_THICKNESS = 8;
+export const BAR_BOTTOM = RAIL_TOP - 14 - BAR_THICKNESS / 2;
+
+/** Radius of the steel bar of a row. */
+export const BAR_R = 6.5;
+/** The torso, as distances along the leg from the bar. Negative is above the bar. */
+export const TORSO_TOP = -17;
+export const TORSO_BOTTOM = 33;
+export const TORSO_HALF_WIDTH = 17;
+export const TORSO_HALF_THICKNESS = 10;
+export const TORSO_EDGE = 2.4;
+export const HEAD_R = 12.5;
+export const HEAD_HEIGHT = 29;
+
+/** The score cubes stand on the end of the table behind each goal, where a high shot can hit them. */
+export const SCORE_CUBE = 22;
+export const SCORE_GAP = 3;
+export const SCORE_X = FIELD_HALF_X + GOAL_DEPTH + 26;
+export const SCORE_HEIGHT = RAIL_TOP + 24;
+export const SCORE_SPAN = 10 * SCORE_CUBE + 9 * SCORE_GAP + 70;
 
 export type Team = 0 | 1;
 export const team_1: Team = 0;
@@ -121,6 +151,8 @@ export const CORNER_ACCEL = perTick2(500);
 /** Share of the closing speed returned by a hard impact. */
 export const WALL_BOUNCE = 0.7;
 export const FOOT_BOUNCE = 0.5;
+export const PITCH_BOUNCE = 0.6;
+export const NET_BOUNCE = 0.1;
 /** The back of the goal catches the ball, so a goal does not roll out again. */
 export const GOAL_BACK_BOUNCE = 0.05;
 /** Closing speed absorbed without any bounce, so a ball can come to rest. */
@@ -144,10 +176,13 @@ export const PRESS_TRAVEL = 1;
 /** Impulse per tick on the trapped ball at that point: a hand pressing with about 10 N. */
 export const PRESS_LOAD = perTick2((10 / BALL_KG) * 1000);
 
+/** A ball that lies still this long anywhere but on the pitch, such as on a rail, is out of play. */
+export const STRANDED_TICKS = 60;
+
 export const SHOT_MIN_SPEED = perTick(1500);
 export const SHOT_MERGE_TICKS = 30;
 
-/** Time from a goal to the ball's return to its spot. */
+/** Time from a goal, or from the ball leaving play, to its return to its spot. */
 export const GOAL_PAUSE_TICKS = 360;
 
 /** A match ends at this score, then both sides go back to 0. */
