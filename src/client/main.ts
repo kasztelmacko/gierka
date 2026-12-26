@@ -2,6 +2,8 @@ import { S, team_1, team_2, type Team } from '../core/index.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
+import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
+import { MenuBlocks } from './menu-blocks.ts';
 import { TableScene } from './scene.ts';
 import { loadSettings, readSensitivity, saveSettings, TEAM_PALETTE } from './settings.ts';
 
@@ -23,16 +25,61 @@ const sensitivitySlider = byId<HTMLInputElement>('sensitivity');
 
 function refreshSensitivity(): void {
   sensitivitySlider.value = String(settings.mouseSensitivity);
-  byId('sensitivity-value').textContent = settings.mouseSensitivity.toFixed(2);
+  const knob = byId('sensitivity-value');
+  knob.textContent = settings.mouseSensitivity.toFixed(2);
+  knob.style.setProperty('--at', String(settings.mouseSensitivity));
 }
+
+function keyGroup({ title, keys }: KeyGroup): HTMLElement {
+  const section = document.createElement('section');
+  const heading = document.createElement('h2');
+  heading.textContent = title;
+  section.append(heading);
+  for (const { key, does } of keys) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const cap = document.createElement('kbd');
+    cap.dataset.block = 'light';
+    cap.textContent = key;
+    const stick = document.createElement('i');
+    stick.dataset.block = 'stick';
+    const label = document.createElement('span');
+    label.dataset.block = 'dark';
+    label.textContent = does;
+    row.append(cap, stick, label);
+    section.append(row);
+  }
+  return section;
+}
+
+KEY_GROUPS.forEach((column, i) => byId(`keys-${i}`).append(...column.map(keyGroup)));
+
+const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+
+function openTab(tab: HTMLButtonElement): void {
+  for (const other of tabs) {
+    const open = other === tab;
+    other.setAttribute('aria-selected', String(open));
+    other.tabIndex = open ? 0 : -1;
+    byId(other.getAttribute('aria-controls')!).hidden = !open;
+  }
+}
+
+tabs.forEach((tab, i) => {
+  tab.addEventListener('click', () => openTab(tab));
+  tab.addEventListener('keydown', (event) => {
+    const by = event.code === 'ArrowRight' ? 1 : event.code === 'ArrowLeft' ? -1 : 0;
+    if (by === 0) return;
+    const next = tabs[(i + by + tabs.length) % tabs.length];
+    openTab(next);
+    next.focus();
+  });
+});
 
 const swatches: { team: Team; hex: string; input: HTMLInputElement }[] = [];
 
 /** Shows the team colours in the menu and on the table. A colour one team has is off for the other. */
 function applyTeamColors(): void {
-  const root = document.documentElement;
-  root.style.setProperty('--team-1', settings.colors[team_1]);
-  root.style.setProperty('--team-2', settings.colors[team_2]);
   for (const { team, hex, input } of swatches) {
     input.checked = settings.colors[team] === hex;
     input.disabled = settings.colors[team === team_1 ? team_2 : team_1] === hex;
@@ -47,7 +94,7 @@ function addSwatches(team: Team, host: string): void {
     input.name = host;
     input.title = name;
     input.setAttribute('aria-label', name);
-    input.style.backgroundColor = hex;
+    input.dataset.block = hex;
     input.addEventListener('change', () => {
       settings.colors[team] = hex;
       applyTeamColors();
@@ -85,46 +132,28 @@ const ACTIONS: Record<string, () => void> = {
   },
 };
 
-function choice(
-  host: string,
-  options: readonly (readonly [number, string])[],
-  read: () => number,
-  write: (value: number) => void,
-): void {
-  byId(host).replaceChildren(
-    ...options.map(([value, text]) => {
-      const label = document.createElement('label');
-      const input = document.createElement('input');
-      input.type = 'radio';
-      input.name = host;
-      input.checked = read() === value;
-      input.addEventListener('change', () => {
-        write(value);
-        refresh();
-      });
-      label.dataset.team = value === team_1 ? 'team_1' : 'team_2';
-      label.append(input, text);
-      return label;
-    }),
-  );
-}
+const teamChoices = ([team_1, team_2] as const).map((team) => {
+  const label = document.createElement('label');
+  label.dataset.block = 'dark';
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = 'choose-team';
+  input.addEventListener('change', () => {
+    settings.team = team;
+    game.resetSituation();
+    refresh();
+  });
+  const name = document.createElement('span');
+  name.textContent = team === team_1 ? 'team 1' : 'team 2';
+  label.append(input, name);
+  byId('choose-team').append(label);
+  return { team, input };
+});
 
 function refresh(): void {
   refreshSensitivity();
   applyTeamColors();
-  choice(
-    'choose-team',
-    [
-      [team_1, 'Team 1'],
-      [team_2, 'Team 2'],
-    ],
-    () => settings.team,
-    (team) => {
-      if (team === settings.team) return;
-      settings.team = team as Team;
-      game.resetSituation();
-    },
-  );
+  for (const { team, input } of teamChoices) input.checked = settings.team === team;
   scene.setTeam(settings.team);
   saveSettings(settings);
 }
@@ -223,8 +252,10 @@ function frame(): void {
   scene.setHeld(controls.held(), game.state);
   scene.setScore(game.state[S.score_team_1], game.state[S.score_team_2]);
   scene.render(game.before, game.state, alpha);
+  if (!playing) blocks.render();
   requestAnimationFrame(frame);
 }
 
 refresh();
+const blocks = new MenuBlocks(byId<HTMLCanvasElement>('blocks'), byId('menu'));
 requestAnimationFrame(frame);

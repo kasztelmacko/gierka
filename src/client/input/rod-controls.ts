@@ -36,11 +36,11 @@ interface SampleContext {
   readonly state: SimState;
 }
 
-const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+export const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 /** Up and down the screen, as the mouse counts it. */
-const SLIDE_KEYS: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 };
+export const SLIDE_KEYS: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 };
 /** Held for small adjustments. */
-const SHIFT = ['ShiftLeft', 'ShiftRight'];
+export const SHIFT = ['ShiftLeft', 'ShiftRight'];
 
 /**
  * A slow hand moves the mouse by single counts, and browsers do not always say exactly when.

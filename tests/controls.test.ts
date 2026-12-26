@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
-import { RodControls } from '../src/client/input/rod-controls.ts';
+import { PICK, RodControls, SHIFT, SLIDE_KEYS } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
+import { KEY_GROUPS } from '../src/client/keybinds.ts';
 import { DEFAULT_TEAM_COLORS, parseSettings } from '../src/client/settings.ts';
 import {
   createInput,
@@ -336,4 +337,12 @@ describe('saved settings', () => {
       expect(parseSettings(JSON.stringify({ colors: saved })).colors).toEqual(DEFAULT_TEAM_COLORS);
     }
   });
+});
+
+test('the menu lists every key that moves or picks a row', () => {
+  const listed = KEY_GROUPS.flat().flatMap(({ keys }) => keys.flatMap(({ codes }) => codes));
+  for (const code of [...PICK, ...Object.keys(SLIDE_KEYS), ...SHIFT]) {
+    expect(listed).toContain(code);
+  }
+  expect(new Set(listed).size).toBe(listed.length);
 });

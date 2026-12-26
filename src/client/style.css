@@ -3,9 +3,10 @@
   --main-light: #f8e9b5;
   --main-second: #c1d375;
   --main-dark: #073b4c;
-  --dim: rgb(248 233 181 / 0.72);
   --line: rgb(248 233 181 / 0.22);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Height of a menu block. The rest of the menu is sized from it. */
+  --block: clamp(38px, 5.4vh, 64px);
+  font-family: 'Jersey 25', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--main-light);
 }
 
@@ -40,7 +41,7 @@ body {
   border-radius: 999px;
   background: var(--main-dark);
   border: 1px solid var(--line);
-  font-size: 15px;
+  font-size: 20px;
   white-space: nowrap;
   opacity: 0;
   transition: opacity 0.2s;
@@ -51,188 +52,234 @@ body {
   opacity: 1;
 }
 
-#menu {
-  position: fixed;
+#menu,
+.veil,
+#blocks,
+main {
+  position: absolute;
   inset: 0;
+}
+
+.veil {
+  background: rgb(8 10 13 / 0.35);
+  backdrop-filter: blur(6px);
+}
+
+#blocks {
+  width: 100%;
+  height: 100%;
+}
+
+main {
+  display: grid;
+  overflow: auto;
+  padding: 16px 24px 32px;
+  font-size: calc(var(--block) * 0.42);
+}
+
+.sheet {
+  width: min(100%, var(--block) * 15.8);
+  margin: auto;
+}
+
+/* Every element with a block is only text and layout. menu-blocks.ts draws the block behind it. */
+[data-block] {
   display: grid;
   place-items: center;
-  overflow: auto;
-  padding: 16px;
-  background: rgb(8 10 13 / 0.6);
-}
-
-.card {
-  width: min(620px, 100%);
-  padding: 24px 28px;
-  background: var(--main-dark);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-}
-
-.card h1 {
+  height: var(--block);
   margin: 0;
-  font-size: 32px;
-  letter-spacing: -0.02em;
-}
-
-.lead {
-  margin: 4px 0 16px;
-  color: var(--dim);
-}
-
-fieldset {
-  margin: 14px 0 0;
   padding: 0;
   border: 0;
-}
-
-legend {
-  padding: 0;
-  margin-bottom: 6px;
-  font-size: 13px;
-  color: var(--dim);
-}
-
-button {
+  background: none;
   font: inherit;
-  color: inherit;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  color: #fff;
+}
+
+[data-block='light'],
+[data-block='second'],
+[data-block][aria-selected='true'],
+[data-block]:has(:checked) {
+  color: var(--main-dark);
+}
+
+i[data-block] {
+  flex: none;
+  width: calc(var(--block) * 0.24);
+  height: calc(var(--block) * 0.16);
+}
+
+button,
+label {
   cursor: pointer;
-  padding: 7px 13px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: transparent;
 }
 
-button:hover {
-  background: rgb(248 233 181 / 0.1);
+:focus-visible,
+label:has(:focus-visible),
+.track:has(:focus-visible) output {
+  outline: 2px solid #fff;
+  outline-offset: 5px;
+  border-radius: 4px;
 }
 
-button:focus-visible,
-input:focus-visible {
-  outline: 2px solid var(--main-light);
-  outline-offset: 2px;
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+h1 {
+  margin: 0;
+  font-size: calc(var(--block) * 1.1);
+  font-weight: 400;
+  line-height: 1;
 }
 
 #play {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid var(--line);
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--main-dark);
-  background: var(--main-second);
+  width: calc(var(--block) * 4);
+  font-size: 1.3em;
 }
 
-#play:hover {
-  background: var(--main-light);
+.tabs {
+  display: flex;
+  align-items: center;
+  margin-top: calc(var(--block) * 0.5);
 }
 
-.note {
-  min-height: 1.3em;
-  margin: 6px 0 0;
-  font-size: 13px;
-  color: var(--dim);
+.tabs button {
+  flex: 1;
+}
+
+/* The tallest tab sets the height, so the tabs stay in place when another one opens. */
+.panel {
+  display: flow-root;
+  min-height: calc(var(--block) * 12.75);
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--block) * 0.9);
+}
+
+.columns > div {
+  flex: 1 1 calc(var(--block) * 7);
+}
+
+h2 {
+  margin: calc(var(--block) * 0.5) 0 calc(var(--block) * 0.2);
+  font-size: 1em;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  margin-bottom: calc(var(--block) * 0.32);
+}
+
+kbd {
+  flex: none;
+  width: calc(var(--block) * 1.25);
+}
+
+.row > span {
+  flex: 1;
+}
+
+b[data-block] {
+  flex: none;
+  width: calc(var(--block) * 1.8);
 }
 
 .slider {
   display: flex;
   align-items: center;
-  gap: 14px;
-  font-size: 14px;
 }
 
-.slider output {
-  min-width: 32px;
-  font-variant-numeric: tabular-nums;
-  color: var(--dim);
-}
-
-.slider input {
+.track {
+  --knob: calc(var(--block) * 1.4);
+  position: relative;
   flex: 1;
-  accent-color: var(--main-second);
+  height: var(--block);
+}
+
+.track > * {
+  position: absolute;
+}
+
+.track i {
+  inset: 0;
+  width: 100%;
+  margin: auto 0;
+}
+
+.track input {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* As wide as the block that stands for it, so the block stays under the pointer. */
+.track input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--knob);
+  height: var(--block);
+}
+
+.track input::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--block);
+  border: 0;
+}
+
+.track input {
+  appearance: none;
+}
+
+.track output {
+  left: calc(var(--at) * (100% - var(--knob)));
+  width: var(--knob);
+}
+
+p {
+  margin: calc(var(--block) * 0.4) 0 0;
 }
 
 .choices {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  font-size: 14px;
+  gap: calc(var(--block) * 0.4);
 }
 
 .choices label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  position: relative;
+  width: calc(var(--block) * 4);
 }
 
 .choices input {
-  accent-color: var(--main-second);
-}
-
-/* The team's colour is a dot beside its name, as the dark ones are not readable as text. */
-[data-team]::after {
-  content: '';
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--main-light);
-  border-radius: 50%;
-}
-
-[data-team='team_1']::after {
-  background: var(--team-1);
-}
-
-[data-team='team_2']::after {
-  background: var(--team-2);
-}
-
-.team-colors {
-  display: grid;
-  gap: 12px;
-}
-
-.team-color {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  font-size: 14px;
-}
-
-.team-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: calc(var(--block) * 0.3);
 }
 
 .swatches input {
   appearance: none;
-  width: 30px;
-  height: 30px;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  width: var(--block);
   cursor: pointer;
 }
 
-.swatches input:checked {
-  box-shadow:
-    0 0 0 2px var(--main-dark),
-    0 0 0 4px var(--main-light);
-}
-
-.swatches input:focus-visible {
-  outline-offset: 5px;
-}
-
 .swatches input:disabled {
-  opacity: 0.25;
   cursor: not-allowed;
 }

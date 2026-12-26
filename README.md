@@ -33,7 +33,7 @@ hands. No mouse button is needed.
 | `R` | Try again from the saved position |
 | `F` | Save this position for `R` |
 | `T` | Put the ball back at the start |
-| Esc | Open the menu |
+| Esc | Open the menu, or go back to the game |
 
 The keyboard rod keeps the angle the mouse left it at. A slide starts at 0.25 m/s and
 reaches 1.2 m/s after 0.2 s. With Shift it stays at 0.1 m/s. The numbers are in
@@ -73,7 +73,11 @@ forwards. From then on only physics acts:
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.
 
-The menu has a sensitivity slider from 0 to 1 and ten colours to pick from for each team.
+The menu has three tabs: every key, the mouse sensitivity from 0 to 1, and the teams with ten
+colours to pick from. The key list is in `src/client/keybinds.ts`. `src/client/menu-blocks.ts`
+draws a 3D block behind each menu element. The font, Jersey 25, comes from Google Fonts, so
+without a connection the menu falls back to a system font.
+
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.
 

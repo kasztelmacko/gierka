@@ -1,0 +1,184 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+// Draws a 3D block behind every menu element with data-block, in the look of the scoreboard
+// cubes. The page keeps the layout, the text and the clicks. One unit is one CSS pixel and the
+// resting front of a block lies at z = 0, so each front covers its element exactly.
+
+const TONES: Record<string, string> = {
+  light: '#f8e9b5',
+  second: '#c1d375',
+  dark: '#073b4c',
+  // The metal of the scoreboard rod.
+  stick: '#c9ced4',
+};
+const SELECTED = '[aria-selected=true], :has(:checked)';
+/** Depth of a block as a share of its height. */
+const DEPTH = 0.72;
+const EDGE = 4;
+/** The eye is this far from the fronts and this far below the middle, which shows the lower sides. */
+const EYE_DISTANCE = 4500;
+const EYE_BELOW = 1500;
+/** How far a block stands out or sinks in, in pixels towards the eye. */
+const HOVER = 8;
+const CHOSEN = 12;
+const PRESSED = -14;
+const TAKEN = -24;
+/** Share of the way to its new height that a block covers in a millisecond. */
+const EASE = 0.02;
+
+interface Block {
+  readonly element: HTMLElement;
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+  /** Light plate behind the chosen colour. */
+  readonly plate: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> | null;
+  size: string;
+  height: number;
+}
+
+export class MenuBlocks {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera();
+  private readonly sun = new THREE.DirectionalLight(0xffffff, 2);
+  private readonly floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.ShadowMaterial({ opacity: 0.45 }),
+  );
+  private readonly blocks: Block[];
+  private width = 0;
+  private height = 0;
+  private depth = 0;
+  private last = 0;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    root: HTMLElement,
+  ) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.002;
+    this.floor.receiveShadow = true;
+    // Together the lights show a front in exactly its own colour.
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.5), this.sun, this.sun.target, this.floor);
+    this.blocks = [...root.querySelectorAll<HTMLElement>('[data-block]')].map((element) => ({
+      element,
+      mesh: this.addMesh(),
+      plate: element.matches('input') ? this.addMesh() : null,
+      size: '',
+      height: 0,
+    }));
+  }
+
+  private addMesh(): Block['mesh'] {
+    const mesh = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshLambertMaterial(),
+    );
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    return mesh;
+  }
+
+  /** Fits the camera, the shadows and the depth of the blocks to the window. */
+  private resize(): void {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    if (w === this.width && h === this.height) return;
+    this.width = w;
+    this.height = h;
+    this.renderer.setSize(w, h, false);
+
+    const near = EYE_DISTANCE - 200;
+    const scale = near / EYE_DISTANCE;
+    const { camera, sun } = this;
+    camera.position.set(w / 2, -h / 2 - EYE_BELOW, EYE_DISTANCE);
+    // An off-centre view keeps the fronts free of distortion, although the eye is far below them.
+    camera.projectionMatrix.makePerspective(
+      (-w / 2) * scale,
+      (w / 2) * scale,
+      (EYE_BELOW + h / 2) * scale,
+      (EYE_BELOW - h / 2) * scale,
+      near,
+      EYE_DISTANCE + 400,
+    );
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+    const reach = Math.hypot(w, h) / 2 + 60;
+    sun.target.position.set(w / 2, -h / 2, 0);
+    sun.position.set(w / 2 - 500, -h / 2 + 900, 1500);
+    const shadow = sun.shadow.camera;
+    shadow.left = shadow.bottom = -reach;
+    shadow.right = shadow.top = reach;
+    shadow.near = 1;
+    shadow.far = 4000;
+    shadow.updateProjectionMatrix();
+    this.depth = this.blocks[0].element.clientHeight * DEPTH;
+    this.floor.position.set(w / 2, -h / 2, -this.depth - 4);
+    this.floor.scale.set(w * 1.5, h * 1.5, 1);
+  }
+
+  private place(block: Block, share: number): void {
+    const { element, mesh, plate } = block;
+    const { depth } = this;
+    const { left, top, width: w, height: h } = element.getBoundingClientRect();
+    mesh.visible = w > 0;
+    if (plate) plate.visible = false;
+    if (w === 0) return;
+
+    const tone = element.dataset.block!;
+    const stick = tone === 'stick';
+    const size = `${w.toFixed(1)} ${h.toFixed(1)}`;
+    if (size !== block.size) {
+      block.size = size;
+      mesh.geometry.dispose();
+      mesh.geometry = stick
+        ? new THREE.CylinderGeometry(h / 2, h / 2, w, 16).rotateZ(Math.PI / 2)
+        : new RoundedBoxGeometry(w, h, depth, 4, EDGE);
+      if (plate) {
+        plate.geometry.dispose();
+        plate.geometry = new RoundedBoxGeometry(w + 10, h + 10, depth - 10, 4, EDGE);
+      }
+    }
+
+    const chosen = element.matches(plate ? ':checked' : SELECTED);
+    const taken = element.matches(':disabled');
+    let height = chosen ? CHOSEN : 0;
+    if (taken) height = TAKEN;
+    else if (element.matches('button, label, input')) {
+      if (element.matches(':active')) height = PRESSED;
+      else if (element.matches(':hover')) height += HOVER;
+    }
+    block.height += (height - block.height) * share;
+
+    const x = left + w / 2;
+    const y = -top - h / 2;
+    mesh.position.set(x, y, block.height - depth / 2);
+    const { color } = mesh.material;
+    color.set(TONES[chosen && !plate ? 'light' : tone] ?? tone);
+    if (taken) color.multiplyScalar(0.3);
+    if (plate && chosen) {
+      plate.visible = true;
+      plate.position.set(x, y, -depth / 2 - 5);
+      plate.material.color.set(TONES.light);
+    }
+
+    // The text moves with the front of its block.
+    const text = element.querySelector('span');
+    if (text) {
+      const shift = (block.height * (y - this.camera.position.y)) / (EYE_DISTANCE - block.height);
+      text.style.translate = `0 ${-shift.toFixed(2)}px`;
+    }
+  }
+
+  render(): void {
+    const now = performance.now();
+    const share = 1 - Math.exp(-EASE * (now - this.last));
+    this.last = now;
+    this.resize();
+    for (const block of this.blocks) this.place(block, share);
+    this.renderer.render(this.scene, this.camera);
+  }
+}

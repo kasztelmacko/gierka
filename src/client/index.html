@@ -5,53 +5,72 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>pilkarzyk</title>
     <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+25&display=swap" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <canvas id="table"></canvas>
 
-    <div id="toast" role="status"></div>
+    <div id="menu">
+      <div class="veil"></div>
+      <canvas id="blocks"></canvas>
+      <main>
+        <div class="sheet">
+          <header>
+            <h1>pilkarzyk</h1>
+            <button id="play" type="button" data-block="second"><span>play</span></button>
+          </header>
 
-    <main id="menu">
-      <div class="card">
-        <h1>pilkarzyk</h1>
-        <p class="lead">Table football. The enemy goal is on your right.</p>
-        <button id="play" type="button">Play</button>
-        <fieldset>
-          <legend>Controls</legend>
-          <p class="note">
-            1 to 4 pick the rod for the mouse. Move the mouse up and down to slide it, and left and
-            right to turn it. The rod you picked before goes to the keys: W and S slide it. Hold Shift
-            as well for small adjustments.
-          </p>
-        </fieldset>
-        <fieldset>
-          <legend>Sensitivity</legend>
-          <label class="slider">
-            <input id="sensitivity" type="range" min="0" max="1" step="0.01" aria-label="Sensitivity" />
-            <output id="sensitivity-value"></output>
-          </label>
-          <p class="note">Lower is more precise, higher is faster. The hardest shot is the same at any setting.</p>
-        </fieldset>
-        <fieldset>
-          <legend>Your team</legend>
-          <div class="choices" id="choose-team"></div>
-        </fieldset>
-        <fieldset>
-          <legend>Team colors</legend>
-          <div class="team-colors">
-            <div class="team-color">
-              <span class="team-name" data-team="team_1">Team 1</span>
+          <div class="tabs" role="tablist" aria-label="Settings">
+            <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" data-block="dark"><span>keybinds</span></button>
+            <i data-block="stick"></i>
+            <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
+            <i data-block="stick"></i>
+            <button type="button" role="tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1" data-block="dark"><span>other</span></button>
+          </div>
+
+          <div class="panel" role="tabpanel" id="panel-keys" aria-labelledby="tab-keys">
+            <div class="columns">
+              <div id="keys-0"></div>
+              <div id="keys-1"></div>
+            </div>
+          </div>
+
+          <div class="panel" role="tabpanel" id="panel-mouse" aria-labelledby="tab-mouse" hidden>
+            <h2>sensitivity</h2>
+            <div class="slider">
+              <b data-block="light">SLOW</b>
+              <div class="track">
+                <i data-block="stick"></i>
+                <input id="sensitivity" type="range" min="0" max="1" step="0.01" aria-label="Sensitivity" />
+                <output id="sensitivity-value" data-block="second"></output>
+              </div>
+              <b data-block="light">FAST</b>
+            </div>
+            <p>Lower is more precise, higher is faster. The hardest shot is the same at any setting.</p>
+          </div>
+
+          <div class="panel" role="tabpanel" id="panel-other" aria-labelledby="tab-other" hidden>
+            <h2>your team</h2>
+            <div class="choices" id="choose-team" role="radiogroup" aria-label="Your team"></div>
+            <h2>team colors</h2>
+            <div class="row">
+              <b data-block="light">TEAM 1</b>
+              <i data-block="stick"></i>
               <div class="swatches" id="colors-team-1" role="radiogroup" aria-label="Team 1 color"></div>
             </div>
-            <div class="team-color">
-              <span class="team-name" data-team="team_2">Team 2</span>
+            <div class="row">
+              <b data-block="light">TEAM 2</b>
+              <i data-block="stick"></i>
               <div class="swatches" id="colors-team-2" role="radiogroup" aria-label="Team 2 color"></div>
             </div>
           </div>
-        </fieldset>
-      </div>
-    </main>
+        </div>
+      </main>
+    </div>
+
+    <div id="toast" role="status"></div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
