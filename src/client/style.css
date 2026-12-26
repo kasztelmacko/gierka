@@ -168,9 +168,16 @@ h2 {
   margin-bottom: calc(var(--block) * 0.32);
 }
 
-kbd {
+kbd[data-block] {
   flex: none;
   width: calc(var(--block) * 1.25);
+  font-size: 1.6em;
+}
+
+kbd svg {
+  width: calc(var(--block) * 0.88);
+  height: calc(var(--block) * 0.88);
+  fill: currentColor;
 }
 
 .row > span {
@@ -180,6 +187,7 @@ kbd {
 b[data-block] {
   flex: none;
   width: calc(var(--block) * 1.8);
+  font-size: 1.3em;
 }
 
 .slider {

@@ -1,8 +1,12 @@
+import type { KEY_ICONS } from './key-icons.ts';
+
 export interface KeyGroup {
   readonly title: string;
   readonly keys: readonly {
     /** What the key block says. */
     readonly key: string;
+    /** Shown instead of the name, which then only screen readers get. */
+    readonly icon?: keyof typeof KEY_ICONS;
     readonly does: string;
     /** Key codes behind it. Mouse movement has none. */
     readonly codes: readonly string[];
@@ -24,8 +28,8 @@ export const KEY_GROUPS: readonly (readonly KeyGroup[])[] = [
     {
       title: 'held row',
       keys: [
-        { key: 'MOUSE', does: 'up / down: move held row', codes: [] },
-        { key: 'MOUSE', does: 'left / right: turn held row', codes: [] },
+        { key: 'MOUSE', icon: 'mouseUpDown', does: 'up / down: move held row', codes: [] },
+        { key: 'MOUSE', icon: 'mouseLeftRight', does: 'left / right: turn held row', codes: [] },
       ],
     },
   ],
@@ -35,7 +39,12 @@ export const KEY_GROUPS: readonly (readonly KeyGroup[])[] = [
       keys: [
         { key: 'W', does: 'move second held row up', codes: ['KeyW'] },
         { key: 'S', does: 'move second held row down', codes: ['KeyS'] },
-        { key: 'SHIFT', does: 'slow second held row movement', codes: ['ShiftLeft', 'ShiftRight'] },
+        {
+          key: 'SHIFT',
+          icon: 'shift',
+          does: 'slow second held row movement',
+          codes: ['ShiftLeft', 'ShiftRight'],
+        },
       ],
     },
     {

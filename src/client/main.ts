@@ -2,6 +2,7 @@ import { S, team_1, team_2, type Team } from '../core/index.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
+import { KEY_ICONS } from './key-icons.ts';
 import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { TableScene } from './scene.ts';
@@ -35,12 +36,15 @@ function keyGroup({ title, keys }: KeyGroup): HTMLElement {
   const heading = document.createElement('h2');
   heading.textContent = title;
   section.append(heading);
-  for (const { key, does } of keys) {
+  for (const { key, icon, does } of keys) {
     const row = document.createElement('div');
     row.className = 'row';
     const cap = document.createElement('kbd');
     cap.dataset.block = 'light';
-    cap.textContent = key;
+    if (icon) {
+      cap.innerHTML = KEY_ICONS[icon];
+      cap.title = key;
+    } else cap.textContent = key;
     const stick = document.createElement('i');
     stick.dataset.block = 'stick';
     const label = document.createElement('span');
