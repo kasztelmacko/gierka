@@ -90,6 +90,8 @@ test('an upright kick keeps the ball low, and scooping one from further ahead li
     return top;
   };
   expect(kick(23.5)).toBeLessThan(15);
+  // The tapered face still presses the ball down when the leg leans a little.
+  expect(kick(34)).toBeLessThan(15);
   expect(kick(46)).toBeGreaterThan(40);
 });
 

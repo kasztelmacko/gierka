@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import {
   createState,
+  FOOT_EDGE,
+  FOOT_HALF_THICKNESS,
+  FOOT_SHOULDER,
   R,
   RAD_PER_UNIT,
   rodBase,
@@ -11,18 +14,21 @@ import {
   step,
   toMm,
   TICK_RATE,
+  TOE_HALF_THICKNESS,
 } from '../src/core/index.ts';
-import { createContact } from '../src/core/collision.ts';
-import { ballX, ballY, figureGap, holdRod, legContact } from './helpers.ts';
+import { angleToTravel } from '../src/client/input/foot-travel.ts';
+import { createContact, PART_COUNT, partContact } from '../src/core/collision.ts';
+import { ballX, ballY, figureGap, holdRod, legContact, random } from './helpers.ts';
 
 const speed = (s: ReturnType<typeof createState>) =>
   Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])) * TICK_RATE;
 
-test('a flat face stays flat and a corner follows the rounded edge', () => {
+test('the tapered face looks slightly down and a corner follows the rounded edge', () => {
   const contact = createContact();
   legContact(23.5, 0, 0, 1, contact);
-  expect(contact.gap).toBeCloseTo(0, 5);
-  expect(contact.nx).toBeCloseTo(1, 5);
+  const slope = (FOOT_HALF_THICKNESS - TOE_HALF_THICKNESS) / (FOOT_SHOULDER - FOOT_EDGE);
+  expect(Math.abs(contact.gap)).toBeLessThan(0.2);
+  expect(-contact.nz / contact.nx).toBeCloseTo(slope, 5);
   expect(contact.ny).toBeCloseTo(0, 5);
   legContact(6, 11, 0, 1, contact);
   expect(contact.nx).toBeGreaterThan(0.6);
@@ -34,6 +40,28 @@ test('a flat face stays flat and a corner follows the rounded edge', () => {
   legContact(68, 11, Math.sin(lean), Math.cos(lean), contact);
   expect(contact.nz).toBeLessThan(-0.9);
   expect(contact.ny).toBeGreaterThan(0.05);
+});
+
+test('the gap to a figure grows along the contact normal, all around it', () => {
+  const next = random(11);
+  const [here, there] = [createContact(), createContact()];
+  let checked = 0;
+  for (let i = 0; i < 4000; i++) {
+    const part = i % PART_COUNT;
+    const a = next() * 2 * Math.PI;
+    const [x, y, z] = [next() * 240 - 120, next() * 80 - 40, next() * 240 - 120];
+    partContact(part, x, y, z, Math.sin(a), Math.cos(a), here);
+    if (here.gap < -10) continue;
+    checked++;
+    const h = 1e-3;
+    partContact(part, x + h * here.nx, y + h * here.ny, z + h * here.nz, Math.sin(a), Math.cos(a), there);
+    expect(there.gap - here.gap).toBeCloseTo(h, 7);
+    // Turning the figure closes the gap at the speed of the touching point.
+    partContact(part, x, y, z, Math.sin(a + 1e-6), Math.cos(a + 1e-6), there);
+    const closing = here.spinX * here.nx + here.spinZ * here.nz;
+    expect((here.gap - there.gap) / 1e-6).toBeCloseTo(closing, 1);
+  }
+  expect(checked).toBeGreaterThan(3000);
 });
 
 test('a front swing sends a still ball away from the figure', () => {
@@ -112,7 +140,7 @@ const ballSpeed = (s: ReturnType<typeof createState>) =>
 
 /** Front-face contact speed for an upright figure, from the rod angle alone. */
 const frontTurnSpeed = (spin: number) =>
-  Math.abs(spin * SPIN_INPUT_SHIFT * RAD_PER_UNIT * 70.5);
+  Math.abs(angleToTravel(spin * SPIN_INPUT_SHIFT * RAD_PER_UNIT));
 
 test('an extremely slow rotation moves the ball gently along the body', () => {
   const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });

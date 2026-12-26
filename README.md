@@ -41,6 +41,8 @@ at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics 
 - Pressing the sole on the ball traps it. It then rolls sideways at half the speed of the
   sole, like any ball between two flat surfaces, until the sole runs off it.
 - A ball caught between a foot and a wall stops the rod.
+- The foot is a wedge that tapers to a narrow toe, as on professional tables. Its faces look
+  slightly down, so they press the ball onto the pitch until the leg leans about 14 degrees.
 - The ball has weight and height. An upright kick keeps it low. Scooping a ball that lies
   further ahead lifts it, and a hard scoop can send it over the wall. It bounces off the
   pitch, the rods, the figures, the rails and the crossbar.

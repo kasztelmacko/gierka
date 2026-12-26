@@ -8,6 +8,8 @@ import {
   FOOT_EDGE,
   FOOT_HALF_THICKNESS,
   FOOT_HALF_WIDTH,
+  FOOT_SHOULDER,
+  FOOT_TOP,
   GOAL_BACK_BOUNCE,
   GOAL_DEPTH,
   GOAL_HALF_Y,
@@ -15,6 +17,9 @@ import {
   HEAD_R,
   LEG_LENGTH,
   MAX_SCORE,
+  NECK_EDGE,
+  NECK_HALF_THICKNESS,
+  NECK_HALF_WIDTH,
   NET_BOUNCE,
   RAIL_TOP,
   SCORE_CUBE,
@@ -28,6 +33,7 @@ import {
   TABLE_BOTTOM,
   TABLE_HALF_X,
   TABLE_HALF_Y,
+  TOE_HALF_THICKNESS,
   TORSO_BOTTOM,
   TORSO_EDGE,
   TORSO_HALF_THICKNESS,
@@ -79,12 +85,40 @@ interface Part {
   readonly edge: number;
 }
 
-const LEG: Part = {
+/**
+ * Front half of the foot's side view before its edges are rounded, from the top to the
+ * toe: distance along the leg and distance in front of its middle. The back mirrors it.
+ */
+export const FOOT_PROFILE: readonly (readonly [along: number, across: number])[] = [
+  [LEG_LENGTH - FOOT_TOP + FOOT_EDGE, NECK_HALF_THICKNESS - FOOT_EDGE],
+  [LEG_LENGTH - FOOT_SHOULDER, FOOT_HALF_THICKNESS - FOOT_EDGE],
+  [LEG_LENGTH - FOOT_EDGE, TOE_HALF_THICKNESS - FOOT_EDGE],
+];
+
+/** One side of the profile, with the direction it faces. */
+interface Side {
+  readonly a: number;
+  readonly c: number;
+  readonly da: number;
+  readonly dc: number;
+  readonly length: number;
+}
+
+const FOOT_SIDES: readonly Side[] = (() => {
+  const line = [[FOOT_PROFILE[0][0], 0], ...FOOT_PROFILE, [FOOT_PROFILE[FOOT_PROFILE.length - 1][0], 0]];
+  return line.slice(1).map(([a1, c1], i) => {
+    const [a, c] = line[i];
+    const length = sqrt((a1 - a) * (a1 - a) + (c1 - c) * (c1 - c));
+    return { a, c, da: (a1 - a) / length, dc: (c1 - c) / length, length };
+  });
+})();
+
+const NECK: Part = {
   top: 0,
-  bottom: LEG_LENGTH,
-  thickness: FOOT_HALF_THICKNESS,
-  width: FOOT_HALF_WIDTH,
-  edge: FOOT_EDGE,
+  bottom: LEG_LENGTH - FOOT_TOP + 2 * FOOT_EDGE,
+  thickness: NECK_HALF_THICKNESS,
+  width: NECK_HALF_WIDTH,
+  edge: NECK_EDGE,
 };
 const TORSO: Part = {
   top: TORSO_TOP,
@@ -101,11 +135,79 @@ const HEAD: Part = {
   width: HEAD_R,
   edge: HEAD_R,
 };
-const PARTS: readonly Part[] = [LEG, TORSO, HEAD];
-export const PART_COUNT = PARTS.length;
+const BOXES: readonly Part[] = [NECK, TORSO, HEAD];
+export const PART_COUNT = 1 + BOXES.length;
+/** The first parts are the leg: the foot and the neck. */
+export const LEG_PARTS = 2;
+
+/** Ball against the wedge of the foot, in the foot's own directions. */
+function footContact(along: number, across: number, dy: number, sinA: number, cosA: number, out: Contact): void {
+  const face = across < 0 ? -1 : 1;
+  const c = across * face;
+  const innerY = FOOT_HALF_WIDTH - FOOT_EDGE;
+  const qy = dy < -innerY ? -innerY : dy > innerY ? innerY : dy;
+  let nearest = Infinity;
+  let qa = 0;
+  let qc = 0;
+  // How far the ball's centre is outside the side it is least inside of.
+  let out2d = -Infinity;
+  let side = FOOT_SIDES[0];
+  for (const s of FOOT_SIDES) {
+    const a0 = along - s.a;
+    const c0 = c - s.c;
+    const outside = c0 * s.da - a0 * s.dc;
+    if (outside > out2d) {
+      out2d = outside;
+      side = s;
+    }
+    const run = a0 * s.da + c0 * s.dc;
+    const at = run < 0 ? 0 : run > s.length ? s.length : run;
+    const pa = s.a + s.da * at;
+    const pc = s.c + s.dc * at;
+    const d2 = (along - pa) * (along - pa) + (c - pc) * (c - pc);
+    if (d2 < nearest) {
+      nearest = d2;
+      qa = pa;
+      qc = pc;
+    }
+  }
+  if (out2d <= 0) {
+    qa = along;
+    qc = c;
+  }
+  let na = along - qa;
+  let nc = c - qc;
+  let ny = dy - qy;
+  const dist = sqrt(na * na + nc * nc + ny * ny);
+  let gap: number;
+  if (dist > 1e-9) {
+    na /= dist;
+    nc /= dist;
+    ny /= dist;
+    gap = dist - FOOT_EDGE - BALL_R;
+  } else {
+    // The centre is inside: leave through the nearest side.
+    const exitY = innerY - Math.abs(dy);
+    if (-out2d <= exitY) {
+      na = -side.dc;
+      nc = side.da;
+      ny = 0;
+      qa = along - out2d * na;
+      qc = c - out2d * nc;
+      gap = out2d - FOOT_EDGE - BALL_R;
+    } else {
+      na = nc = 0;
+      ny = dy < 0 ? -1 : 1;
+      gap = -exitY - FOOT_EDGE - BALL_R;
+    }
+  }
+  qa += na * FOOT_EDGE;
+  qc += nc * FOOT_EDGE;
+  writeContact(out, gap, na, nc * face, ny, qa, qc * face, sinA, cosA);
+}
 
 /**
- * Ball against one part of a figure: 0 the leg, 1 the torso, 2 the head.
+ * Ball against one part of a figure: 0 the foot, 1 the neck, 2 the torso, 3 the head.
  * (dx, dy, dz) is the ball centre relative to the point where the figure sits on the bar.
  */
 export function partContact(
@@ -117,9 +219,13 @@ export function partContact(
   cosA: number,
   out: Contact,
 ): void {
-  const { top, bottom, thickness, width, edge } = PARTS[index];
   const along = dx * sinA - dz * cosA;
   const across = dx * cosA + dz * sinA;
+  if (index === 0) {
+    footContact(along, across, dy, sinA, cosA, out);
+    return;
+  }
+  const { top, bottom, thickness, width, edge } = BOXES[index - 1];
   const innerA0 = top + edge;
   const innerA1 = bottom - edge;
   const innerC = thickness - edge;

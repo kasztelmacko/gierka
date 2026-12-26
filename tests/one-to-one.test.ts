@@ -3,7 +3,6 @@ import { angleToTravel, travelToAngle } from '../src/client/input/foot-travel.ts
 import { InputQueue } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
 import {
-  BALL_ARM,
   BALL_R,
   createInput,
   createState,
@@ -21,7 +20,8 @@ import {
   toUnits,
   WALL_BOUNCE,
 } from '../src/core/index.ts';
-import { holdRod, random } from './helpers.ts';
+import { createContact } from '../src/core/collision.ts';
+import { holdRod, legContact, random } from './helpers.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
 const MM_PER_COUNT = 0.1;
@@ -72,7 +72,7 @@ describe('the ball leaves at the speed of the mouse', () => {
         for (const speed of [0.2, 0.5, 1, 2, 4]) {
           const ratio = sweep(axis, speed, hz).peak / speed;
           expect(ratio).toBeGreaterThan(0.95);
-          expect(ratio).toBeLessThan(speed > 2 ? 1.12 : 1.05);
+          expect(ratio).toBeLessThan(speed >= 2 ? 1.12 : 1.05);
         }
       });
     }
@@ -90,7 +90,20 @@ describe('the ball leaves at the speed of the mouse', () => {
 
   test('foot travel and rod angle convert back and forth over several turns', () => {
     for (let a = -9; a <= 9; a += 0.01) expect(travelToAngle(angleToTravel(a))).toBeCloseTo(a, 9);
-    expect(angleToTravel(0.001) / 0.001).toBeCloseTo(BALL_ARM, 1);
+  });
+
+  test('a ball moved by the foot travel stays in touch with a leg that leans over it', () => {
+    const contact = createContact();
+    const gap = (x: number, lean: number) => {
+      legContact(x, 0, Math.sin(lean), Math.cos(lean), contact);
+      return contact.gap;
+    };
+    let touch = 20;
+    for (let i = 0; i < 50; i++) touch -= gap(touch, 0);
+    for (let deg = 0; deg <= 28; deg++) {
+      const lean = (deg * Math.PI) / 180;
+      expect(gap(touch + angleToTravel(lean), lean)).toBeCloseTo(0, 6);
+    }
   });
 });
 

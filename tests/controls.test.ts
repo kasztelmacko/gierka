@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
 import { DEFAULT_TEAM_COLORS, parseSettings } from '../src/client/settings.ts';
@@ -7,7 +8,6 @@ import {
   createState,
   hashState,
   I,
-  BALL_ARM,
   R,
   RAD_PER_UNIT,
   rodBase,
@@ -78,7 +78,7 @@ describe('picked rod', () => {
     }
   });
 
-  test('the same mouse count moves the foot the same distance up and sideways', () => {
+  test('the same mouse count moves the ball the same distance up and sideways', () => {
     const slide = setUp();
     const turn = setUp();
     const slideBefore = toMm(slide.rod(ATTACK, R.y));
@@ -86,9 +86,10 @@ describe('picked rod', () => {
     slide.tick(move(0, -1));
     turn.tick(move(1, 0));
     const slideMm = Math.abs(toMm(slide.rod(ATTACK, R.y)) - slideBefore);
-    const footMm = Math.abs(turn.rod(ATTACK, R.angle) - turnBefore) * RAD_PER_UNIT * BALL_ARM;
+    const travel = (angle: number) => angleToTravel(angle * RAD_PER_UNIT);
+    const ballMm = Math.abs(travel(turn.rod(ATTACK, R.angle)) - travel(turnBefore));
     expect(slideMm).toBeCloseTo(SLIDE_MM, 3);
-    expect(footMm).toBeCloseTo(slideMm, 2);
+    expect(ballMm).toBeCloseTo(slideMm, 2);
   });
 
   test('a small mouse move slides the rod a small distance', () => {
