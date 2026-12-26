@@ -36,8 +36,6 @@ export interface SampleContext {
 
 const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 const SHIFT = ['ShiftLeft', 'ShiftRight'];
-/** With the control button held the foot goes this share of its usual distance. */
-export const FINE_SHARE = 1 / 3;
 
 /** Mouse movement meant for one rod that the rod has not made yet, in mm. */
 class Pending {
@@ -77,8 +75,7 @@ const wholeUnits = (exact: number, limit: number) =>
  * Turns keys and mouse movement into rod commands. The rod picked last with 1 to 4
  * slides with the mouse's up and down movement and turns with its left and right
  * movement. The rod picked before keeps its place, and moves along with the picked
- * one while Shift is held. Any other rod keeps the motion it already has. Movement made
- * with the control button held counts for less, for placing the ball.
+ * one while Shift is held. Any other rod keeps the motion it already has.
  *
  * Gets every event of a tick, then is sampled once for that tick.
  */
@@ -99,11 +96,11 @@ export class RodControls {
 
   handle(event: InputEvent): void {
     if (event.type === 'move') {
-      const share = event.fine ? FINE_SHARE : 1;
-      const slots = this.together ? [this.selected, this.previous] : [this.selected];
-      for (const slot of slots) {
-        this.spins[slot].add(event.dx * share);
-        this.slides[slot].add(event.dy * share);
+      this.spins[this.selected].add(event.dx);
+      this.slides[this.selected].add(event.dy);
+      if (this.together) {
+        this.spins[this.previous].add(event.dx);
+        this.slides[this.previous].add(event.dy);
       }
       return;
     }
