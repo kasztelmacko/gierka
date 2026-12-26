@@ -124,28 +124,15 @@ label:has(:focus-visible),
   border-radius: 4px;
 }
 
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-h1 {
-  margin: 0;
-  font-size: calc(var(--block) * 1.1);
-  font-weight: 400;
-  line-height: 1;
-}
-
 #play {
-  width: calc(var(--block) * 4);
+  width: 100%;
   font-size: 1.3em;
 }
 
 .tabs {
   display: flex;
   align-items: center;
-  margin-top: calc(var(--block) * 0.5);
+  margin-top: calc(var(--block) * 0.4);
 }
 
 .tabs button {

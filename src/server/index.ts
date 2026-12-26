@@ -8,4 +8,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`pilkarzyk is running at ${server.url}`);
+console.log(`The game is running at ${server.url}`);

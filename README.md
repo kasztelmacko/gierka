@@ -1,4 +1,4 @@
-# pilkarzyk
+# Table football
 
 A competitive table football game for the browser. This is the first playable
 prototype: one player against a still table.

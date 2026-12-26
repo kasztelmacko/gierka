@@ -40,11 +40,6 @@ export class MenuBlocks {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera();
-  private readonly sun = new THREE.DirectionalLight(0xffffff, 2);
-  private readonly floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.ShadowMaterial({ opacity: 0.45 }),
-  );
   private readonly blocks: Block[];
   private width = 0;
   private height = 0;
@@ -57,13 +52,10 @@ export class MenuBlocks {
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.002;
-    this.floor.receiveShadow = true;
+    const sun = new THREE.DirectionalLight(0xffffff, 2);
+    sun.position.set(-500, 900, 1500);
     // Together the lights show a front in exactly its own colour.
-    this.scene.add(new THREE.AmbientLight(0xffffff, 1.5), this.sun, this.sun.target, this.floor);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.5), sun);
     this.blocks = [...root.querySelectorAll<HTMLElement>('[data-block]')].map((element) => ({
       element,
       mesh: this.addMesh(),
@@ -78,12 +70,11 @@ export class MenuBlocks {
       new THREE.BufferGeometry(),
       new THREE.MeshLambertMaterial(),
     );
-    mesh.castShadow = mesh.receiveShadow = true;
     this.scene.add(mesh);
     return mesh;
   }
 
-  /** Fits the camera, the shadows and the depth of the blocks to the window. */
+  /** Fits the camera and the depth of the blocks to the window. */
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (w === this.width && h === this.height) return;
@@ -93,7 +84,7 @@ export class MenuBlocks {
 
     const near = EYE_DISTANCE - 200;
     const scale = near / EYE_DISTANCE;
-    const { camera, sun } = this;
+    const { camera } = this;
     camera.position.set(w / 2, -h / 2 - EYE_BELOW, EYE_DISTANCE);
     // An off-centre view keeps the fronts free of distortion, although the eye is far below them.
     camera.projectionMatrix.makePerspective(
@@ -106,18 +97,7 @@ export class MenuBlocks {
     );
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-    const reach = Math.hypot(w, h) / 2 + 60;
-    sun.target.position.set(w / 2, -h / 2, 0);
-    sun.position.set(w / 2 - 500, -h / 2 + 900, 1500);
-    const shadow = sun.shadow.camera;
-    shadow.left = shadow.bottom = -reach;
-    shadow.right = shadow.top = reach;
-    shadow.near = 1;
-    shadow.far = 4000;
-    shadow.updateProjectionMatrix();
     this.depth = this.blocks[0].element.clientHeight * DEPTH;
-    this.floor.position.set(w / 2, -h / 2, -this.depth - 4);
-    this.floor.scale.set(w * 1.5, h * 1.5, 1);
   }
 
   private place(block: Block, share: number): void {
