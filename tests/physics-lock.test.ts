@@ -67,7 +67,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(5, 420)] },
       { ticks: 40, commands: [hold(5)] },
     ],
-    hash: '4e3636db8688de44',
+    hash: '165933d2d42699da',
   },
   {
     name: 'high speed kick',
@@ -77,7 +77,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, -400)] },
       { ticks: 7, commands: [hold(5, 12000)] },
     ],
-    hash: '344dd53fba8aa59d',
+    hash: '6c297f8b8ee9320e',
   },
   {
     name: 'kick onto a held body',
@@ -88,7 +88,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400), hold(6)] },
       { ticks: 70, commands: [hold(5), hold(6)] },
     ],
-    hash: 'e59e7b37e0e02a54',
+    hash: 'c8cf0d4ea8ed35c3',
   },
   {
     name: 'kick onto an unheld body',
@@ -99,7 +99,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400)] },
       { ticks: 70, commands: [hold(5)] },
     ],
-    hash: 'e02545f96c931730',
+    hash: '2d5c7af22132afc4',
   },
   {
     name: 'sideways hit',
@@ -119,7 +119,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 0, slideShare(0.12))] },
       { ticks: 28, commands: [hold(5)] },
     ],
-    hash: '679cc9bcdd59ea27',
+    hash: '7b9a19948bca47cc',
   },
   {
     name: 'ball rolling into a held figure',
@@ -127,7 +127,7 @@ const CASES: readonly LockCase[] = [
     layout: { ball: [250, 0], rods: { 5: 0 } },
     ballV: [-8, 0],
     strokes: [{ ticks: 36, commands: [hold(5)] }],
-    hash: 'bc409c4b62d4c2f6',
+    hash: 'f2c13f7034050272',
   },
   {
     name: 'ball rolling into an unheld figure',
@@ -135,7 +135,7 @@ const CASES: readonly LockCase[] = [
     layout: { ball: [250, 0], rods: { 5: 0 } },
     ballV: [-8, 0],
     strokes: [{ ticks: 36 }],
-    hash: '1a79f83fb9eb930f',
+    hash: '5e748f3096cec1f5',
   },
   {
     name: 'ball hitting a held figure from the side',
@@ -161,7 +161,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, 40)] },
       { ticks: 20, commands: [hold(5)] },
     ],
-    hash: '45ec055c2a8cdf48',
+    hash: 'dfad10e4479cd82c',
   },
   {
     name: 'high speed kick into the keeper',
@@ -172,7 +172,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 1800)] },
       { ticks: 36, commands: [hold(5)] },
     ],
-    hash: '0e1291f8ca6d7678',
+    hash: '3d69c85471b258dc',
   },
   {
     name: 'wall bounce',
@@ -195,7 +195,7 @@ const CASES: readonly LockCase[] = [
     tune: PLAY_TUNE,
     layout: { ball: [540, 320] },
     strokes: [{ ticks: 240 }],
-    hash: 'a7af3ea53cf14630',
+    hash: 'd7a688f01f1b0336',
   },
   {
     name: 'snake lean and sideways slide',
@@ -206,7 +206,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 20, commands: [hold(5)] },
       { ticks: 20, commands: [hold(5, 0, slideShare(0.012))] },
     ],
-    hash: '55708c8d13cb215c',
+    hash: '9362edad5c639b8b',
   },
   {
     name: 'snake shot',
@@ -237,7 +237,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(2, -420)] },
       { ticks: 40, commands: [hold(2)] },
     ],
-    hash: '7c56af72c961d660',
+    hash: '6e6543ffe83cd421',
   },
   {
     name: 'engine default high speed kick',
@@ -247,7 +247,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, -400)] },
       { ticks: 7, commands: [hold(5, 12000)] },
     ],
-    hash: '7cce983720b4d12a',
+    hash: '4f1789dd2271663d',
   },
 ];
 
@@ -334,7 +334,7 @@ test('each controllable parameter changes the physics it governs', () => {
     { key: 'maxSpeed', value: 8, scene: 'high speed kick' },
     { key: 'heldSlideResist', value: 0.4, scene: 'ball hitting a held figure from the side' },
     { key: 'heldSpinResist', value: 0.4, scene: 'ball rolling into a held figure' },
-    { key: 'heldDamping', value: 0.2, scene: 'gentle turn' },
+    { key: 'heldDamping', value: 0.2, scene: 'ball rolling into a held figure' },
     { key: 'freeSlideResist', value: 0.4, scene: 'ball hitting an unheld figure from the side' },
     { key: 'freeSpinResist', value: 0.4, scene: 'ball rolling into an unheld figure' },
     { key: 'freeDamping', value: 0.4, scene: 'ball rolling into an unheld figure' },
