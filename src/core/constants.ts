@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 33;
+export const PHYSICS_VERSION = 34;
 
 export const TICK_RATE = 240;
 
@@ -26,10 +26,25 @@ export const ROD_HEIGHT = 88;
 export const BALL_ARM = ROD_HEIGHT - BALL_R;
 /** Rod axis to the sole of the foot. */
 export const LEG_LENGTH = 84;
+/**
+ * The foot is a wedge, as on professional tables: seen from the side it is thickest at
+ * its shoulder and tapers to a narrow toe, so its front and back faces look slightly down.
+ * The sizes are estimates from a photo. They keep the ball in front of an upright foot
+ * where it was with the earlier straight foot.
+ */
 export const FOOT_HALF_WIDTH = 11;
-export const FOOT_HALF_THICKNESS = 6;
-/** Slight rounding of every edge of the foot, in mm. */
-export const FOOT_EDGE = 2;
+/** At the shoulder, the thickest place. */
+export const FOOT_HALF_THICKNESS = 9.5;
+export const TOE_HALF_THICKNESS = 3;
+/** Heights above the sole: of the shoulder, and of the top, where the foot meets the neck. */
+export const FOOT_SHOULDER = 30;
+export const FOOT_TOP = 36;
+/** Rounding of every edge of the foot, in mm. */
+export const FOOT_EDGE = 2.5;
+/** The thinner part of the leg between the torso and the foot. */
+export const NECK_HALF_WIDTH = 8.5;
+export const NECK_HALF_THICKNESS = 5;
+export const NECK_EDGE = 1.4;
 
 /** Width of the side rails and height of their top above the pitch. */
 export const RAIL_WIDTH = 58;

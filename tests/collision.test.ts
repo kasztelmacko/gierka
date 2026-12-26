@@ -364,7 +364,7 @@ describe('ball and figures', () => {
     // The lower corner sits under the ball. Sliding toward that corner used to
     // freeze the row, because the overlap was treated as a jam.
     const s = createState({ ball: [RODS[5].x + 64, 10], rods: { 5: 0 } });
-    const angle = degToAngle(54);
+    const angle = degToAngle(51);
     s[rodBase(5) + R.angle] = angle;
     s[rodBase(5) + R.target] = angle;
     const y0 = toMm(s[rodBase(5) + R.y]);

@@ -55,6 +55,7 @@ import {
 import {
   barContact,
   createContact,
+  LEG_PARTS,
   PART_COUNT,
   partContact,
   placeScore,
@@ -436,7 +437,7 @@ function resolveTouching(s: SimState, t: number): boolean {
     for (let shape = 0; shape < shapeCount(rod); shape++) {
       touchShape(rod, shape, t);
       if (contact.gap < TOUCH) {
-        const leg = shape >= BAR_SHAPES && (shape - BAR_SHAPES) % PART_COUNT === 0;
+        const leg = shape >= BAR_SHAPES && (shape - BAR_SHAPES) % PART_COUNT < LEG_PARTS;
         addTouch(rod, FOOT_FRICTION, leg ? FOOT_BOUNCE : BODY_BOUNCE);
       }
     }

@@ -3,8 +3,10 @@ import {
   BALL_R,
   FOOT_EDGE,
   FOOT_HALF_THICKNESS,
+  FOOT_SHOULDER,
   LEG_LENGTH,
   ROD_HEIGHT,
+  TOE_HALF_THICKNESS,
 } from '../../core/index.ts';
 
 /**
@@ -12,15 +14,17 @@ import {
  * be turned into a rod angle that moves the ball by the same distance.
  *
  * With a fixed angle per mouse count, a foot that swings through the ball pushes it
- * faster and faster as the leg leans over: 20% faster than the mouse at 18 degrees.
- * Here the rod turns a little slower there, so the ball keeps to mouse speed until the
+ * faster and faster as the leg leans over. Here the rod turns to match, so the ball keeps to mouse speed until the
  * edge of the sole has risen to the ball's centre and the foot lets go of it. From
  * there on, the rod turns at the speed it has for an upright leg.
  */
 const EDGE_ARM = LEG_LENGTH - FOOT_EDGE;
-const EDGE_DEPTH = FOOT_HALF_THICKNESS - FOOT_EDGE;
+const EDGE_DEPTH = TOE_HALF_THICKNESS - FOOT_EDGE;
 const EDGE_REACH = BALL_R + FOOT_EDGE;
-const FACE_REACH = BALL_R + FOOT_HALF_THICKNESS;
+/** The front face tapers to the toe, so it stands upright only once the leg leans this far. */
+const FACE_SLOPE = Math.atan2(FOOT_HALF_THICKNESS - TOE_HALF_THICKNESS, FOOT_SHOULDER - FOOT_EDGE);
+/** Distance from the rod axis to the centre of a ball on the face, square to the face. */
+const FACE_REACH = EDGE_ARM * Math.sin(FACE_SLOPE) + EDGE_DEPTH * Math.cos(FACE_SLOPE) + EDGE_REACH;
 
 const bisect = (inside: (x: number) => boolean, lo: number, hi: number): number => {
   for (let i = 0; i < 60; i++) {
@@ -42,13 +46,16 @@ const LET_GO = bisect(
 function ballInFront(lean: number): number {
   const sin = Math.sin(lean);
   const cos = Math.cos(lean);
-  const onFace = (BALL_ARM * sin + FACE_REACH) / cos;
-  if (onFace * sin + BALL_ARM * cos <= EDGE_ARM) return onFace;
+  const faceSin = Math.sin(lean - FACE_SLOPE);
+  const onFace = (BALL_ARM * faceSin + FACE_REACH) / Math.cos(lean - FACE_SLOPE);
+  const touchesAt = onFace * sin + BALL_ARM * cos - EDGE_REACH * Math.sin(FACE_SLOPE);
+  if (touchesAt <= EDGE_ARM) return onFace;
   const below = BALL_R - (ROD_HEIGHT - EDGE_ARM * cos + EDGE_DEPTH * sin);
   return EDGE_ARM * sin + EDGE_DEPTH * cos + Math.sqrt(EDGE_REACH ** 2 - below ** 2);
 }
 
-const LET_GO_TRAVEL = ballInFront(LET_GO) - FACE_REACH;
+const UPRIGHT = ballInFront(0);
+const LET_GO_TRAVEL = ballInFront(LET_GO) - UPRIGHT;
 const HALF_TURN_TRAVEL = LET_GO_TRAVEL + (Math.PI - LET_GO) * BALL_ARM;
 
 /** Travel in mm for a rod angle in radians. Grows steadily through any number of turns. */
@@ -57,7 +64,7 @@ export function angleToTravel(angle: number): number {
   const rest = angle - turns * 2 * Math.PI;
   const lean = Math.abs(rest);
   const travel =
-    lean <= LET_GO ? ballInFront(lean) - FACE_REACH : LET_GO_TRAVEL + (lean - LET_GO) * BALL_ARM;
+    lean <= LET_GO ? ballInFront(lean) - UPRIGHT : LET_GO_TRAVEL + (lean - LET_GO) * BALL_ARM;
   return turns * 2 * HALF_TURN_TRAVEL + Math.sign(rest) * travel;
 }
 
@@ -69,6 +76,6 @@ export function travelToAngle(travel: number): number {
   const lean =
     size > LET_GO_TRAVEL
       ? LET_GO + (size - LET_GO_TRAVEL) / BALL_ARM
-      : bisect((a) => ballInFront(a) - FACE_REACH <= size, 0, LET_GO);
+      : bisect((a) => ballInFront(a) - UPRIGHT <= size, 0, LET_GO);
   return turns * 2 * Math.PI + Math.sign(rest) * lean;
 }
