@@ -208,14 +208,13 @@ test('a fast tangential slide does not turn into an outward kick', () => {
   expect(Math.abs(ballX(s) - 233.5)).toBeLessThan(1.5);
 });
 
-test('a gentle slide along the face does not kick the ball out', () => {
+test('a gentle slide along the face does not kick the ball out or carry it', () => {
   const s = createState({ ball: [233.5, 0], rods: { 5: 0 } });
   const slide = Math.round(0.06 * SLIDE_INPUT_ONE);
   for (let i = 0; i < 4; i++) step(s, holdRod(5, 0, slide));
   expect(Math.abs(toMm(s[S.ballVX]))).toBeLessThan(0.25);
   expect(Math.abs(ballX(s) - 233.5)).toBeLessThan(1.2);
-  expect(ballY(s)).toBeGreaterThan(1);
-  expect(figureGap(s)).toBeLessThan(0.4);
+  expect(Math.abs(ballY(s))).toBeLessThan(1);
 });
 
 test('friction from a turning contact can move the ball along the body', () => {
@@ -250,81 +249,4 @@ test('stopping while touching does not keep or drag the ball', () => {
   const held = ballX(s);
   for (let i = 0; i < 8; i++) step(s, holdRod(5, -80));
   expect(ballX(s)).toBeGreaterThan(held - 0.4);
-});
-
-const faceBall = () => createState({ ball: [233.5, 0], rods: { 5: 0 } });
-const rodVy = (s: ReturnType<typeof createState>) => toMm(s[rodBase(5) + R.vy]);
-const ballVy = (s: ReturnType<typeof createState>) => toMm(s[S.ballVY]);
-
-test('a ball resting against a still figure stays in contact', () => {
-  const s = faceBall();
-  for (let i = 0; i < 12; i++) step(s, holdRod(5));
-  expect(figureGap(s)).toBeLessThan(0.05);
-  expect(Math.abs(ballY(s))).toBeLessThan(0.2);
-  expect(Math.abs(ballVy(s))).toBeLessThan(0.02);
-});
-
-test('a slow sideways slide carries a resting ball along the face', () => {
-  const s = faceBall();
-  const slide = Math.round(0.05 * SLIDE_INPUT_ONE);
-  for (let i = 0; i < 16; i++) step(s, holdRod(5, 0, slide));
-  expect(ballY(s)).toBeGreaterThan(4);
-  expect(ballVy(s)).toBeGreaterThan(rodVy(s) * 0.7);
-  expect(figureGap(s)).toBeLessThan(0.4);
-});
-
-test('a moderate sideways slide keeps the ball against the face', () => {
-  const s = faceBall();
-  const slide = Math.round(0.1 * SLIDE_INPUT_ONE);
-  for (let i = 0; i < 12; i++) step(s, holdRod(5, 0, slide));
-  expect(ballVy(s)).toBeGreaterThan(rodVy(s) * 0.55);
-  expect(figureGap(s)).toBeLessThan(0.8);
-});
-
-test('matched face speeds keep the ball with the figure', () => {
-  const s = faceBall();
-  const slide = Math.round(0.08 * SLIDE_INPUT_ONE);
-  const speed = 0.08 * SLIDE_MAX;
-  s[S.ballVY] = Math.round(speed * 65536);
-  for (let i = 0; i < 14; i++) step(s, holdRod(5, 0, slide));
-  expect(Math.abs(ballVy(s) - rodVy(s))).toBeLessThan(0.15);
-  expect(figureGap(s)).toBeLessThan(0.4);
-});
-
-test('a gradual sideways acceleration lets the ball follow the face', () => {
-  const s = faceBall();
-  for (let i = 1; i <= 18; i++) {
-    step(s, holdRod(5, 0, Math.round((i / 18) * 0.1 * SLIDE_INPUT_ONE)));
-  }
-  expect(ballVy(s)).toBeGreaterThan(rodVy(s) * 0.6);
-  expect(figureGap(s)).toBeLessThan(0.8);
-});
-
-test('a sudden sideways start can slip the ball off the face', () => {
-  const s = faceBall();
-  const slide = Math.round(0.4 * SLIDE_INPUT_ONE);
-  step(s, holdRod(5, 0, slide));
-  expect(figureGap(s)).toBeGreaterThan(1);
-  expect(ballVy(s)).toBeLessThan(0.4 * SLIDE_MAX * 0.5);
-});
-
-test('a sharp sideways reverse can slip the ball off the face', () => {
-  const s = faceBall();
-  const slide = Math.round(0.06 * SLIDE_INPUT_ONE);
-  for (let i = 0; i < 12; i++) step(s, holdRod(5, 0, slide));
-  const carried = ballVy(s);
-  expect(carried).toBeGreaterThan(0.2);
-  const reverse = Math.round(0.28 * SLIDE_INPUT_ONE);
-  for (let i = 0; i < 6; i++) step(s, holdRod(5, 0, -reverse));
-  expect(figureGap(s)).toBeGreaterThan(1);
-  expect(ballVy(s)).toBeGreaterThan(-carried);
-});
-
-test('sliding the figure off the ball breaks contact', () => {
-  const s = faceBall();
-  const slide = SLIDE_INPUT_ONE;
-  for (let i = 0; i < 10; i++) step(s, holdRod(5, 0, slide));
-  expect(figureGap(s)).toBeGreaterThan(2);
-  expect(Math.abs(ballVy(s))).toBeLessThan(SLIDE_MAX * 0.2);
-  expect(Math.abs(ballY(s))).toBeLessThan(40);
 });

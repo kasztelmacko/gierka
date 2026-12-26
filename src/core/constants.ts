@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 31;
+export const PHYSICS_VERSION = 29;
 
 export const TICK_RATE = 240;
 
@@ -117,19 +117,8 @@ export const FOOT_BOUNCE_FULL = perTick(3000);
 export const FOOT_SOFT_SPEED = perTick(600);
 /** Mouse-to-ball value those foot speeds are calibrated for, in mm per count. */
 export const FOOT_SOFT_MOUSE_MM = 0.15;
-/** Sliding Coulomb friction as a share of the normal impulse. */
-export const FOOT_FRICTION = 0.36;
-/** Static friction can cancel slip up to this share of the normal impulse. */
-export const FOOT_STATIC_FRICTION = 0.92;
-/** Resting contact load while the ball is pressed against a figure. */
-export const FOOT_REST_LOAD = 2.15;
-/** Extra contact load per millimetre of overlap. */
-export const FOOT_PRESS_LOAD = 1.6;
-/**
- * Table contact-patch resistance to yaw, in rad/tick removed per tick.
- * A point contact would leave yaw free; the patch lets the face keep driving the ball.
- */
-export const TABLE_YAW_FRICTION = 0.11;
+/** Coulomb friction limit as a share of the normal impulse. */
+export const FOOT_FRICTION = 0.4;
 /** Smallest horizontal share used when pushing an overlapping ball out of a figure. */
 export const PIN_NORMAL = 0.45;
 
