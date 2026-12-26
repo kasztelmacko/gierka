@@ -11,6 +11,7 @@ import {
   type SimState,
   type Team,
   TEAM_RODS,
+  TICK_RATE,
   type TickInput,
   toMm,
 } from '../../core/index.ts';
@@ -37,6 +38,27 @@ export interface SampleContext {
 const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 const SHIFT = ['ShiftLeft', 'ShiftRight'];
 
+/**
+ * A slow hand moves the mouse by single counts, and browsers do not always say exactly when.
+ * Copied one by one they would jerk the foot, which would knock the ball away instead of
+ * pushing it. The foot therefore glides after the hand and closes the distance in about
+ * this time.
+ */
+const FOLLOW_TICKS = 0.05 * TICK_RATE;
+/** It closes the distance twice as fast when it is this far behind, and faster yet beyond, so quick shots stay direct. */
+const FOLLOW_MM = 4;
+/** Smallest step, about one unit of a rod command. Less would round to nothing and stop the foot short. */
+const MIN_STEP_MM = 0.006;
+
+/** How much of the distance to the hand the foot covers in this tick. */
+function followed(mm: number): number {
+  const far = mm / FOLLOW_MM;
+  const rate = (1 + far * far) / FOLLOW_TICKS;
+  // Divided so that it never swings past the speed of a fast hand.
+  const step = Math.max((Math.abs(mm) * rate) / (1 + rate), MIN_STEP_MM);
+  return Math.sign(mm) * Math.min(Math.abs(mm), step);
+}
+
 /** Mouse movement meant for one rod that the rod has not made yet, in mm. */
 class Pending {
   private counts = 0;
@@ -46,11 +68,11 @@ class Pending {
     this.counts += counts;
   }
 
-  /** All the distance asked for so far. */
+  /** The distance asked of the rod in this tick. */
   ask(mmPerCount: number): number {
     this.mm += this.counts * mmPerCount;
     this.counts = 0;
-    return this.mm;
+    return followed(this.mm);
   }
 
   /** Takes off what this tick's command covers. The rest waits, so no movement is lost. */

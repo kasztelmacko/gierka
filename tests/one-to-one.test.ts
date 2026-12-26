@@ -30,7 +30,7 @@ const ballSpeed = (s: Int32Array) =>
   metresPerSecond(Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])));
 
 /** Moves a mouse at a steady speed, through the real queue and controls. Returns the state after it. */
-function sweep(axis: 'turn' | 'slide', speed: number, reportHz: number) {
+function sweep(axis: 'turn' | 'slide', speed: number, reportHz: number, waitMs = 40) {
   const s =
     axis === 'turn'
       ? createState({ ball: [251, 0], rods: { 7: 80 } })
@@ -55,7 +55,7 @@ function sweep(axis: 'turn' | 'slide', speed: number, reportHz: number) {
     queue.add({ t: n * every, type: 'move', dx: axis === 'turn' ? move : 0, dy: axis === 'slide' ? move : 0 });
   }
   let peak = 0;
-  for (let i = 1; i * TICK_MS < 80 / speed + 40; i++) {
+  for (let i = 1; i * TICK_MS < 80 / speed + waitMs; i++) {
     input.fill(0);
     for (const event of queue.take(i * TICK_MS)) controls.handle(event);
     controls.sample({ team: 0, mmPerCount: MM_PER_COUNT, state: s }, input);
@@ -83,7 +83,7 @@ describe('the ball leaves at the speed of the mouse', () => {
   });
 
   test('no mouse movement is lost or added on the way to the rod', () => {
-    const { s } = sweep('turn', 0.7, 1000);
+    const { s } = sweep('turn', 0.7, 1000, 800);
     const moved = angleToTravel(s[rodBase(5) + R.angle] * RAD_PER_UNIT) - angleToTravel(-Math.PI / 6);
     expect(moved).toBeCloseTo(80, 1);
   });
@@ -129,7 +129,8 @@ test('a mouse sample is played back over the time it was measured in', () => {
 });
 
 describe('a slow hand pushes the ball instead of knocking it away', () => {
-  for (const hz of [125, 1000]) {
+  // The last one is a browser that rounds every time down to the 64 Hz clock of Windows.
+  for (const hz of [125, 1000, 64]) {
     for (const mmPerSecond of [3, 6, 10, 20]) {
       test(`${mmPerSecond} mm/s, ${hz} Hz mouse`, () => {
         const s = createState({ ball: [248.7, 0], rods: { 7: 80 } });
@@ -152,7 +153,8 @@ describe('a slow hand pushes the ball instead of knocking it away', () => {
         const waiting = [...moves];
         for (let i = 1; i * TICK_MS < 1500; i++) {
           while (waiting.length > 0 && waiting[0][0] <= i * TICK_MS) {
-            const [t, dx] = waiting.shift()!;
+            const [seen, dx] = waiting.shift()!;
+            const t = hz === 64 ? seen - every : seen;
             queue.add({ t, type: 'move', dx, dy: 0 });
           }
           input.fill(0);

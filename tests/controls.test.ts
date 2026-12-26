@@ -25,6 +25,8 @@ const DEFENCE = 1;
 const MIDFIELD = 2;
 const ATTACK = 3;
 const SLIDE_MM = 0.25;
+/** The foot has caught up with the hand after this many ticks. */
+const ARRIVED = 480;
 
 const down = (code: string): InputEvent => ({ t: 0, type: 'key', code, down: true });
 const up = (code: string): InputEvent => ({ t: 0, type: 'key', code, down: false });
@@ -68,13 +70,13 @@ describe('picked rod', () => {
   test('the mouse moves only the rod picked last, whichever it is', () => {
     const { tick, run, command } = setUp();
     for (const [code, slot] of [['Digit2', DEFENCE], ['Digit4', ATTACK], ['Digit1', 0]] as const) {
-      run(30, up(code));
+      run(ARRIVED, up(code));
       tick(down(code), move(50, -20));
       for (let other = 0; other < 4; other++) {
         expect(Math.sign(command(other, I.slide))).toBe(other === slot ? -1 : 0);
         expect(Math.sign(command(other, I.spin))).toBe(other === slot ? 1 : 0);
       }
-      tick(move(0, 20));
+      tick(move(0, 40));
       expect(command(slot, I.slide)).toBeGreaterThan(0);
     }
   });
@@ -86,6 +88,8 @@ describe('picked rod', () => {
     const turnBefore = turn.rod(ATTACK, R.angle);
     slide.tick(move(0, -1));
     turn.tick(move(1, 0));
+    slide.run(ARRIVED);
+    turn.run(ARRIVED);
     const slideMm = Math.abs(toMm(slide.rod(ATTACK, R.y)) - slideBefore);
     const travel = (angle: number) => angleToTravel(angle * RAD_PER_UNIT);
     const ballMm = Math.abs(travel(turn.rod(ATTACK, R.angle)) - travel(turnBefore));
@@ -94,9 +98,10 @@ describe('picked rod', () => {
   });
 
   test('a small mouse move slides the rod a small distance', () => {
-    const { tick, rod } = setUp();
+    const { tick, run, rod } = setUp();
     const before = toMm(rod(ATTACK, R.y));
     tick(move(0, -1));
+    run(ARRIVED);
     expect(before - toMm(rod(ATTACK, R.y))).toBeCloseTo(SLIDE_MM, 3);
     expect(SLIDE_MM).toBeLessThan(SLIDE_MAX);
   });
@@ -106,14 +111,14 @@ describe('picked rod', () => {
     const before = toMm(rod(ATTACK, R.y));
     tick(move(0, -20));
     expect(before - toMm(rod(ATTACK, R.y))).toBeLessThan(20 * SLIDE_MM);
-    run(20);
+    run(ARRIVED);
     expect(before - toMm(rod(ATTACK, R.y))).toBeCloseTo(20 * SLIDE_MM, 3);
   });
 
   test('pressing the key of the picked rod again moves nothing', () => {
     const { controls, s, run, tick } = setUp();
     run(20, move(-30));
-    run(60);
+    run(ARRIVED);
     const before = s.slice(S.rods);
     const held = controls.held();
     tick(down('Digit4'), up('Digit4'));
@@ -136,7 +141,7 @@ describe('changing the pick', () => {
   test('the previous rod holds its place and takes no more of the mouse', () => {
     const { tick, run, command, rod } = setUp();
     run(20, move(-20, -8));
-    run(60);
+    run(ARRIVED);
     const angle = rod(ATTACK, R.angle);
     const y = rod(ATTACK, R.y);
     expect(angle).toBeLessThan(0);
@@ -165,13 +170,13 @@ describe('changing the pick', () => {
   });
 
   test('movement within one tick is split at the pick', () => {
-    const { tick, command } = setUp();
+    const { tick, run, command } = setUp();
     tick(move(40, -8), down('Digit3'), move(-10, 8));
     expect(command(ATTACK, I.spin)).toBeGreaterThan(0);
     expect(command(ATTACK, I.slide)).toBeLessThan(0);
     expect(command(MIDFIELD, I.spin)).toBeLessThan(0);
     expect(command(MIDFIELD, I.slide)).toBeGreaterThan(0);
-    tick();
+    run(ARRIVED);
     expect(command(ATTACK, I.spin)).toBe(0);
     expect(command(MIDFIELD, I.spin)).toBe(0);
   });
@@ -179,7 +184,7 @@ describe('changing the pick', () => {
   test('a rod that is no longer picked or previous keeps its angle', () => {
     const { tick, run, rod } = setUp();
     run(20, move(-20));
-    run(60);
+    run(ARRIVED);
     const tilted = rod(ATTACK, R.angle);
     tick(down('Digit2'));
     run(240);
@@ -190,7 +195,7 @@ describe('changing the pick', () => {
 
 describe('Shift', () => {
   test('while held, the previous rod slides and turns exactly like the picked one', () => {
-    const { tick, command } = setUp();
+    const { tick, run, command } = setUp();
     for (const shift of ['ShiftLeft', 'ShiftRight']) {
       tick(down(shift), move(40, -8));
       for (const field of [I.slide, I.spin]) {
@@ -199,6 +204,7 @@ describe('Shift', () => {
       }
       expect(command(DEFENCE, I.slide)).toBe(0);
       tick(up(shift));
+      run(ARRIVED);
       expect(command(MIDFIELD, I.slide)).toBe(0);
       expect(command(MIDFIELD, I.spin)).toBe(0);
     }
