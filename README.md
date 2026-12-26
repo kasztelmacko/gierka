@@ -59,8 +59,10 @@ at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics 
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.
 
-The menu has a sensitivity slider and ten colours to pick from for each team. Sensitivity
-changes how far the foot goes for a mouse movement, and nothing else in the physics.
+The menu has a slider for mouse movement and ten colours to pick from for each team. The
+slider sets how many centimetres the mouse moves for 1 cm of foot travel on the table, and
+changes nothing else in the physics. For true centimetres enter the DPI of your mouse, as a
+browser cannot read it.
 
 ## How it works
 

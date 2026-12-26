@@ -25,12 +25,17 @@
           </p>
         </fieldset>
         <fieldset>
-          <legend>Sensitivity</legend>
-          <label class="slider" for="menu-sensitivity">
-            <input id="menu-sensitivity" type="range" min="0.05" max="1" step="0.01" />
-            <output id="menu-sensitivity-value">0.15 mm per count</output>
+          <legend>Mouse movement</legend>
+          <label class="slider">
+            <input id="mouse-ratio" type="range" aria-label="Mouse movement for 1 cm of foot movement" />
+            <output id="mouse-ratio-value"></output>
           </label>
-          <p class="note">Lower sensitivity is more precise and needs a bigger mouse movement for the same rod travel.</p>
+          <p class="note">Further right is more precise, further left is faster. The foot is measured on the table, not on your screen.</p>
+          <label class="dpi">
+            Mouse DPI
+            <input id="mouse-dpi" type="number" />
+            <span class="note">Set it to your mouse's DPI, or the centimetres will be off.</span>
+          </label>
         </fieldset>
         <fieldset>
           <legend>Your team</legend>

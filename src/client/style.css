@@ -142,7 +142,7 @@ input:focus-visible {
 }
 
 .slider output {
-  min-width: 118px;
+  min-width: 178px;
   font-variant-numeric: tabular-nums;
   color: var(--dim);
 }
@@ -150,6 +150,29 @@ input:focus-visible {
 .slider input {
   flex: 1;
   accent-color: var(--main-second);
+}
+
+.dpi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.dpi input {
+  width: 90px;
+  padding: 5px 8px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.dpi .note {
+  margin: 0;
 }
 
 .choices {

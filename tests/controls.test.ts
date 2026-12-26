@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
-import { DEFAULT_TEAM_COLORS, parseSettings } from '../src/client/settings.ts';
+import { DEFAULT_TEAM_COLORS, mmPerCount, parseSettings } from '../src/client/settings.ts';
 import {
   createInput,
   createState,
@@ -248,24 +248,54 @@ describe('saved settings', () => {
       expect(settings).not.toHaveProperty('rowAcceleration');
       expect(settings).not.toHaveProperty('graphics');
       expect(settings).not.toHaveProperty('mouseRaw');
-      expect(settings).not.toHaveProperty('mouseDpi');
       expect(settings).toMatchObject({
         team: 1,
-        sensitivity: 0.15,
+        mouseRatio: 0.2,
+        mouseDpi: 800,
         colors: DEFAULT_TEAM_COLORS,
       });
     }
   });
 
-  test('an older mouseMm value still loads as sensitivity', () => {
-    expect(parseSettings(JSON.stringify({ mouseMm: 0.3 })).sensitivity).toBe(0.3);
+  test('an older foot travel per mouse count loads as the nearest ratio', () => {
+    expect(parseSettings(JSON.stringify({ sensitivity: 0.15 })).mouseRatio).toBe(0.2);
+    expect(parseSettings(JSON.stringify({ mouseMm: 0.3 })).mouseRatio).toBe(0.1);
+    expect(parseSettings(JSON.stringify({ sensitivity: 0 })).mouseRatio).toBe(0.2);
+    expect(parseSettings(JSON.stringify({ sensitivity: 0.15, mouseRatio: 1.5 })).mouseRatio).toBe(1.5);
+  });
+
+  test('keep the mouse ratio and DPI within what the menu can show', () => {
+    expect(parseSettings('{"mouseRatio":99,"mouseDpi":1}')).toMatchObject({ mouseRatio: 3, mouseDpi: 100 });
+    expect(parseSettings('{"mouseRatio":-1,"mouseDpi":1600.4}')).toMatchObject({
+      mouseRatio: 0.05,
+      mouseDpi: 1600,
+    });
+  });
+
+  test('1.5 cm of mouse movement slides the rod 1 cm at any DPI', () => {
+    for (const mouseDpi of [400, 800, 1600]) {
+      const controls = new RodControls();
+      const s = createState({ ball: [0, 0] });
+      const input = createInput();
+      const perCount = mmPerCount({ mouseRatio: 1.5, mouseDpi });
+      const counts = (15 / 25.4) * mouseDpi;
+      const rod = rodBase(TEAM_RODS[0][ATTACK]);
+      const before = toMm(s[rod + R.y]);
+      for (let i = 0; i < 200; i++) {
+        if (i < 100) controls.handle(move(0, counts / 100));
+        input.fill(0);
+        controls.sample({ team: 0, mmPerCount: perCount, state: s }, input);
+        step(s, input);
+      }
+      expect(Math.abs(toMm(s[rod + R.y]) - before)).toBeCloseTo(10, 1);
+    }
   });
 
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
-    expect(defaults.sensitivity).toBe(0.15);
+    expect(defaults.mouseRatio).toBe(0.2);
     expect(defaults.colors).toEqual(DEFAULT_TEAM_COLORS);
-    for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","help":null}']) {
+    for (const text of ['', '{', 'null', '7', '[]', '{"sensitivity":"fast","mouseRatio":null,"mouseDpi":"x"}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }
   });

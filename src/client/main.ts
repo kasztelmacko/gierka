@@ -5,8 +5,10 @@ import { RodControls } from './input/rod-controls.ts';
 import { TableScene } from './scene.ts';
 import {
   loadSettings,
-  SENSITIVITY_MAX,
-  SENSITIVITY_MIN,
+  MOUSE_DPI,
+  MOUSE_RATIO,
+  readMouseDpi,
+  readMouseRatio,
   saveSettings,
   TEAM_PALETTE,
 } from './settings.ts';
@@ -25,19 +27,15 @@ let playing = false;
 /** Esc that just left play must not start play again on the same press. */
 let ignoreMenuEsc = false;
 
-function sensitivityLabel(): string {
-  return `${settings.sensitivity.toFixed(2)} mm per count`;
-}
+const ratioSlider = byId<HTMLInputElement>('mouse-ratio');
+const dpiField = byId<HTMLInputElement>('mouse-dpi');
+Object.assign(ratioSlider, MOUSE_RATIO);
+Object.assign(dpiField, MOUSE_DPI);
 
-function setSensitivity(value: number): void {
-  settings.sensitivity = Math.round(Math.min(SENSITIVITY_MAX, Math.max(SENSITIVITY_MIN, value)) * 100) / 100;
-  saveSettings(settings);
-  refreshSensitivity();
-}
-
-function refreshSensitivity(): void {
-  byId<HTMLInputElement>('menu-sensitivity').value = String(settings.sensitivity);
-  byId('menu-sensitivity-value').textContent = sensitivityLabel();
+function refreshMouse(): void {
+  ratioSlider.value = String(settings.mouseRatio);
+  dpiField.value = String(settings.mouseDpi);
+  byId('mouse-ratio-value').textContent = `${settings.mouseRatio.toFixed(2)} cm mouse = 1 cm foot`;
 }
 
 const swatches: { team: Team; hex: string; input: HTMLInputElement }[] = [];
@@ -75,8 +73,16 @@ function addSwatches(team: Team, host: string): void {
 addSwatches(team_1, 'colors-team-1');
 addSwatches(team_2, 'colors-team-2');
 
-byId('menu-sensitivity').addEventListener('input', () => {
-  setSensitivity(Number(byId<HTMLInputElement>('menu-sensitivity').value));
+ratioSlider.addEventListener('input', () => {
+  settings.mouseRatio = readMouseRatio(ratioSlider.valueAsNumber);
+  saveSettings(settings);
+  refreshMouse();
+});
+// On change, so that a number can be typed without being corrected halfway.
+dpiField.addEventListener('change', () => {
+  if (Number.isFinite(dpiField.valueAsNumber)) settings.mouseDpi = readMouseDpi(dpiField.valueAsNumber);
+  saveSettings(settings);
+  refreshMouse();
 });
 
 function retry(): void {
@@ -129,7 +135,7 @@ function choice(
 }
 
 function refresh(): void {
-  refreshSensitivity();
+  refreshMouse();
   applyTeamColors();
   choice(
     'choose-team',

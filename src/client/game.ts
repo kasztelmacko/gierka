@@ -9,7 +9,7 @@ import {
 } from '../core/index.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
-import type { Settings } from './settings.ts';
+import { mmPerCount, type Settings } from './settings.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
 /** After a longer stall (a hidden tab, a breakpoint) the lost time is skipped. */
@@ -105,7 +105,7 @@ export class Game {
     this.controls.sample(
       {
         team: this.settings.team,
-        mmPerCount: this.settings.sensitivity,
+        mmPerCount: mmPerCount(this.settings),
         state: this.state,
       },
       this.input,
