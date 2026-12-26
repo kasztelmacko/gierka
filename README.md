@@ -29,17 +29,14 @@ hands. No mouse button is needed.
 | Mouse up / down | Slide the rod |
 | Mouse left / right | Turn the rod |
 | `W` / `S` | Slide the keyboard rod up / down |
-| `A` / `D` | Flick the keyboard rod left / right |
+| Shift + `W` / `S` | Slide it slowly, for small adjustments |
 | `R` | Try again from the saved position |
 | `F` | Save this position for `R` |
 | `T` | Put the ball back at the start |
 | Esc | Open the menu |
 
-A flick swings the leg 70 degrees and brings it back upright when the key is let go. While
-the key is held the foot stays up and the ball passes under it. Holding the opposite key
-first winds the shot up. A tap shoots at about 3 m/s and a wound-up flick at no more than about
-4.4 m/s. A mouse shot from 5 cm back reaches 5 m/s, and more from further, so the hardest need the
-mouse. A slide starts at 0.25 m/s and reaches 1.2 m/s after 0.2 s. The numbers are in
+The keyboard rod keeps the angle the mouse left it at. A slide starts at 0.25 m/s and
+reaches 1.2 m/s after 0.2 s. With Shift it stays at 0.1 m/s. The numbers are in
 `src/client/input/key-row.ts`.
 
 The foot goes where the mouse puts it, and the ball leaves at the speed of the

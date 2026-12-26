@@ -195,8 +195,6 @@ describe('changing the pick', () => {
 });
 
 describe('keyboard rod', () => {
-  const lean = (angle: number) => (angle * RAD_PER_UNIT * 180) / Math.PI;
-
   test('W and S slide only the rod picked before, and it stops when the key is let go', () => {
     for (const team of [0, 1] as const) {
       const { tick, run, command, rod } = setUp(team);
@@ -225,80 +223,51 @@ describe('keyboard rod', () => {
     expect(rod(ATTACK, R.y)).toBeGreaterThan(0);
   });
 
-  test('a tap flicks fully and comes back upright, right for D and left for A', () => {
-    for (const team of [0, 1] as const) {
-      for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
-        const { tick, run, rod } = setUp(team, 300);
-        const way = right * (team === 0 ? 1 : -1);
-        tick(down(code), up(code));
-        let furthest = 0;
-        for (let i = 0; i < 480; i++) {
-          tick();
-          furthest = Math.max(furthest, way * lean(rod(MIDFIELD, R.angle)));
-        }
-        expect(furthest).toBeCloseTo(70, 0);
-        expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
-        expect(rod(ATTACK, R.angle)).toBe(0);
-        run(1);
-      }
+  test('Shift slides slowly and evenly, on its own or pressed during a slide', () => {
+    for (const shift of ['ShiftLeft', 'ShiftRight']) {
+      const { tick, run, rod } = setUp();
+      const slid = (ticks: number) => {
+        const from = toMm(rod(MIDFIELD, R.y));
+        run(ticks);
+        return from - toMm(rod(MIDFIELD, R.y));
+      };
+      tick(down(shift));
+      expect(slid(48)).toBe(0);
+      tick(down('KeyW'));
+      // 0.1 m/s for 50 ms.
+      expect(slid(TICK_RATE / 20)).toBeCloseTo(5, 1);
+      tick(up(shift));
+      expect(slid(TICK_RATE / 20)).toBeGreaterThan(10);
+      tick(down(shift));
+      run(10);
+      expect(slid(TICK_RATE / 20)).toBeCloseTo(5, 1);
     }
   });
 
-  test('stays up while the key is held, and the newest key wins', () => {
+  test('keeps its angle, and A and D do nothing', () => {
     const { tick, run, rod } = setUp(0, 300);
-    tick(down('KeyA'));
-    run(240);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(-70, 0);
-    tick(down('KeyD'));
-    run(60);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(70, 0);
-    tick(up('KeyD'));
-    run(60);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(-70, 0);
-  });
-
-  test('the mouse takes over a flicked rod, and the rod it leaves does not move', () => {
-    const { tick, run, rod } = setUp(0, 300);
-    tick(down('KeyA'));
-    run(240);
     tick(down('Digit3'));
-    run(240);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(-70, 0);
-    expect(rod(ATTACK, R.angle)).toBe(0);
+    run(20, move(-20));
+    run(ARRIVED);
+    const angle = rod(MIDFIELD, R.angle);
+    tick(down('Digit4'), down('KeyW'), down('KeyD'));
+    run(100);
+    tick(up('KeyD'), down('KeyA'));
+    run(100);
+    expect(angle).toBeLessThan(0);
+    expect(rod(MIDFIELD, R.angle)).toBe(angle);
   });
 
-  test('a flicked rod that is no longer picked still comes back upright', () => {
-    const { tick, run, rod } = setUp(0, 300);
-    tick(down('KeyD'));
-    run(60);
-    tick(down('Digit2'));
-    run(480);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
-    expect(rod(MIDFIELD, R.spin)).toBe(0);
-  });
-
-  /** Ball speed in m/s after a shot with the midfield. */
-  const shot = (windUp: boolean, team: Team = 0) => {
-    const { s, tick, run } = setUp(team, team === 0 ? -48 : 48);
-    if (windUp) tick(down('KeyA'));
-    run(120);
-    tick(down('KeyD'));
-    run(60);
-    return { s, speed: (toMm(s[S.shotSpeed]) * TICK_RATE) / 1000 };
-  };
-
-  test('winding up shoots harder, but never past the limit of a flick', () => {
-    const plain = shot(false).speed;
-    const wound = shot(true).speed;
-    expect(plain).toBeGreaterThan(1.5);
-    expect(wound).toBeGreaterThan(plain);
-    expect(wound).toBeLessThan(4.5);
-  });
-
-  test('a flicked shot repeats exactly', () => {
-    for (const team of [0, 1] as const) {
-      expect(hashState(shot(true, team).s)).toBe(hashState(shot(true, team).s));
-    }
+  test('play with both rods repeats exactly', () => {
+    const play = () => {
+      const { s, tick, run } = setUp(0, -35);
+      tick(down('KeyW'));
+      run(40, move(20, 3));
+      tick(down('ShiftLeft'), up('KeyW'), down('KeyS'));
+      run(200, move(-2));
+      return hashState(s);
+    };
+    expect(play()).toBe(play());
   });
 });
 
