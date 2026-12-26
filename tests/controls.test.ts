@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
-import { MM_PER_COUNT, travelShare } from '../src/client/input/sensitivity.ts';
+import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { DEFAULT_TEAM_COLORS, parseSettings } from '../src/client/settings.ts';
 import {
   createInput,
@@ -102,11 +102,12 @@ describe('picked rod', () => {
   });
 
   test('a fast mouse move keeps sliding until the rod has covered that distance', () => {
-    const { tick, rod } = setUp();
+    const { tick, run, rod } = setUp();
     const before = toMm(rod(ATTACK, R.y));
     tick(move(0, -20));
+    expect(before - toMm(rod(ATTACK, R.y))).toBeLessThan(20 * SLIDE_MM);
+    run(20);
     expect(before - toMm(rod(ATTACK, R.y))).toBeCloseTo(20 * SLIDE_MM, 3);
-    expect(20 * SLIDE_MM).toBeLessThan(SLIDE_MAX);
   });
 
   test('pressing the key of the picked rod again moves nothing', () => {
@@ -178,6 +179,7 @@ describe('changing the pick', () => {
   test('a rod that is no longer picked or previous keeps its angle', () => {
     const { tick, run, rod } = setUp();
     run(20, move(-20));
+    run(60);
     const tilted = rod(ATTACK, R.angle);
     tick(down('Digit2'));
     run(240);
@@ -258,16 +260,22 @@ describe('saved settings', () => {
     }
   });
 
-  test('of earlier versions keep the feel of slow movements where the slider allows', () => {
+  test('of earlier versions keep the feel of the mouse where the slider allows', () => {
     const load = (saved: object) => parseSettings(JSON.stringify(saved)).mouseSensitivity;
     for (const mm of [0.05, 0.1, 0.15, 0.3, 0.45]) {
       for (const saved of [{ sensitivity: mm }, { mouseMm: mm }]) {
-        expect((travelShare(load(saved), 0) * MM_PER_COUNT) / mm).toBeCloseTo(1, 1);
+        expect(mmPerCount(load(saved)) / mm).toBeCloseTo(1, 1);
       }
     }
     expect(load({ sensitivity: 1 })).toBe(1);
     expect(load({ sensitivity: 0 })).toBe(0.5);
     expect(load({ sensitivity: 0.3, mouseSensitivity: 0.7 })).toBe(0.7);
+  });
+
+  test('sensitivity 0.5 is 0.15 mm per count, and 0.25 more doubles it anywhere on the slider', () => {
+    for (const from of [0, 0.25, 0.5, 0.75]) {
+      expect(mmPerCount(from)).toBeCloseTo(0.15 * 2 ** (4 * from - 2), 6);
+    }
   });
 
   test('keep the sensitivity from 0 to 1', () => {

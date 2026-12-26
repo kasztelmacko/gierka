@@ -3,7 +3,7 @@ import { sensitivityFor } from './input/sensitivity.ts';
 
 export interface Settings {
   team: Team;
-  /** How far slow movements go, from 0, precise, to 1, far. Quick ones are always the same. */
+  /** From 0, slow and precise, to 1, fast. */
   mouseSensitivity: number;
   /** Figure colour of each team: two different `TEAM_PALETTE` values. */
   colors: [string, string];

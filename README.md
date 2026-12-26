@@ -29,7 +29,7 @@ rod you picked before along with it. No mouse button is needed.
 | Mouse left / right | Turn the rod |
 | Shift | Move the previous rod too |
 
-The foot goes exactly where the mouse puts it, and the ball leaves at the speed of the
+The foot goes where the mouse puts it, and the ball leaves at the speed of the
 foot. There is no speed boost, no smoothing of quick movements and no softening of light touches. Pushing
 at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics acts:
 
@@ -46,6 +46,10 @@ at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics 
 - The ball has weight and height. An upright kick keeps it low. Scooping a ball that lies
   further ahead lifts it, and a hard scoop can send it over the wall. It bounces off the
   pitch, the rods, the figures, the rails and the crossbar.
+- A row has weight. The foot can speed up by 125 m/s every second and falls behind a quicker
+  hand, then catches up without going faster than the hand did. The hardest shot therefore
+  depends on how far the foot was wound up, about 5 m/s from 5 cm, and not on the DPI of the
+  mouse or the sensitivity. Slowing down is not limited.
 - The ball and the feet go no faster than 10 m/s. A ball that hits the body of a figure
   drops off it, because the rod gives way.
 - The table has the proportions of a real full-size one: a pitch of 1200 by 680 mm, rows
@@ -60,10 +64,8 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The menu has a sensitivity slider from 0 to 1 and ten colours to pick from for each team.
-Sensitivity is for placing the ball: it changes how far the foot goes in slow movements, from
-a third as far at 0 to three times as far at 1. It fades out as the hand gets quicker, and
-from a foot speed of 1.2 m/s on it does nothing, so no setting shoots harder than another.
-A mouse with a higher DPI still moves the foot further, as a browser cannot read the DPI.
+Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
+physics. Every 0.25 more doubles it.
 
 ## How it works
 
@@ -101,8 +103,7 @@ measured in, so a flick is the same on any display and with a 125 Hz or a 1000 H
 A very slow hand sends single counts with pauses in between. Those are spread over up to
 about 20 ms, so the foot pushes the ball evenly instead of knocking it away.
 `input/foot-travel.ts` turns mouse distance into a rod angle so that the ball in front of
-the foot moves by that distance, whatever the lean. `input/sensitivity.ts` applies the
-sensitivity by the speed of the hand.
+the foot moves by that distance, whatever the lean.
 
 **Hashes.** Tests lock the simulation with hashes of finished runs. Raise `PHYSICS_VERSION` when a change alters results.
 
@@ -113,6 +114,6 @@ slide, spin and hold for each rod. The simulation takes a separate slide and spi
 every rod in the same tick, so holding Shift can move two rods together.
 
 Input addresses rods rather than players, so up to four players can each send the
-commands of the rods they own. The state is small (69 integers), cheap to copy and
+commands of the rods they own. The state is small (93 integers), cheap to copy and
 hashable, which is what a server-authoritative game with rollback needs. None of
 the networking exists yet.

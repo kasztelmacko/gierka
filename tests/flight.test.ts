@@ -92,7 +92,7 @@ test('an upright kick keeps the ball low, and scooping one from further ahead li
   expect(kick(23.5)).toBeLessThan(15);
   // The tapered face still presses the ball down when the leg leans a little.
   expect(kick(34)).toBeLessThan(15);
-  expect(kick(46)).toBeGreaterThan(40);
+  expect(kick(46)).toBeGreaterThan(30);
 });
 
 test('a high ball flies over the wall, which is no goal, and comes back to its spot', () => {

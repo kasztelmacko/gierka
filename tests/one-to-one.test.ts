@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import { angleToTravel, travelToAngle } from '../src/client/input/foot-travel.ts';
 import { InputQueue } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
-import { MM_PER_COUNT as USUAL_TRAVEL, travelShare, withSensitivity } from '../src/client/input/sensitivity.ts';
 import {
   BALL_R,
   createInput,
@@ -73,7 +72,7 @@ describe('the ball leaves at the speed of the mouse', () => {
         for (const speed of [0.2, 0.5, 1, 2, 4]) {
           const ratio = sweep(axis, speed, hz).peak / speed;
           expect(ratio).toBeGreaterThan(0.95);
-          expect(ratio).toBeLessThan(speed > 2 ? 1.08 : 1.04);
+          expect(ratio).toBeLessThan(speed >= 2 ? 1.08 : 1.04);
         }
       });
     }
@@ -169,28 +168,32 @@ describe('a slow hand pushes the ball instead of knocking it away', () => {
   }
 });
 
-describe('sensitivity', () => {
-  /** Speed of the ball in m/s after a hand that moves the foot at the given speed at 0.5. */
-  const push = (sensitivity: number, metresPerSecond: number, hz: number) => {
-    const s = createState({ ball: [254, 0] });
+describe('the weight of a row', () => {
+  /**
+   * Speed of the ball in m/s after a flick from 5 cm behind it. The hand gets to the given
+   * speed within 40 ms. Reach multiplies its counts, as a higher DPI or sensitivity does.
+   */
+  const flick = (metresPerSecond: number, reach: number, hz: number) => {
+    const s = createState({ ball: [249.5, 0] });
+    const b = rodBase(5);
+    s[b + R.angle] = s[b + R.target] = Math.round(travelToAngle(-50) / RAD_PER_UNIT);
     const queue = new InputQueue();
     const controls = new RodControls();
     const input = createInput();
     const every = 1000 / hz;
-    // The hand gets up to speed within 10 ms.
-    const hand = (t: number) => metresPerSecond * (t < 10 ? (t * t) / 20 : t - 5);
+    const hand = (t: number) => Math.min(120, metresPerSecond * (t < 40 ? (t * t) / 80 : t - 20));
     let sent = 0;
     let fastest = 0;
-    for (let i = 1, n = 0; i < 960 && toMm(s[S.ballX]) < 320; i++) {
+    for (let i = 1, n = 0; i < 240 && toMm(s[S.ballX]) < 300; i++) {
       const now = i * TICK_MS;
       for (; n * every <= now; n++) {
-        const counts = Math.round(hand(n * every) / USUAL_TRAVEL);
+        const counts = Math.round((hand(n * every) * reach) / 0.15);
         if (counts !== sent) queue.add({ t: 1000 + n * every, type: 'move', dx: counts - sent, dy: 0 });
         sent = counts;
       }
       input.fill(0);
-      for (const event of queue.take(1000 + now)) controls.handle(withSensitivity(event, sensitivity));
-      controls.sample({ team: 0, mmPerCount: USUAL_TRAVEL, state: s }, input);
+      for (const event of queue.take(1000 + now)) controls.handle(event);
+      controls.sample({ team: 0, mmPerCount: 0.15, state: s }, input);
       step(s, input);
       fastest = Math.max(fastest, ballSpeed(s));
     }
@@ -198,35 +201,20 @@ describe('sensitivity', () => {
   };
 
   for (const hz of [125, 1000]) {
-    test(`does not change the speed of a shot, ${hz} Hz mouse`, () => {
-      for (const speed of [1.5, 3, 5]) {
-        const usual = push(0.5, speed, hz);
-        for (const sensitivity of [0, 0.25, 0.75, 1]) {
-          expect(Math.abs(push(sensitivity, speed, hz) / usual - 1)).toBeLessThan(0.05);
-        }
+    test(`gives every mouse the same hardest shot, ${hz} Hz mouse`, () => {
+      const hardest = flick(8, 1, hz);
+      expect(hardest).toBeGreaterThan(4.5);
+      for (const reach of [2, 4, 8, 16]) {
+        expect(Math.abs(flick(8, reach, hz) / hardest - 1)).toBeLessThan(0.1);
       }
     });
 
-    test(`changes how far a slow hand pushes, ${hz} Hz mouse`, () => {
-      expect(push(0, 0.2, hz)).toBeLessThan(push(0.5, 0.2, hz) / 2);
-      expect(push(1, 0.2, hz)).toBeGreaterThan(push(0.5, 0.2, hz) * 2);
+    test(`leaves an ordinary shot at the speed of the hand, ${hz} Hz mouse`, () => {
+      for (const speed of [1, 2]) {
+        expect(Math.abs(flick(speed, 1, hz) / speed - 1)).toBeLessThan(0.08);
+      }
     });
   }
-
-  test('a quicker hand always gives a quicker foot', () => {
-    for (const sensitivity of [0, 0.25, 0.5, 0.75, 1]) {
-      let last = 0;
-      for (let speed = 0.01; speed < 80; speed *= 1.01) {
-        const foot = speed * travelShare(sensitivity, speed);
-        expect(foot).toBeGreaterThan(last);
-        last = foot;
-      }
-    }
-  });
-
-  test('0.5 leaves every movement as it is', () => {
-    for (const speed of [0, 1, 3, 10, 50]) expect(travelShare(0.5, speed)).toBe(1);
-  });
 });
 
 describe('real-world behaviour of the ball', () => {

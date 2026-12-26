@@ -128,10 +128,10 @@ test('slow and fast side hits both send the ball away', () => {
   expect(figureGap(slow)).toBeGreaterThan(1);
 
   const fast = createState({ ball: [225, 20], rods: { 5: 0 } });
-  for (let i = 0; i < 4; i++) step(fast, holdRod(5, 0, Math.round(0.35 * SLIDE_INPUT_ONE)));
+  for (let i = 0; i < 12; i++) step(fast, holdRod(5, 0, Math.round(0.35 * SLIDE_INPUT_ONE)));
   expect(ballY(fast)).toBeGreaterThan(22);
   expect(toMm(fast[S.ballVY])).toBeGreaterThan(0);
-  for (let i = 0; i < 4; i++) step(fast, holdRod(5, 0));
+  for (let i = 0; i < 16; i++) step(fast, holdRod(5, 0));
   expect(figureGap(fast)).toBeGreaterThan(1);
 });
 

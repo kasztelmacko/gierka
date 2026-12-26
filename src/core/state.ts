@@ -44,7 +44,21 @@ export const S = {
   rods: 21,
 } as const;
 
-export const R = { y: 0, vy: 1, angle: 2, target: 3, spin: 4, held: 5, size: 6 } as const;
+export const R = {
+  y: 0,
+  vy: 1,
+  angle: 2,
+  /** Where the hand has turned the rod to. A held rod follows as fast as its weight allows. */
+  target: 3,
+  spin: 4,
+  held: 5,
+  /** Where the hand has slid the rod to. */
+  slideTarget: 6,
+  /** Top speeds of the hand, at the ball, since the rod last caught up. The rod does not exceed them. */
+  spinReach: 7,
+  slideReach: 8,
+  size: 9,
+} as const;
 
 export const STATE_SIZE = S.rods + ROD_COUNT * R.size;
 
@@ -69,7 +83,8 @@ export function createState(layout: Layout): SimState {
   s[S.shotRod] = -1;
   for (const [rod, y] of Object.entries(layout.rods ?? {})) {
     const { travel } = RODS[Number(rod)];
-    s[rodBase(Number(rod)) + R.y] = toUnits(clamp(y, -travel, travel));
+    const b = rodBase(Number(rod));
+    s[b + R.y] = s[b + R.slideTarget] = toUnits(clamp(y, -travel, travel));
   }
   return s;
 }

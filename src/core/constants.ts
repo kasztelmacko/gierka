@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 36;
+export const PHYSICS_VERSION = 37;
 
 /**
  * Within a tick a rod turns at an even rate while the arc of the leg speeds the ball up, so
@@ -196,6 +196,14 @@ export const FIGURE_INERTIA = FIGURE_MASS * 42 * 42;
 export const FREE_SLIDE_FRICTION = perTick2(1000);
 export const FREE_SPIN_FRICTION = perTick2(12);
 export const FREE_DRAG = 2 / TICK_RATE;
+
+/**
+ * The weight of a row in the hand: how quickly a held foot can speed up, 125 m/s^2. A mouse
+ * with a high DPI looks the same as a fast hand, so without this it would shoot harder. With
+ * it, the hardest shot depends on how far the foot was wound up: about 5 m/s from 5 cm.
+ * Slowing down and stopping are not limited, so the foot never runs past the hand.
+ */
+export const HAND_ACCEL = perTick2(125_000);
 
 /** How far a hand can wind a row up against a ball it has trapped, in mm at the sole. */
 export const PRESS_TRAVEL = 1;

@@ -9,7 +9,7 @@ import {
 } from '../core/index.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
-import { MM_PER_COUNT, withSensitivity } from './input/sensitivity.ts';
+import { mmPerCount } from './input/sensitivity.ts';
 import type { Settings } from './settings.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -102,13 +102,11 @@ export class Game {
   }
 
   private sampleControls(until: number): void {
-    for (const event of this.queue.take(until)) {
-      this.controls.handle(withSensitivity(event, this.settings.mouseSensitivity));
-    }
+    for (const event of this.queue.take(until)) this.controls.handle(event);
     this.controls.sample(
       {
         team: this.settings.team,
-        mmPerCount: MM_PER_COUNT,
+        mmPerCount: mmPerCount(this.settings.mouseSensitivity),
         state: this.state,
       },
       this.input,

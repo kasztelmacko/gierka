@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   BALL_MAX_SPEED,
+  BALL_ARM,
   BALL_R,
   createInput,
   createState,
@@ -10,6 +11,7 @@ import {
   GOAL_PAUSE_TICKS,
   MAX_SCORE,
   I,
+  HAND_ACCEL,
   LEG_LENGTH,
   RAD_PER_UNIT,
   R,
@@ -192,7 +194,7 @@ describe('ball and figures', () => {
     for (let mm = 24; mm <= 60; mm++) {
       const s = createState({ ball: [225 + mm, 0] });
       for (let i = 0; i < 40; i++) step(s, holdRod(5, -300));
-      for (let i = 0; i < 8; i++) step(s, holdRod(5, 30000));
+      for (let i = 0; i < 24; i++) step(s, holdRod(5, 30000));
       expect(ballX(s) - 225).toBeGreaterThan(mm);
       expect(s[S.shotCount]).toBeGreaterThan(0);
     }
@@ -248,9 +250,9 @@ describe('ball and figures', () => {
     expect(s[rodBase(5) + R.angle] - start).toBeGreaterThan(2 ** 24);
   });
 
-  test('a harder flick shoots harder', () => {
+  test('a harder flick shoots harder, up to what the weight of the row allows', () => {
     let last = 0;
-    for (const spin of [1200, 1800, 2700, 4000]) {
+    for (const spin of [600, 900, 1200, 1500]) {
       const s = createState(PRACTICE_LAYOUTS[0](0));
       for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
       for (let i = 0; i < 100; i++) step(s, holdRod(5, spin));
@@ -336,7 +338,7 @@ describe('ball and figures', () => {
   test('a corner hit sends the ball toward that corner', () => {
     const s = createState({ ball: [248, 16], rods: { 5: 0 } });
     for (let i = 0; i < 6; i++) step(s, holdRod(5, -200));
-    for (let i = 0; i < 10; i++) step(s, holdRod(5, 1800));
+    for (let i = 0; i < 24; i++) step(s, holdRod(5, 1800));
     expect(s[S.shotCount]).toBeGreaterThan(0);
     expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(0.2);
     expect(figureGap(s)).toBeGreaterThan(1);
@@ -411,15 +413,45 @@ describe('ball and figures', () => {
     expect(toMm(s[rodBase(5) + R.y])).toBeLessThan(RODS[5].travel);
   });
 
-  test('a rod slides at the speed it is asked for and stops at once', () => {
+  test('a row speeds up only as its weight allows, ends where the hand is, and stops at once', () => {
     const s = createState({ ball: [0, 300] });
-    step(s, holdRod(5, 0, SLIDE_INPUT_ONE));
-    expect(toMm(s[rodBase(5) + R.vy])).toBeCloseTo(SLIDE_MAX, 4);
-    const before = toMm(s[rodBase(5) + R.y]);
-    step(s, holdRod(5, 0, Math.round(0.12 * SLIDE_INPUT_ONE)));
-    expect(toMm(s[rodBase(5) + R.y]) - before).toBeCloseTo(SLIDE_MAX * 0.12, 3);
-    step(s, holdRod(5));
-    expect(s[rodBase(5) + R.vy]).toBe(0);
+    const y = () => toMm(s[rodBase(5) + R.y]);
+    const travel = () => s[rodBase(5) + R.angle] * RAD_PER_UNIT * BALL_ARM;
+    // The hand slides 40 mm and turns the foot by about 40 mm, both in two ticks.
+    const slide = 20 / SLIDE_MAX;
+    const spin = Math.round(20 / BALL_ARM / RAD_PER_UNIT / SPIN_INPUT_SHIFT);
+    const [endY, endTravel] = [40, 2 * spin * SPIN_INPUT_SHIFT * RAD_PER_UNIT * BALL_ARM];
+    let speeds = [0, 0];
+    let top = 0;
+    for (let i = 0; i < 30; i++) {
+      const before = [y(), travel()];
+      step(s, i < 2 ? holdRod(5, spin, Math.round(slide * SLIDE_INPUT_ONE)) : holdRod(5));
+      const now = [y() - before[0], travel() - before[1]];
+      now.forEach((v, k) => {
+        expect(v).toBeGreaterThanOrEqual(0);
+        // Turning is weighed by how far it moves the ball, which this distance only comes close to.
+        expect(v - speeds[k]).toBeLessThan(k === 0 ? HAND_ACCEL + 1e-3 : HAND_ACCEL * 1.15);
+        top = Math.max(top, v);
+      });
+      speeds = now;
+    }
+    expect(y()).toBeCloseTo(endY, 2);
+    expect(travel()).toBeCloseTo(endTravel, 2);
+    expect(top).toBeGreaterThan(0.85 * Math.sqrt(2 * HAND_ACCEL * 40));
+    expect(speeds).toEqual([0, 0]);
+  });
+
+  test('a row that lags behind catches up no faster than the hand moved', () => {
+    const s = createState({ ball: [0, 300] });
+    // The hand slides at 2 m/s from one tick to the next, for 60 ms.
+    const hand = 2000 / TICK_RATE;
+    const slide = Math.round((hand / SLIDE_MAX) * SLIDE_INPUT_ONE);
+    const ticks = Math.round(0.06 * TICK_RATE);
+    for (let i = 0; i < 2 * ticks; i++) {
+      step(s, holdRod(5, 0, i < ticks ? slide : 0));
+      expect(toMm(s[rodBase(5) + R.vy])).toBeLessThan(hand + 1e-3);
+    }
+    expect(toMm(s[rodBase(5) + R.y])).toBeCloseTo(hand * ticks, 1);
   });
 
   test('wild play keeps the ball out of the table and the figures', () => {

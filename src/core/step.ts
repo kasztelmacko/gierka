@@ -23,6 +23,7 @@ import {
   GOAL_HALF_Y,
   GOAL_PAUSE_TICKS,
   GRAVITY,
+  HAND_ACCEL,
   JAM_SPEED,
   LEG_LENGTH,
   MAX_SCORE,
@@ -66,6 +67,7 @@ import {
   SOLIDS,
   solidContact,
 } from './collision.ts';
+import { pushPerRadian } from './foot-front.ts';
 import { I, type TickInput } from './input.ts';
 import { clamp, cos, round, sin, sqrt } from './math.ts';
 import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
@@ -100,6 +102,8 @@ const poseA = new Float64Array(ROD_COUNT);
 const moveY = new Float64Array(ROD_COUNT);
 const moveA = new Float64Array(ROD_COUNT);
 const heldRod = new Uint8Array(ROD_COUNT);
+/** Rods whose slide the ball stopped in this tick. */
+const slideStopped = new Uint8Array(ROD_COUNT);
 
 /** Speed left after one tick of constant plus speed-dependent friction. */
 function brake(v: number, constant: number): number {
@@ -107,9 +111,32 @@ function brake(v: number, constant: number): number {
   return v < 0 ? -slower : slower;
 }
 
+const ACCEL = HAND_ACCEL * POS_ONE;
 /**
- * A held rod goes exactly where the mouse puts it. A rod nobody holds keeps its
- * momentum and is slowed only by its bearings.
+ * Distance the foot moves the ball for each unit of turn, in position units. Measured like
+ * this, turning is as heavy as sliding.
+ */
+const pushPerUnit = (angle: number) => pushPerRadian(angle * RAD_PER_UNIT) * RAD_PER_UNIT * POS_ONE;
+
+/**
+ * Fastest speed of the hand since the rod last caught up with it. The rod catches up at no
+ * more than this, so that a ball never leaves faster than the hand has moved.
+ */
+function handReach(reach: number, behind: number, asked: number): number {
+  const catchingUp = behind !== 0 && behind > 0 === asked >= 0;
+  return catchingUp || asked === 0 ? Math.max(reach, Math.abs(asked)) : Math.abs(asked);
+}
+
+/** Speed of a held rod that is this far from where the hand has put it. */
+function follow(distance: number, speed: number, reach: number): number {
+  const along = Math.max(0, distance < 0 ? -speed : speed);
+  const size = Math.min(Math.abs(distance), reach, along + ACCEL);
+  return round(distance < 0 ? -size : size);
+}
+
+/**
+ * A held rod goes where the mouse puts it, as fast as its weight allows. A rod nobody
+ * holds keeps its momentum and is slowed only by its bearings.
  */
 function moveRods(s: SimState, input: TickInput): void {
   for (let rod = 0; rod < ROD_COUNT; rod++) {
@@ -123,8 +150,16 @@ function moveRods(s: SimState, input: TickInput): void {
     let target = s[b + R.target];
     let spin: number;
     if (held) {
-      target += input[c + I.spin] * SPIN_INPUT_SHIFT;
-      spin = clamp(target - angle, -ROD_MAX_SPIN, ROD_MAX_SPIN);
+      const asked = input[c + I.spin] * SPIN_INPUT_SHIFT;
+      const hand = round(asked * pushPerUnit(target + asked / 2));
+      const reach = handReach(s[b + R.spinReach], target - angle, hand);
+      s[b + R.spinReach] = Math.min(reach, SLIDE_MAX * POS_ONE);
+      target += asked;
+      const per = pushPerUnit(angle);
+      const gap = target - angle;
+      const turn = follow(gap * per, s[b + R.spin] * per, s[b + R.spinReach]) / per;
+      // Lands exactly where the hand is, without a rounding remainder.
+      spin = clamp(Math.abs(gap - turn) * per < 1 ? gap : round(turn), -ROD_MAX_SPIN, ROD_MAX_SPIN);
     } else {
       spin = round(brake(s[b + R.spin], FREE_SPIN_FRICTION / RAD_PER_UNIT));
       target = angle + spin;
@@ -142,9 +177,19 @@ function moveRods(s: SimState, input: TickInput): void {
 
     const y = toMm(s[b + R.y]);
     const { travel } = RODS[rod];
-    const vy = held
-      ? (slide / SLIDE_INPUT_ONE) * SLIDE_MAX
-      : brake(toMm(s[b + R.vy]), FREE_SLIDE_FRICTION);
+    slideStopped[rod] = 0;
+    let vy: number;
+    if (held) {
+      const from = s[b + R.y];
+      const asked = toUnits((slide / SLIDE_INPUT_ONE) * SLIDE_MAX);
+      const reach = handReach(s[b + R.slideReach], s[b + R.slideTarget] - from, asked);
+      s[b + R.slideReach] = reach;
+      const end = toUnits(travel);
+      s[b + R.slideTarget] = clamp(s[b + R.slideTarget] + asked, -end, end);
+      vy = toMm(follow(s[b + R.slideTarget] - from, s[b + R.vy], reach));
+    } else {
+      vy = brake(toMm(s[b + R.vy]), FREE_SLIDE_FRICTION);
+    }
     poseY[rod] = y;
     moveY[rod] = clamp(y + vy, -travel, travel) - y;
     s[b + R.held] = held ? 1 : 0;
@@ -158,6 +203,8 @@ function storeRods(s: SimState): void {
     const { travel } = RODS[rod];
     const y = clamp(poseY[rod] + moveY[rod], -travel, travel);
     s[b + R.y] = toUnits(y);
+    // Sliding that the ball prevents is lost, and a free rod is picked up where it is.
+    if (slideStopped[rod] !== 0 || heldRod[rod] === 0) s[b + R.slideTarget] = s[b + R.y];
     s[b + R.vy] = y === travel || y === -travel ? 0 : toUnits(moveY[rod]);
     let angle = round((poseA[rod] + moveA[rod]) / RAD_PER_UNIT);
     if (angle > ROD_MAX_ANGLE || angle < -ROD_MAX_ANGLE) {
@@ -410,6 +457,7 @@ function stopJammedRods(s: SimState, t: number): boolean {
     const lifted = onTop && slide > 0 && Math.abs(lever) > LEG_LENGTH / 4;
     if (lifted) setMotion(c.rod, moveY[c.rod], -slide / lever, t);
     else setMotion(c.rod, stopSlide ? 0 : moveY[c.rod], stopTurn ? 0 : moveA[c.rod], t);
+    if (stopSlide && !lifted) slideStopped[c.rod] = 1;
     if (stopTurn || lifted) {
       // The turn the mouse asks for and the ball prevents is the hand pressing on it.
       const b = rodBase(c.rod);

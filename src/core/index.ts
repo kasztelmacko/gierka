@@ -4,3 +4,4 @@ export * from './input.ts';
 export * from './start.ts';
 export * from './state.ts';
 export { step } from './step.ts';
+export * from './foot-front.ts';
