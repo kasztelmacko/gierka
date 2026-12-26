@@ -5,6 +5,14 @@ export type InputEvent =
 
 /** A longer silence means the mouse stood still, not that it reports this slowly. */
 const MAX_INTERVAL_MS = 20;
+/**
+ * A slow hand moves the mouse by single counts with pauses in between. The foot would jerk
+ * by one count at a time and knock the ball away instead of pushing it. So a movement is
+ * spread over at least the time the hand needs for this many counts. The foot then stays
+ * about half of them behind the hand, a fraction of a millimetre, and fast moves are not
+ * affected.
+ */
+const SMOOTH_COUNTS = 4;
 
 interface Queued {
   event: InputEvent;
@@ -21,8 +29,8 @@ interface Queued {
  * A mouse sample is the distance covered since the one before it. Handing it over
  * all at once would make the foot stop and jump, at twice the hand's speed with a
  * 125 Hz mouse, and the ball would leave at the speed of the jump. Each sample is
- * therefore played back over the time it was measured in, which starts it at most
- * one sample interval late and changes neither its distance nor its speed.
+ * therefore played back over the time it was measured in, or longer when it is only a
+ * count or so. That changes neither its distance nor the speed of a steady hand.
  */
 export class InputQueue {
   private events: Queued[] = [];
@@ -30,6 +38,8 @@ export class InputQueue {
   private lastMove = -Infinity;
   /** The mouse's own reporting time, from the closest recent samples. */
   private period = 8;
+  /** Recent time per count, in ms. */
+  private pace = MAX_INTERVAL_MS;
 
   add(event: InputEvent): void {
     // Keeps delivery order even if a browser reports a slightly older time.
@@ -40,9 +50,22 @@ export class InputQueue {
       const steady = since > 0 && since <= MAX_INTERVAL_MS;
       if (steady) this.period = Math.min(since, this.period * 1.05);
       this.lastMove = t;
-      end = t + (steady ? since : this.period);
+      const own = steady ? since : this.period;
+      end = t + Math.max(own, this.smoothing(event, since));
     }
     this.events.push({ event: { ...event, t }, end });
+  }
+
+  /** How long a movement of few counts is spread, in whole reporting times so that samples overlap evenly. */
+  private smoothing({ dx, dy }: { dx: number; dy: number }, since: number): number {
+    const counts = Math.max(Math.abs(dx), Math.abs(dy));
+    if (counts === 0) return 0;
+    const pace = Math.min(since, MAX_INTERVAL_MS) / counts;
+    // Averaged, because single counts come unevenly, but quick to follow a hand that speeds up.
+    this.pace = Math.min(this.pace + (pace - this.pace) / 4, 2 * pace);
+    if (counts >= SMOOTH_COUNTS) return 0;
+    const reports = Math.ceil(Math.min(SMOOTH_COUNTS * this.pace, MAX_INTERVAL_MS) / this.period - 0.01);
+    return reports > 1 ? reports * this.period : 0;
   }
 
   addMove(event: PointerEvent): void {

@@ -21,7 +21,7 @@ import {
   WALL_BOUNCE,
 } from '../src/core/index.ts';
 import { createContact } from '../src/core/collision.ts';
-import { holdRod, legContact, random, STEPS } from './helpers.ts';
+import { figureGap, holdRod, legContact, random, STEPS } from './helpers.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
 const MM_PER_COUNT = 0.1;
@@ -126,6 +126,46 @@ test('a mouse sample is played back over the time it was measured in', () => {
   for (const step of steps) expect(step).toBeCloseTo(2, 6);
   expect(x).toBeCloseTo(40, 6);
   expect(y).toBeCloseTo(-20, 6);
+});
+
+describe('a slow hand pushes the ball instead of knocking it away', () => {
+  for (const hz of [125, 1000]) {
+    for (const mmPerSecond of [3, 6, 10, 20]) {
+      test(`${mmPerSecond} mm/s, ${hz} Hz mouse`, () => {
+        const s = createState({ ball: [248.7, 0], rods: { 7: 80 } });
+        const queue = new InputQueue();
+        const controls = new RodControls();
+        const input = createInput();
+        const next = random(5);
+        const mm = 0.15;
+        const every = 1000 / hz;
+        // A quick movement before, so that the queue knows how often this mouse reports.
+        for (let i = -90; i < -10; i++) queue.add({ t: i * every, type: 'move', dx: i % 2 === 0 ? 5 : -5, dy: 0 });
+        queue.clear();
+        // Single counts at slightly uneven times, seen at the mouse's next report.
+        const moves = new Map<number, number>();
+        for (let t = 0; t < 1500; ) {
+          t += (mm / mmPerSecond) * 1000 * (0.75 + next() * 0.5);
+          const report = Math.ceil(t / every) * every;
+          moves.set(report, (moves.get(report) ?? 0) + 1);
+        }
+        const waiting = [...moves];
+        for (let i = 1; i * TICK_MS < 1500; i++) {
+          while (waiting.length > 0 && waiting[0][0] <= i * TICK_MS) {
+            const [t, dx] = waiting.shift()!;
+            queue.add({ t, type: 'move', dx, dy: 0 });
+          }
+          input.fill(0);
+          for (const event of queue.take(i * TICK_MS)) controls.handle(event);
+          controls.sample({ team: 0, mmPerCount: mm, state: s }, input);
+          step(s, input);
+          expect(figureGap(s, 5)).toBeLessThan(0.6);
+          expect(ballSpeed(s) * 1000).toBeLessThan(mmPerSecond + 15);
+        }
+        expect(toMm(s[S.ballX])).toBeGreaterThan(251);
+      });
+    }
+  }
 });
 
 describe('real-world behaviour of the ball', () => {
