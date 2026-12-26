@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 32;
+export const PHYSICS_VERSION = 33;
 
 export const TICK_RATE = 240;
 
@@ -60,6 +60,10 @@ export const SCORE_GAP = 3;
 export const SCORE_X = FIELD_HALF_X + GOAL_DEPTH + 26;
 export const SCORE_HEIGHT = RAIL_TOP + 24;
 export const SCORE_SPAN = 10 * SCORE_CUBE + 9 * SCORE_GAP + 70;
+/** A post on the table holds either end of the stick the cubes slide on. */
+export const SCORE_POST = 10;
+export const SCORE_POST_Y = SCORE_SPAN / 2 + SCORE_GAP + SCORE_POST / 2;
+export const SCORE_POST_TOP = SCORE_HEIGHT + 8;
 
 export type Team = 0 | 1;
 export const team_1: Team = 0;

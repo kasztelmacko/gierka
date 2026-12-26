@@ -14,6 +14,8 @@ import {
   RODS,
   rodBase,
   S,
+  SCORE_POST_Y,
+  SCORE_X,
   type SimState,
   step,
   STRANDED_TICKS,
@@ -108,6 +110,16 @@ test('a ball that comes to lie on the rail is out of play', () => {
   expect(until(s, () => s[S.goalTimer] > 0)).toBe(true);
   expect(s[S.tick]).toBeGreaterThan(STRANDED_TICKS);
   expect(s[S.score_team_1]).toBe(0);
+});
+
+test('a ball flying over a goal end bounces off the posts of the scoreboard', () => {
+  for (const end of [1, -1]) {
+    for (const side of [1, -1]) {
+      const s = launch([end * (SCORE_X - 60), side * SCORE_POST_Y, RAIL_TOP + 3], [end * 10, 0, 0]);
+      expect(until(s, () => s[S.ballVX] * end < 0)).toBe(true);
+      expect(ballX(s) * end).toBeLessThan(SCORE_X);
+    }
+  }
 });
 
 test('a ball under the bar is a goal, on the bar it comes back, and over it there is none', () => {

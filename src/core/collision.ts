@@ -20,6 +20,9 @@ import {
   SCORE_CUBE,
   SCORE_GAP,
   SCORE_HEIGHT,
+  SCORE_POST,
+  SCORE_POST_TOP,
+  SCORE_POST_Y,
   SCORE_SPAN,
   SCORE_X,
   TABLE_BOTTOM,
@@ -206,6 +209,10 @@ const TABLE: readonly Solid[] = [1, -1].flatMap((side) => [
   // The crossbar is hard, the net behind it is not.
   block(side * (FIELD_HALF_X - BAR_THICKNESS / 2), side * (FIELD_HALF_X + BAR_THICKNESS / 2), -GOAL_HALF_Y, GOAL_HALF_Y, BAR_BOTTOM, BAR_BOTTOM + BAR_THICKNESS, WALL_BOUNCE),
   block(side * (FIELD_HALF_X + BAR_THICKNESS / 2), side * BACK_X, -GOAL_HALF_Y, GOAL_HALF_Y, BAR_BOTTOM, BAR_BOTTOM + BAR_THICKNESS, NET_BOUNCE),
+  // The posts that hold the scoreboard stick.
+  ...[1, -1].map((s) =>
+    block(side * SCORE_X - SCORE_POST / 2, side * SCORE_X + SCORE_POST / 2, s * SCORE_POST_Y - SCORE_POST / 2, s * SCORE_POST_Y + SCORE_POST / 2, RAIL_TOP, SCORE_POST_TOP, WALL_BOUNCE),
+  ),
 ]);
 
 /** Everything solid: the table, then the scored and unused cubes behind either goal. */

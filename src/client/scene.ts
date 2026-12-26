@@ -32,6 +32,9 @@ import {
   SCORE_CUBE,
   SCORE_GAP,
   SCORE_HEIGHT,
+  SCORE_POST,
+  SCORE_POST_TOP,
+  SCORE_POST_Y,
   SCORE_SPAN,
   SCORE_X,
   type SimState,
@@ -60,6 +63,8 @@ const PICKED_COLOR = 0xffa526;
 const PREVIOUS_COLOR = 0x35c6ff;
 const ENEMY_HELD_COLOR = 0xff4d8d;
 const BAR_COLOR = 0xc9ced4;
+/** The same for both goals, whatever the teams wear. */
+const GOAL_FLOOR_COLOR = 0x1b1d20;
 const SCORE_EDGE = 2.6;
 const SCORE_UNUSED = 0x4a4f55;
 const SCORE_SLIDE_MS = 280;
@@ -216,7 +221,6 @@ export class TableScene {
   private readonly rods: RodView[] = [];
   private readonly ball: THREE.Mesh;
   private readonly labels = new Map<string, THREE.Texture>();
-  private readonly goalFloors: THREE.MeshStandardMaterial[] = [];
   private readonly scoreCubes: ScoreCube[] = [];
   private readonly scoreShown = [0, 0];
   private readonly scoreSlide = [1, 1];
@@ -299,10 +303,10 @@ export class TableScene {
       }
       const back = box(endWidth - GOAL_DEPTH, railH, GOAL_HALF_Y * 2, frame);
       add(back, side * (FIELD_HALF_X + GOAL_DEPTH + (endWidth - GOAL_DEPTH) / 2), railY, 0);
-      // The goal floor in the colour of the team that defends it.
-      const floorMaterial = standard(side < 0 ? 0x3a3d42 : 0x4f9a1c, 0.9);
-      this.goalFloors[side < 0 ? 0 : 1] = floorMaterial;
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_HALF_Y * 2), floorMaterial);
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_HALF_Y * 2),
+        standard(GOAL_FLOOR_COLOR, 0.9),
+      );
       floor.rotation.x = -Math.PI / 2;
       add(floor, side * (FIELD_HALF_X + GOAL_DEPTH / 2), 0.5, 0);
       const white = standard(0xf2f4f1, 0.4);
@@ -329,7 +333,8 @@ export class TableScene {
   private addScoreboard(): void {
     const geometry = new RoundedBoxGeometry(SCORE_CUBE, SCORE_CUBE, SCORE_CUBE, 3, SCORE_EDGE);
     const rodMaterial = standard(0xc9ced4, 0.25, 0.75);
-    const rodLength = SCORE_SPAN + 24;
+    const rodLength = SCORE_POST_Y * 2;
+    const postHeight = SCORE_POST_TOP - RAIL_TOP;
     for (const team of [team_1, team_2] as const) {
       const x = (team === team_1 ? -1 : 1) * SCORE_X;
       const rod = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, rodLength, 12), rodMaterial);
@@ -337,6 +342,11 @@ export class TableScene {
       rod.position.set(x, SCORE_HEIGHT, 0);
       rod.castShadow = true;
       this.scene.add(rod);
+      for (const side of [1, -1]) {
+        const post = box(SCORE_POST, postHeight, SCORE_POST, rodMaterial);
+        post.position.set(x, RAIL_TOP + postHeight / 2, side * SCORE_POST_Y);
+        this.scene.add(post);
+      }
       for (let index = 0; index < MAX_SCORE; index++) {
         const material = standard(SCORE_UNUSED, 0.45);
         const mesh = new THREE.Mesh(geometry, material);
@@ -490,7 +500,7 @@ export class TableScene {
     this.resize();
   }
 
-  /** Recolours figures, grips, trim and goal floors from the two team colours. */
+  /** Recolours figures, grips, trim and score cubes from the two team colours. */
   setTeamColors(colors: readonly [string, string]): void {
     this.colors = [colors[0], colors[1]];
     for (const view of this.rods) {
@@ -500,9 +510,6 @@ export class TableScene {
       const trim = luminance(hex) < 0.45 ? mixHex(hex, 0xffffff, 0.82) : mixHex(hex, 0x000000, 0.72);
       for (const material of view.trims) material.color.setHex(trim);
     }
-    this.goalFloors.forEach((material, team) => {
-      material.color.setHex(mixHex(this.colors[team]!, 0x1a1d22, 0.35));
-    });
     this.placeScoreCubes();
   }
 
