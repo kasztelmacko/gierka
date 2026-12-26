@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
-import { DEFAULT_TEAM_COLORS, mmPerCount, parseSettings } from '../src/client/settings.ts';
+import { MM_PER_COUNT, travelShare } from '../src/client/input/sensitivity.ts';
+import { DEFAULT_TEAM_COLORS, parseSettings } from '../src/client/settings.ts';
 import {
   createInput,
   createState,
@@ -257,29 +258,21 @@ describe('saved settings', () => {
     }
   });
 
-  test('of earlier versions keep the feel of the mouse', () => {
+  test('of earlier versions keep the feel of slow movements where the slider allows', () => {
     const load = (saved: object) => parseSettings(JSON.stringify(saved)).mouseSensitivity;
-    // Foot travel per count, then cm of an 800 DPI mouse per cm of foot travel.
-    for (const mm of [0.05, 0.15, 0.3, 1]) {
-      for (const saved of [{ sensitivity: mm }, { mouseMm: mm }, { mouseRatio: 25.4 / 800 / mm }]) {
-        expect(mmPerCount(load(saved)) / mm).toBeCloseTo(1, 1);
+    for (const mm of [0.05, 0.1, 0.15, 0.3, 0.45]) {
+      for (const saved of [{ sensitivity: mm }, { mouseMm: mm }]) {
+        expect((travelShare(load(saved), 0) * MM_PER_COUNT) / mm).toBeCloseTo(1, 1);
       }
     }
+    expect(load({ sensitivity: 1 })).toBe(1);
     expect(load({ sensitivity: 0 })).toBe(0.5);
-    expect(load({ mouseRatio: 0 })).toBe(0.5);
-    expect(load({ sensitivity: 0.15, mouseRatio: 1, mouseSensitivity: 0.7 })).toBe(0.7);
+    expect(load({ sensitivity: 0.3, mouseSensitivity: 0.7 })).toBe(0.7);
   });
 
   test('keep the sensitivity from 0 to 1', () => {
     expect(parseSettings('{"mouseSensitivity":99}').mouseSensitivity).toBe(1);
     expect(parseSettings('{"mouseSensitivity":-1}').mouseSensitivity).toBe(0);
-  });
-
-  test('sensitivity 0.5 is 0.15 mm per count, and 0.15 more doubles it anywhere on the slider', () => {
-    expect(mmPerCount(0.5)).toBeCloseTo(0.15, 6);
-    for (const from of [0, 0.4, 0.85]) {
-      expect(mmPerCount(from + 0.15) / mmPerCount(from)).toBeCloseTo(2, 1);
-    }
   });
 
   test('that are missing or broken fall back to the defaults', () => {

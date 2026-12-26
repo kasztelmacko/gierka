@@ -14,7 +14,7 @@ bun dev        # http://localhost:3000, set PORT to change it
 
 `bun run start` serves the optimised build. `bun test` and `bun run typecheck` check the code.
 
-Mouse acceleration stays off. That needs Chrome or Edge on Windows or macOS.
+The mouse acceleration of the system stays off. That needs Chrome or Edge on Windows or macOS.
 
 ## Controls
 
@@ -60,8 +60,10 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The menu has a sensitivity slider from 0 to 1 and ten colours to pick from for each team.
-Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
-physics. Every 0.15 more doubles it.
+Sensitivity is for placing the ball: it changes how far the foot goes in slow movements, from
+a third as far at 0 to three times as far at 1. It fades out as the hand gets quicker, and
+from a foot speed of 1.2 m/s on it does nothing, so no setting shoots harder than another.
+A mouse with a higher DPI still moves the foot further, as a browser cannot read the DPI.
 
 ## How it works
 
@@ -99,7 +101,8 @@ measured in, so a flick is the same on any display and with a 125 Hz or a 1000 H
 A very slow hand sends single counts with pauses in between. Those are spread over up to
 about 20 ms, so the foot pushes the ball evenly instead of knocking it away.
 `input/foot-travel.ts` turns mouse distance into a rod angle so that the ball in front of
-the foot moves by that distance, whatever the lean.
+the foot moves by that distance, whatever the lean. `input/sensitivity.ts` applies the
+sensitivity by the speed of the hand.
 
 **Hashes.** Tests lock the simulation with hashes of finished runs. Raise `PHYSICS_VERSION` when a change alters results.
 

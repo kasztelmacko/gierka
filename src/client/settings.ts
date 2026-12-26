@@ -1,28 +1,12 @@
 import { team_1, team_2, type Team } from '../core/index.ts';
+import { sensitivityFor } from './input/sensitivity.ts';
 
 export interface Settings {
   team: Team;
-  /** From 0, slow and precise, to 1, fast. */
+  /** How far slow movements go, from 0, precise, to 1, far. Quick ones are always the same. */
   mouseSensitivity: number;
   /** Figure colour of each team: two different `TEAM_PALETTE` values. */
   colors: [string, string];
-}
-
-/** Foot travel in mm for one mouse count at sensitivity 0 and at 1. */
-const SLOWEST = 0.015;
-const FASTEST = 1.5;
-
-/**
- * Foot travel in mm for one mouse count. Each step of the slider changes it by the same
- * factor, so the slow end is as easy to tune as the fast one. 0.15 more doubles it.
- */
-export function mmPerCount(sensitivity: number): number {
-  return SLOWEST * (FASTEST / SLOWEST) ** sensitivity;
-}
-
-/** The sensitivity that comes closest to a foot travel per mouse count. */
-function sensitivityFor(mm: number): number {
-  return readSensitivity(Math.log(mm / SLOWEST) / Math.log(FASTEST / SLOWEST));
 }
 
 /** The only colours a team can have. */
@@ -82,11 +66,8 @@ export function parseSettings(text: string | null): Settings {
     const perCount = isNumber(saved.sensitivity) ? saved.sensitivity : saved.mouseMm;
     if (isNumber(saved.mouseSensitivity)) {
       settings.mouseSensitivity = readSensitivity(saved.mouseSensitivity);
-    } else if (isNumber(saved.mouseRatio) && saved.mouseRatio > 0) {
-      // Or cm of movement of an 800 DPI mouse for 1 cm of foot travel.
-      settings.mouseSensitivity = sensitivityFor(25.4 / 800 / saved.mouseRatio);
     } else if (isNumber(perCount) && perCount > 0) {
-      settings.mouseSensitivity = sensitivityFor(perCount);
+      settings.mouseSensitivity = readSensitivity(sensitivityFor(perCount));
     }
     settings.colors = readColors(saved.colors);
     return settings;

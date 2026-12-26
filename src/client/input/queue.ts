@@ -1,7 +1,14 @@
 /** Raw input with the time it happened, on the performance.now() clock. */
 export type InputEvent =
   | { readonly t: number; readonly type: 'key'; readonly code: string; readonly down: boolean }
-  | { readonly t: number; readonly type: 'move'; readonly dx: number; readonly dy: number };
+  | {
+      readonly t: number;
+      readonly type: 'move';
+      readonly dx: number;
+      readonly dy: number;
+      /** Speed of the hand in counts per ms, set by the queue. */
+      readonly speed?: number;
+    };
 
 /** A longer silence means the mouse stood still, not that it reports this slowly. */
 const MAX_INTERVAL_MS = 20;
@@ -13,6 +20,11 @@ const MAX_INTERVAL_MS = 20;
  * affected.
  */
 const SMOOTH_COUNTS = 4;
+/**
+ * The speed of the hand falls over about this long, as single samples are uneven. It rises
+ * at once, or the start of a flick would count as slow and get the reach of a slow hand.
+ */
+const SPEED_MS = 6;
 
 interface Queued {
   event: InputEvent;
@@ -40,6 +52,8 @@ export class InputQueue {
   private period = 8;
   /** Recent time per count, in ms. */
   private pace = MAX_INTERVAL_MS;
+  /** Recent speed of the hand, in counts per ms. */
+  private speed = 0;
 
   add(event: InputEvent): void {
     // Keeps delivery order even if a browser reports a slightly older time.
@@ -52,6 +66,11 @@ export class InputQueue {
       this.lastMove = t;
       const own = steady ? since : this.period;
       end = t + Math.max(own, this.smoothing(event, since));
+      const speed = Math.hypot(event.dx, event.dy) / own;
+      const fallen = this.speed + (speed - this.speed) * (1 - Math.exp(-since / SPEED_MS));
+      this.speed = Math.max(speed, fallen);
+      this.events.push({ event: { ...event, t, speed: this.speed }, end });
+      return;
     }
     this.events.push({ event: { ...event, t }, end });
   }
