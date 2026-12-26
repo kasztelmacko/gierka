@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 32;
+export const PHYSICS_VERSION = 33;
 
 export const TICK_RATE = 240;
 

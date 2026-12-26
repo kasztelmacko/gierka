@@ -5,6 +5,7 @@ import {
   createInput,
   createState,
   degToAngle,
+  FIELD_HALF_X,
   FIELD_HALF_Y,
   GOAL_PAUSE_TICKS,
   MAX_SCORE,
@@ -89,6 +90,32 @@ describe('ball and walls', () => {
     const after = speed(s);
     expect(after).toBeLessThan(before * 0.72);
     expect(after).toBeGreaterThan(before * 0.6);
+  });
+
+  test('a ball that rolls slowly over the line is a goal, and never stops behind it', () => {
+    for (const dir of [1, -1]) {
+      for (let mmPerSecond = 20; mmPerSecond <= 400; mmPerSecond += 10) {
+        const s = createState({ ball: [dir * 545, 40] });
+        shoot(s, (dir * mmPerSecond) / TICK_RATE, 0);
+        for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput());
+        const scored = s[dir > 0 ? S.score_team_1 : S.score_team_2] === 1;
+        expect(scored).toBe(Math.abs(ballX(s)) > FIELD_HALF_X);
+        if (mmPerSecond >= 100) expect(scored).toBe(true);
+      }
+    }
+  });
+
+  test('a ball at rest between the keeper and the line can still be played', () => {
+    const dead: number[] = [];
+    for (let x = 540; x <= FIELD_HALF_X; x += 2) {
+      const moved = [1500, -1500].some((spin) => {
+        const s = createState({ ball: [x, 0] });
+        for (let i = 0; i < 120; i++) step(s, holdRod(7, i < 60 ? spin : -spin));
+        return s[S.goalTimer] > 0 || Math.abs(ballX(s) - x) > 5;
+      });
+      if (!moved) dead.push(x);
+    }
+    expect(dead).toEqual([]);
   });
 
   test('a ball wide of the goal bounces back', () => {
