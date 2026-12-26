@@ -63,7 +63,7 @@ describe('determinism', () => {
     const allowed = /Math\.(abs|floor|min|max|imul)\b/g;
     for await (const file of new Glob('src/core/*.ts').scan()) {
       const code = (await Bun.file(file).text())
-        .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '06c89c5f3f7e1d78')
+        .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
         .replace(allowed, '');
       expect(code).not.toMatch(/\bMath\.|\bDate\b|performance|\*\*|window|document|three/);
       for (const [, from] of code.matchAll(/from '([^']+)'/g)) expect(from).toStartWith('./');

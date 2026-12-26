@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
   createState,
-  figureGap,
   R,
   RAD_PER_UNIT,
   rodBase,
@@ -13,26 +12,26 @@ import {
   toMm,
   TICK_RATE,
 } from '../src/core/index.ts';
-import { createContact, figureContact } from '../src/core/collision.ts';
-import { ballX, ballY, holdRod } from './helpers.ts';
+import { createContact } from '../src/core/collision.ts';
+import { ballX, ballY, figureGap, holdRod, legContact } from './helpers.ts';
 
 const speed = (s: ReturnType<typeof createState>) =>
   Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY])) * TICK_RATE;
 
 test('a flat face stays flat and a corner follows the rounded edge', () => {
   const contact = createContact();
-  figureContact(23.5, 0, 0, 1, contact);
+  legContact(23.5, 0, 0, 1, contact);
   expect(contact.gap).toBeCloseTo(0, 5);
   expect(contact.nx).toBeCloseTo(1, 5);
   expect(contact.ny).toBeCloseTo(0, 5);
-  figureContact(6, 11, 0, 1, contact);
+  legContact(6, 11, 0, 1, contact);
   expect(contact.nx).toBeGreaterThan(0.6);
   expect(contact.ny).toBeGreaterThan(0.6);
   const lean = (54 * Math.PI) / 180;
-  figureContact(68, 0, Math.sin(lean), Math.cos(lean), contact);
+  legContact(68, 0, Math.sin(lean), Math.cos(lean), contact);
   expect(contact.nz).toBeLessThan(-0.95);
   expect(Math.abs(contact.ny)).toBeLessThan(0.05);
-  figureContact(68, 11, Math.sin(lean), Math.cos(lean), contact);
+  legContact(68, 11, Math.sin(lean), Math.cos(lean), contact);
   expect(contact.nz).toBeLessThan(-0.9);
   expect(contact.ny).toBeGreaterThan(0.05);
 });

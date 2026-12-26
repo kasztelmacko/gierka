@@ -181,7 +181,6 @@ function refresh(): void {
     },
   );
   scene.setTeam(settings.team);
-  applyTeamColors();
   saveSettings(settings);
 }
 

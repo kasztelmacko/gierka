@@ -6,7 +6,6 @@ import {
   createState,
   degToAngle,
   FIELD_HALF_Y,
-  figureGap,
   GOAL_PAUSE_TICKS,
   MAX_SCORE,
   I,
@@ -30,7 +29,7 @@ import {
   toUnits,
 } from '../src/core/index.ts';
 import { createContact, SOLIDS, solidContact } from '../src/core/collision.ts';
-import { ballX, ballY, holdRod, PRACTICE_LAYOUTS, random, wildInputs } from './helpers.ts';
+import { ballX, ballY, figureGap, holdRod, PRACTICE_LAYOUTS, random, wildInputs } from './helpers.ts';
 
 function shoot(s: SimState, vx: number, vy: number): void {
   s[S.ballVX] = toUnits(vx);

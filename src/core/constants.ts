@@ -107,7 +107,6 @@ export const POS_ONE = 65536;
 export const TURN = 1 << 24;
 /** Spin inputs are coarser than the state so that they fit in 16 bits. */
 export const SPIN_INPUT_SHIFT = 256;
-export const SPIN_INPUT_TURN = TURN / SPIN_INPUT_SHIFT;
 export const RAD_PER_UNIT = (2 * PI) / TURN;
 
 export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);

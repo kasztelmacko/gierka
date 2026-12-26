@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import {
   createInput,
   createState,
-  figureGap,
   R,
   rodBase,
   S,
@@ -10,7 +9,7 @@ import {
   toMm,
   toUnits,
 } from '../src/core/index.ts';
-import { holdRod } from './helpers.ts';
+import { figureGap, holdRod } from './helpers.ts';
 
 const ROD = 5;
 const LOW = toUnits(2);

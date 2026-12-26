@@ -5,7 +5,6 @@ import {
   POS_ONE,
   RODS,
   ROD_COUNT,
-  ROD_MAX_ANGLE,
 } from './constants.ts';
 import { clamp, round } from './math.ts';
 
@@ -73,20 +72,4 @@ export function createState(layout: Layout): SimState {
     s[rodBase(Number(rod)) + R.y] = toUnits(clamp(y, -travel, travel));
   }
   return s;
-}
-
-/** Checks a state that came from a file or the network. */
-export function isValidState(values: ArrayLike<number>): boolean {
-  if (values.length !== STATE_SIZE) return false;
-  for (let i = 0; i < values.length; i++) {
-    if (!Number.isInteger(values[i]) || values[i] !== (values[i] | 0)) return false;
-  }
-  for (let rod = 0; rod < ROD_COUNT; rod++) {
-    const b = rodBase(rod);
-    if (Math.abs(values[b + R.y]) > toUnits(RODS[rod].travel)) return false;
-    if (Math.abs(values[b + R.angle]) > ROD_MAX_ANGLE) return false;
-    if (Math.abs(values[b + R.target]) > ROD_MAX_ANGLE) return false;
-    if (values[b + R.held] !== 0 && values[b + R.held] !== 1) return false;
-  }
-  return true;
 }

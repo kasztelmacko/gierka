@@ -1,10 +1,10 @@
 import {
   AIR_DRAG,
-  BAR_BOTTOM,
-  BODY_BOUNCE,
   BALL_INERTIA,
   BALL_MAX_SPEED,
   BALL_R,
+  BAR_BOTTOM,
+  BODY_BOUNCE,
   BOUNCE_LOSS,
   CORNER_ACCEL,
   CORNER_X,
@@ -198,19 +198,19 @@ function recordShot(s: SimState, rod: number, speed: number, spin: number): void
 /** Ball position, velocity and spin while a tick is being solved, in mm, mm/tick and rad/tick. */
 const ball = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 
-const FIGURE_SHAPES = 1;
-/** Shapes on a rod: the bar, then the parts of each figure. */
-const shapeCount = (rod: number) => FIGURE_SHAPES + RODS[rod].count * PART_COUNT;
+/** Shapes on a rod: the bar comes first, then the parts of each figure. */
+const BAR_SHAPES = 1;
+const shapeCount = (rod: number) => BAR_SHAPES + RODS[rod].count * PART_COUNT;
 
 /** Measures the ball against one shape of a rod at time t of the tick. */
 function touchShape(rod: number, shape: number, t: number): void {
   const { x, count, spacing } = RODS[rod];
-  if (shape < FIGURE_SHAPES) {
+  if (shape < BAR_SHAPES) {
     barContact(ball.x - x, ball.z - ROD_HEIGHT, contact);
     return;
   }
-  const part = (shape - FIGURE_SHAPES) % PART_COUNT;
-  const i = (shape - FIGURE_SHAPES - part) / PART_COUNT;
+  const part = (shape - BAR_SHAPES) % PART_COUNT;
+  const i = (shape - BAR_SHAPES - part) / PART_COUNT;
   const angle = poseA[rod] + moveA[rod] * t;
   const figY = poseY[rod] + moveY[rod] * t + (i - (count - 1) / 2) * spacing;
   partContact(part, ball.x - x, ball.y - figY, ball.z - ROD_HEIGHT, sin(angle), cos(angle), contact);
@@ -260,6 +260,8 @@ interface Touch {
 
 const touches: Touch[] = [];
 let touching = 0;
+/** Whether the ball rested on or hit something below it in this tick. */
+let supported = false;
 
 function addTouch(rod: number, friction: number, bounce: number): void {
   if (touching === touches.length) touches.push({} as Touch);
@@ -434,7 +436,7 @@ function resolveTouching(s: SimState, t: number): boolean {
     for (let shape = 0; shape < shapeCount(rod); shape++) {
       touchShape(rod, shape, t);
       if (contact.gap < TOUCH) {
-        const leg = shape >= FIGURE_SHAPES && (shape - FIGURE_SHAPES) % PART_COUNT === 0;
+        const leg = shape >= BAR_SHAPES && (shape - BAR_SHAPES) % PART_COUNT === 0;
         addTouch(rod, FOOT_FRICTION, leg ? FOOT_BOUNCE : BODY_BOUNCE);
       }
     }
@@ -553,9 +555,6 @@ function safeAdvance(t: number): number {
   }
   return Math.min(Math.max(advance, MIN_ADVANCE), 1 - t);
 }
-
-/** Whether the ball rested on or hit something below it in this tick. */
-let supported = false;
 
 /** Weight, and the slope of the raised corners for a ball that lies on them. */
 function applyGravity(): void {
@@ -680,24 +679,4 @@ export function step(s: SimState, input: TickInput): void {
   moveRods(s, input);
   moveBall(s);
   updateGoal(s);
-}
-
-/** Smallest gap between the ball and any figure, or those of one rod, in mm. For tests. */
-export function figureGap(s: SimState, only?: number): number {
-  let gap = Infinity;
-  for (let rod = 0; rod < ROD_COUNT; rod++) {
-    if (only !== undefined && rod !== only) continue;
-    const { x, count, spacing } = RODS[rod];
-    const angle = s[rodBase(rod) + R.angle] * RAD_PER_UNIT;
-    const dx = toMm(s[S.ballX]) - x;
-    const dz = toMm(s[S.ballZ]) - ROD_HEIGHT;
-    for (let i = 0; i < count; i++) {
-      const dy = toMm(s[S.ballY]) - toMm(s[rodBase(rod) + R.y]) - (i - (count - 1) / 2) * spacing;
-      for (let part = 0; part < PART_COUNT; part++) {
-        partContact(part, dx, dy, dz, sin(angle), cos(angle), contact);
-        gap = Math.min(gap, contact.gap);
-      }
-    }
-  }
-  return gap;
 }

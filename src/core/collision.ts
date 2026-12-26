@@ -17,7 +17,6 @@ import {
   MAX_SCORE,
   NET_BOUNCE,
   RAIL_TOP,
-  ROD_HEIGHT,
   SCORE_CUBE,
   SCORE_GAP,
   SCORE_HEIGHT,
@@ -48,9 +47,6 @@ export interface Contact {
 }
 
 export const createContact = (): Contact => ({ gap: 0, nx: 0, ny: 0, nz: 0, spinX: 0, spinZ: 0 });
-
-/** Height of a ball on the pitch, relative to the rod axis. */
-const ON_PITCH = BALL_R - ROD_HEIGHT;
 
 function writeContact(
   out: Contact,
@@ -155,18 +151,6 @@ export function partContact(
   qa += na * edge;
   qc += nc * edge;
   writeContact(out, gap, na, nc, ny, qa, qc, sinA, cosA);
-}
-
-/** Ball against the leg of a figure, for a ball on the pitch unless a height is given. */
-export function figureContact(
-  dx: number,
-  dy: number,
-  sinA: number,
-  cosA: number,
-  out: Contact,
-  dz = ON_PITCH,
-): void {
-  partContact(0, dx, dy, dz, sinA, cosA, out);
 }
 
 /** Ball against the round steel bar of a row. */

@@ -1,13 +1,14 @@
 import {
   attackSign,
+  BALL_R,
   createInput,
-  FIELD_HALF_Y,
   I,
   INPUT_SIZE,
   R,
+  RAD_PER_UNIT,
+  ROD_HEIGHT,
   RODS,
   rodBase,
-  SLIDE_INPUT_ONE,
   type Layout,
   type SimState,
   S,
@@ -16,7 +17,8 @@ import {
   type TickInput,
   toMm,
 } from '../src/core/index.ts';
-import { clamp, round } from '../src/core/math.ts';
+import { type Contact, createContact, PART_COUNT, partContact } from '../src/core/collision.ts';
+import { cos, sin } from '../src/core/math.ts';
 
 /** Small seeded generator so that fuzz runs are repeatable. */
 export function random(seed: number): () => number {
@@ -77,19 +79,28 @@ export const PRACTICE_LAYOUTS: readonly ((team: Team) => Layout)[] = [
   () => ({ ball: [0, 0] }),
 ];
 
-const OPPONENT_PERIOD = 480;
+const contact = createContact();
 
-/** Slides every rod of a team back and forth. The target depends only on the tick. */
-export function patternOpponent(state: SimState, team: Team, input: TickInput): void {
-  TEAM_RODS[team].forEach((rod, index) => {
-    const phase = (state[S.tick] + index * 90) % OPPONENT_PERIOD;
-    const wave = (phase < OPPONENT_PERIOD / 2 ? phase : OPPONENT_PERIOD - phase) / (OPPONENT_PERIOD / 4) - 1;
-    const range = Math.min(RODS[rod].travel, FIELD_HALF_Y / 5);
-    const error = wave * range - toMm(state[rodBase(rod) + R.y]);
-    input[rod * I.size + I.slide] = clamp(
-      round(error * 12 * (SLIDE_INPUT_ONE / 100)),
-      -SLIDE_INPUT_ONE,
-      SLIDE_INPUT_ONE,
-    );
+/** Ball on the pitch against the leg of a figure at this lean. */
+export function legContact(dx: number, dy: number, sinA: number, cosA: number, out: Contact): void {
+  partContact(0, dx, dy, BALL_R - ROD_HEIGHT, sinA, cosA, out);
+}
+
+/** Smallest gap between the ball and any figure, or those of one rod, in mm. */
+export function figureGap(s: SimState, only?: number): number {
+  let gap = Infinity;
+  RODS.forEach(({ x, count, spacing }, rod) => {
+    if (only !== undefined && rod !== only) return;
+    const angle = s[rodBase(rod) + R.angle] * RAD_PER_UNIT;
+    const dx = ballX(s) - x;
+    const dz = toMm(s[S.ballZ]) - ROD_HEIGHT;
+    for (let i = 0; i < count; i++) {
+      const dy = ballY(s) - toMm(s[rodBase(rod) + R.y]) - (i - (count - 1) / 2) * spacing;
+      for (let part = 0; part < PART_COUNT; part++) {
+        partContact(part, dx, dy, dz, sin(angle), cos(angle), contact);
+        gap = Math.min(gap, contact.gap);
+      }
+    }
   });
+  return gap;
 }

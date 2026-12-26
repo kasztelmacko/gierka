@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import {
   createState,
   degToAngle,
-  figureGap,
   R,
   RAD_PER_UNIT,
   rodBase,
@@ -12,8 +11,8 @@ import {
   step,
   toMm,
 } from '../src/core/index.ts';
-import { figureContact, createContact } from '../src/core/collision.ts';
-import { ballX, ballY, holdRod } from './helpers.ts';
+import { createContact } from '../src/core/collision.ts';
+import { ballX, ballY, figureGap, holdRod, legContact } from './helpers.ts';
 
 const ROD = 5;
 const ROD_X = RODS[ROD].x;
@@ -31,7 +30,7 @@ function crownPose(): { deg: number; dx: number } {
     const sinA = Math.sin(angle);
     const cosA = Math.cos(angle);
     for (let dx = 40; dx <= 80; dx += 0.25) {
-      figureContact(dx, 0, sinA, cosA, contact);
+      legContact(dx, 0, sinA, cosA, contact);
       if (contact.nz > -0.9 || Math.abs(contact.gap) > 0.35) continue;
       if (!best || Math.abs(contact.gap) < Math.abs(best.gap)) best = { deg, dx, gap: contact.gap };
     }
