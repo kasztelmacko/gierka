@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  BALL_MAX_SPEED,
   BALL_R,
   BAR_BOTTOM,
   createInput,
@@ -133,4 +134,15 @@ test('a ball in the air bounces off the bar of a row and off the bodies of its f
   const head = launch([170, 0, 100], [14, 0, 0]);
   expect(until(head, () => head[S.ballVX] < 0, holdRod(5))).toBe(true);
   expect(ballX(head)).toBeLessThan(RODS[5].x);
+});
+
+test('a full-speed shot into the body of a free or held figure drops off it instead of flying back', () => {
+  for (const input of [createInput(), holdRod(7)]) {
+    for (const z of [50, 60, 70]) {
+      const s = launch([400, 0, z], [BALL_MAX_SPEED, 0, 0]);
+      expect(until(s, () => s[S.ballVX] < BALL_MAX_SPEED * 32768, input)).toBe(true);
+      const back = -toMm(s[S.ballVX]) / BALL_MAX_SPEED;
+      expect(back).toBeLessThan(0.25);
+    }
+  }
 });

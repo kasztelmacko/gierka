@@ -1,6 +1,7 @@
 import {
   AIR_DRAG,
   BAR_BOTTOM,
+  BODY_BOUNCE,
   BALL_INERTIA,
   BALL_MAX_SPEED,
   BALL_R,
@@ -432,7 +433,10 @@ function resolveTouching(s: SimState, t: number): boolean {
     if (!canReach(rod, 0)) continue;
     for (let shape = 0; shape < shapeCount(rod); shape++) {
       touchShape(rod, shape, t);
-      if (contact.gap < TOUCH) addTouch(rod, FOOT_FRICTION, FOOT_BOUNCE);
+      if (contact.gap < TOUCH) {
+        const leg = shape >= FIGURE_SHAPES && (shape - FIGURE_SHAPES) % PART_COUNT === 0;
+        addTouch(rod, FOOT_FRICTION, leg ? FOOT_BOUNCE : BODY_BOUNCE);
+      }
     }
   }
   for (const solid of SOLIDS) {

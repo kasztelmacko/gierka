@@ -44,6 +44,8 @@ at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics 
 - The ball has weight and height. An upright kick keeps it low. Scooping a ball that lies
   further ahead lifts it, and a hard scoop can send it over the wall. It bounces off the
   pitch, the rods, the figures, the rails and the crossbar.
+- The ball and the feet go no faster than 10 m/s. A ball that hits the body of a figure
+  drops off it, because the rod gives way.
 - A ball that leaves the table, or comes to lie on a rail, is out of play. Nobody scores and
   it returns to its spot. A goal only counts under the crossbar.
 

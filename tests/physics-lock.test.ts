@@ -65,7 +65,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, -400)] },
       { ticks: 7, commands: [hold(5, 12000)] },
     ],
-    hash: 'a06e78a782a19464',
+    hash: 'e25565acb0323310',
   },
   {
     name: 'kick onto a held body',
@@ -94,7 +94,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 10, commands: [hold(5, 0, slideShare(0.2))] },
       { ticks: 30, commands: [hold(5)] },
     ],
-    hash: '8123e1898e243537',
+    hash: 'dfa4e6fd53adf558',
   },
   {
     name: 'hit with the side of the figure',
@@ -103,7 +103,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 0, slideShare(0.12))] },
       { ticks: 28, commands: [hold(5)] },
     ],
-    hash: 'f31f0b05725f7433',
+    hash: 'c22eb07abc025423',
   },
   {
     name: 'ball rolling into a held figure',
@@ -180,7 +180,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 100, commands: [hold(5, -40)] },
       { ticks: 20, commands: [hold(5, 0, slideShare(0.012))] },
     ],
-    hash: '405f13edea67a8d6',
+    hash: '434c16e5858c49c8',
   },
   {
     name: 'snake shot',
@@ -198,13 +198,13 @@ const CASES: readonly LockCase[] = [
     layout: { ball: [ATTACK + 64, 10], rods: { 5: 0 } },
     pose: { rod: 5, deg: 54 },
     strokes: [{ ticks: 20, commands: [hold(5, 0, slideShare(0.2))] }],
-    hash: '4a17c8c4332672e6',
+    hash: 'edae842015ee2928',
   },
   {
     name: 'wedge against the side wall',
     layout: { ball: [ATTACK, 300], rods: { 5: 60 } },
     strokes: [{ ticks: 40, commands: [hold(5, 0, slideShare(0.1))] }],
-    hash: '35c470ff7ca432a3',
+    hash: '06c89c5f3f7e1d78',
   },
   {
     name: 'scooped shot that flies',
@@ -213,7 +213,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 7, commands: [hold(5, 3000)] },
       { ticks: 100, commands: [hold(5)] },
     ],
-    hash: '9801fb40a28e8f78',
+    hash: '96fe9ac1204a4e4d',
   },
   {
     name: 'team_2 normal kick',

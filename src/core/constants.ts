@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 31;
+export const PHYSICS_VERSION = 32;
 
 export const TICK_RATE = 240;
 
@@ -18,8 +18,8 @@ export const GOAL_HALF_Y = 100;
 export const GOAL_DEPTH = 90;
 
 export const BALL_R = 17.5;
-/** Numerical limit, above the fastest real shots. Play is not meant to reach it. */
-export const BALL_MAX_SPEED = perTick(20000);
+/** Top speed of the ball, and of a foot. An estimate of the hardest shots. */
+export const BALL_MAX_SPEED = perTick(10000);
 
 export const ROD_HEIGHT = 88;
 /** Rod axis down to the height of the ball's centre: the arm that sets kick speed. */
@@ -151,6 +151,8 @@ export const CORNER_ACCEL = perTick2(500);
 /** Share of the closing speed returned by a hard impact. */
 export const WALL_BOUNCE = 0.7;
 export const FOOT_BOUNCE = 0.5;
+/** The rod gives way when the ball hits the bar or a body, which takes much of the bounce. */
+export const BODY_BOUNCE = 0.15;
 export const PITCH_BOUNCE = 0.6;
 export const NET_BOUNCE = 0.1;
 /** The back of the goal catches the ball, so a goal does not roll out again. */
