@@ -1,26 +1,16 @@
-import { afterEach, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import {
   createInput,
   createState,
   figureGap,
   R,
-  resetTune,
-  ROD_INERTIA,
-  ROD_MASS,
   rodBase,
   S,
-  setTune,
   step,
   toMm,
   toUnits,
 } from '../src/core/index.ts';
 import { holdRod } from './helpers.ts';
-
-afterEach(() => resetTune());
-
-function zeroFree(): void {
-  setTune({ freeSlideResist: 0, freeSpinResist: 0, freeDamping: 0 });
-}
 
 const ROD = 5;
 const LOW = toUnits(2);
@@ -65,11 +55,11 @@ test('a slow ball hitting a held row barely moves the row', () => {
   expect(toMm(s[S.ballVX])).toBeGreaterThan(-2);
 });
 
-test('a fast ball hitting a held row moves it less than a free row', () => {
+test('a fast ball hitting a held row does not move it, unlike a free row', () => {
   const heldMove = peakMove(true, HIGH);
   const freeMove = peakMove(false, HIGH);
-  expect(freeMove).toBeGreaterThan(heldMove * 2);
-  expect(heldMove).toBeGreaterThan(0.05);
+  expect(heldMove).toBe(0);
+  expect(freeMove).toBeGreaterThan(0.2);
 });
 
 test('a slow ball hitting a free row moves the row and slows the ball', () => {
@@ -124,27 +114,17 @@ test('releasing a moving row keeps its momentum', () => {
   expect(Math.abs(s[rodBase(ROD) + R.vy])).toBeGreaterThan(Math.abs(vy) * 0.5);
 });
 
-test('grabbing a moving row does not snap it and then resists the motion', () => {
+test('grabbing a moving row stops it where it is', () => {
   const s = createState({ ball: [0, 300], rods: { [ROD]: 0 } });
   for (let i = 0; i < 6; i++) step(s, holdRod(ROD, 4000));
   step(s, createInput());
   const angle = s[rodBase(ROD) + R.angle];
-  const spin = rodSpin(s);
-  step(s, holdRod(ROD));
-  expect(Math.abs(s[rodBase(ROD) + R.angle] - angle)).toBeLessThan(Math.abs(spin) + 50);
-  const afterGrab = Math.abs(rodSpin(s));
   for (let i = 0; i < 8; i++) step(s, holdRod(ROD));
-  expect(Math.abs(rodSpin(s))).toBeLessThan(afterGrab);
+  expect(s[rodBase(ROD) + R.angle]).toBe(angle);
+  expect(rodSpin(s)).toBe(0);
 });
 
-test('held and free resistance do not change row mass or inertia', () => {
-  expect(ROD_MASS).toBeGreaterThan(0);
-  expect(ROD_INERTIA).toBeGreaterThan(0);
-  expect(peakMove(false, HIGH)).toBeGreaterThan(peakMove(true, HIGH));
-});
-
-test('a zero-resistance free row does not shake after a slow hit', () => {
-  zeroFree();
+test('a free row does not shake after a slow hit', () => {
   const s = incoming(LOW);
   const spins: number[] = [];
   for (let i = 0; i < 24; i++) {
@@ -158,8 +138,7 @@ test('a zero-resistance free row does not shake after a slow hit', () => {
   }
 });
 
-test('a zero-resistance free row takes momentum from a fast hit', () => {
-  zeroFree();
+test('a free row takes momentum from a fast hit', () => {
   const s = incoming(HIGH);
   let spin = 0;
   for (let i = 0; i < 8; i++) {
@@ -167,29 +146,28 @@ test('a zero-resistance free row takes momentum from a fast hit', () => {
     spin = Math.max(spin, Math.abs(rodSpin(s)));
   }
   expect(spin).toBeGreaterThan(10000);
-  expect(toMm(s[S.ballVX])).toBeGreaterThan(-HIGH / 65536);
-  expect(toMm(s[S.ballVX])).toBeLessThan(-1);
+  // The row gives way, so the ball comes back slower than off a held one.
+  const held = incoming(HIGH);
+  for (let i = 0; i < 8; i++) step(held, holdRod(ROD));
+  expect(toMm(s[S.ballVX])).toBeGreaterThan(0);
+  expect(toMm(s[S.ballVX])).toBeLessThan(toMm(held[S.ballVX]) * 0.6);
 });
 
 test('a held row stays stiller than a free row hit by the same ball', () => {
-  zeroFree();
   expect(peakMove(false, HIGH)).toBeGreaterThan(peakMove(true, HIGH) * 2);
 });
 
-test('a spinning fast ball keeps forward speed and spin after a free hit', () => {
-  zeroFree();
+test('a spinning fast ball keeps some of its spin after a free hit', () => {
   const s = incoming(HIGH);
   s[S.ballWY] = Math.round((-toMm(HIGH) / 17.5) * 65536);
   const spinBefore = s[S.ballWY];
   for (let i = 0; i < 8; i++) step(s, createInput());
   expect(Math.abs(rodSpin(s))).toBeGreaterThan(10000);
-  expect(toMm(s[S.ballVX])).toBeLessThan(-1);
   expect(s[S.ballWY]).not.toBe(0);
   expect(Math.abs(s[S.ballWY])).toBeGreaterThan(Math.abs(spinBefore) * 0.2);
 });
 
 test('an edge hit can turn the ball and change its spin', () => {
-  zeroFree();
   const s = createState({ ball: [250, 22], rods: { [ROD]: 0 } });
   s[S.ballVX] = -HIGH;
   for (let i = 0; i < 8; i++) step(s, createInput());
@@ -199,7 +177,6 @@ test('an edge hit can turn the ball and change its spin', () => {
 });
 
 test('a moving free row changes the hit differently from a still row', () => {
-  zeroFree();
   const still = incoming(HIGH);
   const moving = incoming(HIGH);
   moving[rodBase(ROD) + R.spin] = -20000;

@@ -1,12 +1,9 @@
 import {
   createInput,
   createState,
-  LEG_LENGTH,
-  RAD_PER_UNIT,
   S,
   START_LAYOUT,
   type SimState,
-  SPIN_INPUT_SHIFT,
   step,
   TICK_RATE,
 } from '../core/index.ts';
@@ -105,12 +102,10 @@ export class Game {
 
   private sampleControls(until: number): void {
     for (const event of this.queue.take(until)) this.controls.handle(event);
-    const travel = this.settings.sensitivity;
     this.controls.sample(
       {
         team: this.settings.team,
-        unitsPerCount: travel / (SPIN_INPUT_SHIFT * RAD_PER_UNIT * LEG_LENGTH),
-        mmPerCount: travel,
+        mmPerCount: this.settings.sensitivity,
         state: this.state,
       },
       this.input,

@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 29;
+export const PHYSICS_VERSION = 30;
 
 export const TICK_RATE = 240;
 
@@ -18,9 +18,12 @@ export const GOAL_HALF_Y = 100;
 export const GOAL_DEPTH = 90;
 
 export const BALL_R = 17.5;
+/** Numerical limit, above the fastest real shots. Play is not meant to reach it. */
 export const BALL_MAX_SPEED = perTick(20000);
 
 export const ROD_HEIGHT = 88;
+/** Rod axis down to the height of the ball's centre: the arm that sets kick speed. */
+export const BALL_ARM = ROD_HEIGHT - BALL_R;
 /** Rod axis to the sole of the foot. */
 export const LEG_LENGTH = 84;
 export const FOOT_HALF_WIDTH = 11;
@@ -88,8 +91,26 @@ export const SLIDE_INPUT_ONE = 10000;
 /** A row can slide as fast as the ball is allowed to go. */
 export const SLIDE_MAX = BALL_MAX_SPEED;
 
+/**
+ * Real quantities behind the motion. Masses are in balls (one ball is 27 g, the
+ * usual weight of a match ball), so impulses read directly as ball speed.
+ * The friction and bounce values are estimates for hard plastic on a table; no
+ * published measurement for table football was found.
+ */
+export const BALL_KG = 0.027;
+export const GRAVITY = perTick2(9810);
+/** Solid sphere of mass 1. */
+export const BALL_INERTIA = (2 / 5) * BALL_R * BALL_R;
+
+/** Sliding friction of the ball on the pitch. It is what turns sliding into rolling. */
+export const TABLE_FRICTION = 0.25;
+/** Rolling resistance of a rolling ball, about 0.013 g. */
 export const ROLL_FRICTION = perTick2(130);
-export const ROLL_DRAG = 0.25 / TICK_RATE;
+/** Slowing of a ball that spins on the spot, in rad/tick^2, from a contact patch of about 1.5 mm. */
+export const PIVOT_FRICTION = perTick2(20);
+/** Air drag: half of air density * drag coefficient * area / mass, per mm travelled. */
+export const AIR_DRAG = 1.0e-5;
+/** The goal box catches the ball. Only used once the ball is over the goal line. */
 export const GOAL_DRAG = 12 / TICK_RATE;
 
 /** The corners are raised, as on real one-goalkeeper tables, so the ball never dies there. */
@@ -97,53 +118,31 @@ export const CORNER_X = 415;
 export const CORNER_Y = 115;
 export const CORNER_ACCEL = perTick2(500);
 
+/** Share of the closing speed returned by a hard impact. */
 export const WALL_BOUNCE = 0.7;
-/** Speed kept after a wall hit, on top of the bounce. A small loss. */
-export const WALL_SPEED_KEEP = 0.94;
+export const FOOT_BOUNCE = 0.5;
 /** The back of the goal catches the ball, so a goal does not roll out again. */
 export const GOAL_BACK_BOUNCE = 0.05;
-export const FOOT_BOUNCE = 0.08;
-/**
- * Closing speed below which a foot contact does not bounce, in mm/tick.
- * Gentle touches then match the contact instead of leaving faster than it.
- */
-export const FOOT_BOUNCE_START = perTick(1200);
-/** Closing speed at which a foot contact reaches full bounce, in mm/tick. */
-export const FOOT_BOUNCE_FULL = perTick(3000);
-/**
- * Closing speed, at the default mouse-to-ball of 0.15 mm, below which a contact
- * stays soft. The limit scales with the mouse-to-ball setting.
- */
-export const FOOT_SOFT_SPEED = perTick(600);
-/** Mouse-to-ball value those foot speeds are calibrated for, in mm per count. */
-export const FOOT_SOFT_MOUSE_MM = 0.15;
-/** Coulomb friction limit as a share of the normal impulse. */
-export const FOOT_FRICTION = 0.4;
-/** Smallest horizontal share used when pushing an overlapping ball out of a figure. */
-export const PIN_NORMAL = 0.45;
+/** Closing speed absorbed without any bounce, so a ball can come to rest. */
+export const BOUNCE_LOSS = perTick(50);
+export const WALL_FRICTION = 0.2;
+export const FOOT_FRICTION = 0.25;
 
-/**
- * Row mass and inertia. These stay the same whether the handle is held or free.
- * Ball mass is 1. Lengths are mm, so inertia is mass times mm squared.
- */
-export const BALL_MASS = 1;
-/** Solid sphere. */
-export const BALL_INERTIA = (2 / 5) * BALL_MASS * BALL_R * BALL_R;
-export const ROD_MASS = 14;
-/**
- * Shaft and handles sit on the axis, so they add little to the turn.
- * The figures hang off the axis, with their mass spread along the leg.
- */
-export const ROD_INERTIA = 10 * 8 * 8 + (4 * LEG_LENGTH * LEG_LENGTH) / 3;
+/** Shaft, handle and bumpers of a row, then one figure, in ball masses. */
+export const SHAFT_MASS = 0.9 / BALL_KG;
+export const FIGURE_MASS = 0.06 / BALL_KG;
+/** The shaft lies on the axis, so it adds little. A figure spreads its mass over the leg and torso. */
+export const SHAFT_INERTIA = SHAFT_MASS * 8.5 * 8.5;
+export const FIGURE_INERTIA = FIGURE_MASS * 48 * 48;
+/** Bearing friction of a row nobody holds: a constant part and a part that grows with speed. */
+export const FREE_SLIDE_FRICTION = perTick2(1000);
+export const FREE_SPIN_FRICTION = perTick2(12);
+export const FREE_DRAG = 2 / TICK_RATE;
 
-/** Held handle: high resistance to slide and turn, and firm damping. */
-export const HELD_SLIDE_RESIST = 0.92;
-export const HELD_SPIN_RESIST = 0.92;
-export const HELD_DAMPING = 0.55;
-/** Free handle: low resistance, so a hit can slide and turn the row. */
-export const FREE_SLIDE_RESIST = 0.08;
-export const FREE_SPIN_RESIST = 0.06;
-export const FREE_DAMPING = 0.12;
+/** How far a hand can wind a row up against a ball it has trapped, in mm at the sole. */
+export const PRESS_TRAVEL = 1;
+/** Impulse per tick on the trapped ball at that point: a hand pressing with about 10 N. */
+export const PRESS_LOAD = perTick2((10 / BALL_KG) * 1000);
 
 export const SHOT_MIN_SPEED = perTick(1500);
 export const SHOT_MERGE_TICKS = 30;

@@ -3,20 +3,46 @@ export type InputEvent =
   | { readonly t: number; readonly type: 'key'; readonly code: string; readonly down: boolean }
   | { readonly t: number; readonly type: 'move'; readonly dx: number; readonly dy: number };
 
+/** A longer silence means the mouse stood still, not that it reports this slowly. */
+const MAX_INTERVAL_MS = 20;
+
+interface Queued {
+  event: InputEvent;
+  /** When a movement has been handed over completely. */
+  end: number;
+}
+
 /**
  * Collects input with timestamps so that each event lands in the tick it belongs
  * to. Browsers deliver mouse moves once per display frame, but every sample in
  * between comes along as a coalesced event with its own time. Reading those makes
  * a flick the same at 60 and 240 Hz displays, and through a slow frame.
+ *
+ * A mouse sample is the distance covered since the one before it. Handing it over
+ * all at once would make the foot stop and jump, at twice the hand's speed with a
+ * 125 Hz mouse, and the ball would leave at the speed of the jump. Each sample is
+ * therefore played back over the time it was measured in, which starts it at most
+ * one sample interval late and changes neither its distance nor its speed.
  */
 export class InputQueue {
-  private events: InputEvent[] = [];
+  private events: Queued[] = [];
   private lastTime = 0;
+  private lastMove = -Infinity;
+  /** The mouse's own reporting time, from the closest recent samples. */
+  private period = 8;
 
   add(event: InputEvent): void {
     // Keeps delivery order even if a browser reports a slightly older time.
-    this.lastTime = Math.max(this.lastTime, event.t);
-    this.events.push({ ...event, t: this.lastTime });
+    const t = (this.lastTime = Math.max(this.lastTime, event.t));
+    let end = t;
+    if (event.type === 'move') {
+      const since = t - this.lastMove;
+      const steady = since > 0 && since <= MAX_INTERVAL_MS;
+      if (steady) this.period = Math.min(since, this.period * 1.05);
+      this.lastMove = t;
+      end = t + (steady ? since : this.period);
+    }
+    this.events.push({ event: { ...event, t }, end });
   }
 
   addMove(event: PointerEvent): void {
@@ -34,11 +60,30 @@ export class InputQueue {
     }
   }
 
-  /** Removes and returns the events up to the given time. */
+  /** Removes and returns the events up to the given time, splitting a movement that goes on after it. */
   take(until: number): InputEvent[] {
+    const out: InputEvent[] = [];
+    let rest: Queued[] = [];
     let n = 0;
-    while (n < this.events.length && this.events[n].t <= until) n++;
-    return this.events.splice(0, n);
+    for (; n < this.events.length && this.events[n].event.t <= until; n++) {
+      const { event, end } = this.events[n];
+      if (event.type === 'key') {
+        // Movement from before a key belongs to the rods that were picked then.
+        for (const earlier of rest) out.push(earlier.event);
+        rest = [];
+        out.push(event);
+      } else if (end <= until) {
+        out.push(event);
+      } else {
+        const share = (until - event.t) / (end - event.t);
+        const dx = event.dx * share;
+        const dy = event.dy * share;
+        if (share > 0) out.push({ ...event, dx, dy });
+        rest.push({ event: { ...event, t: until, dx: event.dx - dx, dy: event.dy - dy }, end });
+      }
+    }
+    this.events = [...rest, ...this.events.slice(n)];
+    return out;
   }
 
   clear(): void {

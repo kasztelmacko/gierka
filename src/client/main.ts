@@ -1,4 +1,4 @@
-import { S, setTune, team_1, team_2, type Team } from '../core/index.ts';
+import { S, team_1, team_2, type Team } from '../core/index.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
@@ -14,9 +14,6 @@ import {
 } from './settings.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-
-/** Play uses the tested defaults: 0.15 mm per count and a 10 m/s ball cap. */
-const PLAY_MAX_SPEED = 10;
 
 const settings = loadSettings();
 
@@ -36,7 +33,6 @@ function sensitivityLabel(): string {
 
 function setSensitivity(value: number): void {
   settings.sensitivity = Math.round(Math.min(SENSITIVITY_MAX, Math.max(SENSITIVITY_MIN, value)) * 100) / 100;
-  setTune({ mouseMm: settings.sensitivity });
   saveSettings(settings);
   refreshSensitivity();
 }
@@ -278,6 +274,5 @@ function frame(): void {
   requestAnimationFrame(frame);
 }
 
-setTune({ maxSpeed: PLAY_MAX_SPEED, mouseMm: settings.sensitivity });
 refresh();
 requestAnimationFrame(frame);

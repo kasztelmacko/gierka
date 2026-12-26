@@ -15,6 +15,7 @@ import {
   GOAL_HALF_Y,
   LEG_LENGTH,
   MAX_SCORE,
+  POS_ONE,
   R,
   RAD_PER_UNIT,
   ROD_HEIGHT,
@@ -25,6 +26,7 @@ import {
   type Team,
   TEAM_RODS,
   team_2,
+  TICK_RATE,
   toMm,
   TURN,
 } from '../core/index.ts';
@@ -207,7 +209,8 @@ export class TableScene {
   private readonly scoreShown = [0, 0];
   private readonly scoreSlide = [1, 1];
   private lastScoreTick = 0;
-  private lastBall = { x: 0, y: 0 };
+  /** Simulated time last drawn, in ticks. */
+  private lastTime = 0;
   private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
   private team: Team = team_1;
   private colors: [string, string] = ['#17181b', '#7df02a'];
@@ -563,16 +566,18 @@ export class TableScene {
 
     const x = toMm(mix(S.ballX));
     const y = toMm(mix(S.ballY));
-    const dx = x - this.lastBall.x;
-    const dy = y - this.lastBall.y;
-    const moved = Math.hypot(dx, dy);
-    if (moved > 0 && moved < 300) {
-      const axis = new THREE.Vector3(dy / moved, 0, -dx / moved);
+    // Turns the ball by its simulated spin, so sliding and backspin can be seen.
+    const time = before[S.tick] + alpha;
+    const ticks = time - this.lastTime;
+    this.lastTime = time;
+    // The view swaps y and z, which mirrors the direction of a rotation.
+    const spin = new THREE.Vector3(-after[S.ballWX], -after[S.ballWZ], -after[S.ballWY]);
+    const turn = (spin.length() / POS_ONE) * ticks;
+    if (turn > 0 && ticks < TICK_RATE) {
       this.ball.quaternion.premultiply(
-        new THREE.Quaternion().setFromAxisAngle(axis, moved / BALL_R),
+        new THREE.Quaternion().setFromAxisAngle(spin.normalize(), turn),
       );
     }
-    this.lastBall = { x, y };
     this.ball.position.set(x, BALL_R, y);
     this.renderer.render(this.scene, this.camera);
   }

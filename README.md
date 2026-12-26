@@ -29,20 +29,24 @@ rod you picked before along with it. No mouse button is needed.
 | Mouse left / right | Turn the rod |
 | Shift | Move the previous rod too |
 
-A rod slides at the speed it is asked for, so it follows the mouse closely. The figure hits the ball as a solid body:
-the contact direction and the relative speed set the impulse, and the ball then
-rolls on its own. A gentle touch stays soft and can slide along the figure.
-A harder hit bounces more. Friction follows the normal impulse, so a graze is
-not treated as a kick. A hit on the side, the corner, or the front can all send
-the ball away. A held handle resists that hit, and a free handle can slide and turn
-from it. A free row is not pulled back upright. The ball keeps the speed and spin
-the contact leaves it, and friction can change that spin. The row mass stays the same in both cases. Holding the figure against the
-ball does not drag it along. A rod can
-turn a full 360 degrees in one swing, including past the top. A wall takes a
-little speed off the ball.
+The foot goes exactly where the mouse puts it, and the ball leaves at the speed of the
+foot. There is no speed boost, no smoothing and no softening of light touches. Pushing
+at 1 m/s gives a ball at 1 m/s, sideways or forwards. From then on only physics acts:
 
-The ball rolls after a hit. The menu has a sensitivity slider and an RGB picker
-for each team's colour. The ball speed is capped at 10 m/s.
+- A struck ball slides first. Friction with the pitch sets it rolling, which costs it up
+  to 2/7 of its speed, as on a real table. Then rolling resistance and air slow it down.
+- A ball that hits a held figure comes back with about half its speed, and one that hits
+  a wall with about 70%. A figure nobody holds gives way and takes most of the hit.
+- Spin is real: friction with the pitch, the walls and the figures creates and uses it.
+- Pressing the sole on the ball traps it. It then rolls sideways at half the speed of the
+  sole, like any ball between two flat surfaces, until the sole runs off it.
+- A ball caught between a foot and a wall stops the rod.
+
+A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
+its bearings stop it.
+
+The menu has a sensitivity slider and an RGB picker for each team's colour. Sensitivity
+changes how far the foot goes for a mouse movement, and nothing else in the physics.
 
 ## How it works
 
@@ -65,9 +69,20 @@ needs no fixed-point multiplication. A test rejects any other `Math` function in
 **Collisions.** The ball is swept through each tick: the solver never advances
 further than the distance at which the ball could touch a moving foot, a wall or a post.
 
-**Mouse.** Each mouse sample carries its own time and is put into the tick it belongs
-to, so a flick is the same on a 60 Hz and a 240 Hz display. A held rod turns as far
-as the mouse asked in that tick, so the foot keeps up with the mouse.
+**Contacts.** Everything the ball touches at one moment is solved together: figures, walls
+and the pitch each give a normal impulse and Coulomb friction. Trapping, wedging, spin and
+rolling all come out of that one solver. The constants are real quantities in
+`core/constants.ts`; the bounce and friction values are estimates.
+
+**One simplification** keeps kicks at mouse speed: a held foot passes on its own speed
+without bounce, and only the speed the ball brings along bounces. By the book, a foot
+that returns half of an incoming ball's speed would also kick a still ball at 1.5 times
+its own speed. The ball also never leaves the pitch.
+
+**Mouse.** Each mouse sample carries its own time and is played back over the time it was
+measured in, so a flick is the same on any display and with a 125 Hz or a 1000 Hz mouse.
+`input/foot-travel.ts` turns mouse distance into a rod angle so that the ball in front of
+the foot moves by that distance, whatever the lean.
 
 **Hashes.** Tests lock the simulation with hashes of finished runs. Raise `PHYSICS_VERSION` when a change alters results.
 
@@ -78,6 +93,6 @@ slide, spin and hold for each rod. The simulation takes a separate slide and spi
 every rod in the same tick, so holding Shift can move two rods together.
 
 Input addresses rods rather than players, so up to four players can each send the
-commands of the rods they own. The state is small (63 integers), cheap to copy and
+commands of the rods they own. The state is small (66 integers), cheap to copy and
 hashable, which is what a server-authoritative game with rollback needs. None of
 the networking exists yet.

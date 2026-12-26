@@ -7,14 +7,13 @@ import {
   createState,
   hashState,
   I,
-  LEG_LENGTH,
+  BALL_ARM,
   R,
   RAD_PER_UNIT,
   rodBase,
   S,
   SLIDE_MAX,
   type SimState,
-  SPIN_INPUT_SHIFT,
   step,
   type Team,
   TEAM_RODS,
@@ -41,7 +40,6 @@ function setUp(team: Team = 0) {
     controls.sample(
       {
         team,
-        unitsPerCount: SLIDE_MM / (SPIN_INPUT_SHIFT * RAD_PER_UNIT * LEG_LENGTH),
         mmPerCount: SLIDE_MM,
         state: s,
       },
@@ -88,7 +86,7 @@ describe('picked rod', () => {
     slide.tick(move(0, -1));
     turn.tick(move(1, 0));
     const slideMm = Math.abs(toMm(slide.rod(ATTACK, R.y)) - slideBefore);
-    const footMm = Math.abs(turn.rod(ATTACK, R.angle) - turnBefore) * RAD_PER_UNIT * LEG_LENGTH;
+    const footMm = Math.abs(turn.rod(ATTACK, R.angle) - turnBefore) * RAD_PER_UNIT * BALL_ARM;
     expect(slideMm).toBeCloseTo(SLIDE_MM, 3);
     expect(footMm).toBeCloseTo(slideMm, 2);
   });

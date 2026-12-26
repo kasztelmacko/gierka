@@ -2,16 +2,19 @@ import {
   attackSign,
   I,
   R,
+  RAD_PER_UNIT,
   RODS,
   rodBase,
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
+  SPIN_INPUT_SHIFT,
   type SimState,
   type Team,
   TEAM_RODS,
   type TickInput,
   toMm,
 } from '../../core/index.ts';
+import { angleToTravel, travelToAngle } from './foot-travel.ts';
 import type { InputEvent } from './queue.ts';
 
 export interface HeldRod {
@@ -25,9 +28,7 @@ export interface HeldRod {
 
 export interface SampleContext {
   readonly team: Team;
-  /** Rod rotation per mouse count, in spin input units. */
-  readonly unitsPerCount: number;
-  /** Rod slide per mouse count, in mm. */
+  /** Travel of the foot per mouse count, in mm, both along the rod and across it. */
   readonly mmPerCount: number;
   /** Current rod positions, so a slide into the end stop is not stored up. */
   readonly state: SimState;
@@ -36,43 +37,39 @@ export interface SampleContext {
 const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 const SHIFT = ['ShiftLeft', 'ShiftRight'];
 
-/** Collects the mouse counts meant for one rod and hands them out as whole units. */
-class Accumulator {
+/** Mouse movement meant for one rod that the rod has not made yet, in mm. */
+class Pending {
   private counts = 0;
-  private remainder = 0;
+  private mm = 0;
 
   add(counts: number): void {
     this.counts += counts;
   }
 
-  take(perCount: number, limit: number): number {
-    const exact = this.counts * perCount + this.remainder;
-    const whole = Math.trunc(exact);
+  /** All the distance asked for so far. */
+  ask(mmPerCount: number): number {
+    this.mm += this.counts * mmPerCount;
     this.counts = 0;
-    this.remainder = exact - whole;
-    return Math.max(-limit, Math.min(limit, whole));
+    return this.mm;
   }
 
-  /** Distance asked for this tick, in mm, keeping what full speed cannot cover yet. */
-  takeMm(mmPerCount: number, maxMm: number): number {
-    this.remainder += this.counts * mmPerCount;
-    this.counts = 0;
-    const move = Math.max(-maxMm, Math.min(maxMm, this.remainder));
-    this.remainder -= move;
-    return move;
-  }
-
-  /** Drops distance still waiting, for a rod that has reached the end of its travel. */
-  dropPending(): void {
-    this.remainder = 0;
-    this.counts = 0;
+  /** Takes off what this tick's command covers. The rest waits, so no movement is lost. */
+  done(mm: number): void {
+    this.mm -= mm;
   }
 
   clear(): void {
     this.counts = 0;
-    this.remainder = 0;
+    this.mm = 0;
   }
 }
+
+const SPIN_UNIT = SPIN_INPUT_SHIFT * RAD_PER_UNIT;
+const SLIDE_UNIT = SLIDE_MAX / SLIDE_INPUT_ONE;
+const SPIN_LIMIT = 32767;
+
+const wholeUnits = (exact: number, limit: number) =>
+  Math.max(-limit, Math.min(limit, Math.round(exact)));
 
 /**
  * Turns keys and mouse movement into rod commands. The rod picked last with 1 to 4
@@ -88,8 +85,8 @@ export class RodControls {
    * One per rod, so that movement from before a pick or a Shift change in the same
    * tick still goes to the rods that were moving then.
    */
-  private readonly spins = PICK.map(() => new Accumulator());
-  private readonly slides = PICK.map(() => new Accumulator());
+  private readonly spins = PICK.map(() => new Pending());
+  private readonly slides = PICK.map(() => new Pending());
   private selected = 3;
   private previous = 2;
 
@@ -118,27 +115,32 @@ export class RodControls {
     this.selected = slot;
   }
 
-  sample({ team, unitsPerCount, mmPerCount, state }: SampleContext, out: TickInput): void {
+  sample({ team, mmPerCount, state }: SampleContext, out: TickInput): void {
     // From the player's point of view: moving the mouse up slides up the screen,
     // and moving it right kicks to the right, for both teams.
     const sign = attackSign(team);
-    this.spins.forEach((accumulator, slot) => {
+    this.spins.forEach((turning, slot) => {
       const rod = TEAM_RODS[team][slot];
       const base = rod * I.size;
-      const spin = accumulator.take(unitsPerCount, 32767);
-      const asked = this.slides[slot].takeMm(mmPerCount, SLIDE_MAX);
-      const slide = Math.max(
-        -SLIDE_INPUT_ONE,
-        Math.min(SLIDE_INPUT_ONE, Math.round((asked / SLIDE_MAX) * SLIDE_INPUT_ONE)),
-      );
+
+      const angle = state[rodBase(rod) + R.target] * RAD_PER_UNIT;
+      const travel = angleToTravel(angle);
+      const turn = sign * turning.ask(mmPerCount);
+      const spin = wholeUnits((travelToAngle(travel + turn) - angle) / SPIN_UNIT, SPIN_LIMIT);
+      turning.done(sign * (angleToTravel(angle + spin * SPIN_UNIT) - travel));
+
+      const sliding = this.slides[slot];
+      const asked = sign * sliding.ask(mmPerCount);
+      const slide = wholeUnits(asked / SLIDE_UNIT, SLIDE_INPUT_ONE);
+      sliding.done(sign * slide * SLIDE_UNIT);
+
       const held = slot === this.selected || slot === this.previous;
-      out[base + I.spin] = sign * spin;
+      out[base + I.spin] = spin;
       out[base + I.hold] = held || spin !== 0 ? 1 : 0;
-      out[base + I.slide] = sign * slide;
+      out[base + I.slide] = slide;
       const y = toMm(state[rodBase(rod) + R.y]);
-      const travel = RODS[rod].travel;
-      const world = sign * asked;
-      if ((y >= travel && world > 0) || (y <= -travel && world < 0)) this.slides[slot].dropPending();
+      const limit = RODS[rod].travel;
+      if ((y >= limit && asked > 0) || (y <= -limit && asked < 0)) sliding.clear();
     });
   }
 
@@ -153,6 +155,6 @@ export class RodControls {
   /** Forgets pressed keys and pending movement, but not which rods are picked. */
   release(): void {
     this.pressed.clear();
-    for (const accumulator of [...this.spins, ...this.slides]) accumulator.clear();
+    for (const pending of [...this.spins, ...this.slides]) pending.clear();
   }
 }
