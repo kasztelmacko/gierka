@@ -69,11 +69,12 @@ forwards. From then on only physics acts:
   its spot. A goal counts once the middle of the ball is over the line,
   under the crossbar.
 
-The toss with `R` is the only random element. The ball drops into the middle and rolls to
-row 3 (45% for each team) or row 4 (5% for each team), where it stops if nobody touches it. A
-ball for row 4 goes through a gap in the row 3 before it, which can still stop it. The odds
-are at the top of `src/core/toss.ts`. The simulation itself draws nothing: it gets one random
-number, so the same number gives the same toss.
+The toss with `R` is the only random element. The ball drops into the middle and rolls towards
+one of the goals. Its starting speed is random, and with it the place where it stops if nobody
+touches it. For each team that is row 3 in about 24% of the tosses, row 4 in 17%, row 2 in 7%
+and row 1 in 2%. The ball leaves in a direction that is free of figures at that moment, but
+players can still get in its way. The curve is at the top of `src/core/toss.ts`. The simulation
+itself draws nothing: it gets one random number, so the same number gives the same toss.
 
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.

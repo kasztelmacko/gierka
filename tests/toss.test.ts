@@ -11,69 +11,65 @@ import {
   type SimState,
   START_LAYOUT,
   step,
-  TEAM_RODS,
+  STRANDED_TICKS,
   TICK_RATE,
   tossBall,
-  type TossTarget,
   toUnits,
 } from '../src/core/index.ts';
 import { ballSpeed, ballX, ballY, random } from './helpers.ts';
 
 const input = createInput();
-const name = ({ team, row }: TossTarget) => `team ${team + 1} row ${row}`;
-
-/** Lets the ball run until it lies still, for at most five seconds. */
+/** Lets the ball run until it lies still, for at most eight seconds. */
 function settle(s: SimState): void {
-  for (let i = 0; i < 5 * TICK_RATE; i++) {
+  for (let i = 0; i < 8 * TICK_RATE; i++) {
     step(s, input);
     if (i > TICK_RATE / 2 && ballSpeed(s) === 0) return;
   }
 }
 
-/** The row nearest to the ball, which is the one that can play it. */
-function rowAtBall(s: SimState): string {
-  const gaps = RODS.map(({ x }) => Math.abs(ballX(s) - x));
-  const rod = gaps.indexOf(Math.min(...gaps));
-  const team = RODS[rod].team;
-  return `team ${team + 1} row ${TEAM_RODS[team].indexOf(rod) + 1}`;
-}
+/** Rows as players count them, by their distance from the halfway line: 3, 4, 2, 1. */
+const RANK = [3, 4, 2, 1];
+const zone = (x: number) => Math.min(3, Math.floor(Math.abs(x) / 150));
 
-test('45% go to row 3 and 5% to row 4 of either team', () => {
+test('both sides are as likely, and rows 3, 4, 2 and 1 get the ball less and less often', () => {
   const s = createState(START_LAYOUT);
-  const counts: Record<string, number> = {};
   const next = random(1);
-  const total = 200_000;
+  const share: Record<number, number> = {};
+  let right = 0;
+  const total = 100_000;
   for (let i = 0; i < total; i++) {
-    const to = name(tossBall(s, Math.floor(next() * 2 ** 32)));
-    counts[to] = (counts[to] ?? 0) + 1;
+    const x = tossBall(s, Math.floor(next() * 2 ** 32));
+    if (x > 0) right++;
+    const row = RANK[zone(x)];
+    share[row] = (share[row] ?? 0) + 1 / total;
   }
-  expect(Object.keys(counts)).toHaveLength(4);
-  for (const team of [1, 2]) {
-    expect(counts[`team ${team} row 3`] / total).toBeCloseTo(0.45, 2);
-    expect(counts[`team ${team} row 4`] / total).toBeCloseTo(0.05, 2);
-  }
+  expect(right / total).toBeCloseTo(0.5, 2);
+  // Of both teams together.
+  expect(Math.abs(share[3] - 0.48)).toBeLessThan(0.02);
+  expect(Math.abs(share[4] - 0.34)).toBeLessThan(0.02);
+  expect(Math.abs(share[2] - 0.14)).toBeLessThan(0.02);
+  expect(Math.abs(share[1] - 0.03)).toBeLessThan(0.01);
 });
 
-test('the ball comes to rest at the row it was thrown to, wherever the upright rows stand', () => {
+test('the ball stops at the row it was thrown to, wherever the upright rows stand', () => {
   const next = random(2);
-  const seen = { 3: 0, 4: 0 };
   let arrived = 0;
-  let total = 0;
-  while (seen[4] < 25 || total < 150) {
+  let playable = 0;
+  const total = 300;
+  for (let i = 0; i < total; i++) {
     const s = createState(START_LAYOUT);
     RODS.forEach(({ travel }, rod) => {
       const y = toUnits((next() * 2 - 1) * travel);
       s[rodBase(rod) + R.y] = s[rodBase(rod) + R.slideTarget] = y;
     });
-    const target = tossBall(s, Math.floor(next() * 2 ** 32));
-    if (target.row === 3 && seen[3] >= 125) continue;
-    seen[target.row]++;
-    total++;
+    const x = tossBall(s, Math.floor(next() * 2 ** 32));
     settle(s);
-    if (rowAtBall(s) === name(target)) arrived++;
-    else console.log(`${name(target)} ended at ${ballX(s).toFixed(1)}, ${ballY(s).toFixed(1)}`);
+    for (let i = 0; i <= STRANDED_TICKS; i++) step(s, input);
+    if (s[S.goalTimer] === 0) playable++;
+    if (zone(ballX(s)) === zone(x) && ballX(s) * x > 0) arrived++;
   }
-  expect(arrived / total).toBe(1);
+  expect(arrived / total).toBeGreaterThan(0.95);
+  expect(playable / total).toBeGreaterThan(0.98);
 });
 
 test('the ball lands in the middle', () => {

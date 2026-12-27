@@ -1,30 +1,46 @@
 import {
   BALL_R,
   BOUNCE_LOSS,
+  FOOT_HALF_WIDTH,
   GRAVITY,
   MAX_SCORE,
   PITCH_BOUNCE,
   POS_ONE,
   RODS,
   ROLL_FRICTION,
-  TEAM_RODS,
-  type Team,
 } from './constants.ts';
 import { round, sqrt } from './math.ts';
 import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
-/** Chance that the ball goes to the midfield (row 3) of a team. The attack (row 4) gets the rest. */
-export const TOSS_TO_ROW_3 = 0.45;
-export const TOSS_TO_ROW_4 = 0.05;
+/**
+ * How likely the ball is to stop at each distance from the halfway line, towards either goal:
+ * distance in mm and height of the curve, with straight lines in between. Per team this gives
+ * about 24% for row 3 (at 75 mm), 17% for row 4 (225), 7% for row 2 (375) and 2% for row 1 (525).
+ */
+export const TOSS_CURVE: readonly (readonly [distance: number, height: number])[] = [
+  [10, 0],
+  [45, 1],
+  [110, 1],
+  [225, 0.6],
+  [375, 0.25],
+  [525, 0.05],
+  [580, 0],
+];
 
 /** Height of the ball's centre when it is let go: just clear of a figure standing on its head. */
 const TOSS_HEIGHT = 175;
 /** The ball lands on the halfway line, at most this far from the centre spot. */
 const LANDING_SPREAD = 30;
-/** Where the ball stops if nobody touches it: this far from the row at most, along the table. */
-const STOP_SPREAD = 20;
-/** Farthest from the centre line that a ball for row 3 crosses that row. */
-const CROSSING_SPREAD = 60;
+/** No foot reaches halfway between two rows, so no ball is thrown to stop this close to it. */
+const UNREACHABLE = 12;
+const ROW_GAP = 150;
+/** Farthest from the centre line that a ball stops. Near the goals the raised corners begin. */
+const STOP_WIDTH = 220;
+const STOP_WIDTH_AT_GOAL = 95;
+const NEAR_GOAL = 430;
+/** Room the ball needs beside the middle of a figure to roll past it. */
+const PASS = BALL_R + FOOT_HALF_WIDTH + 6;
+const PATHS_TRIED = 100;
 
 const FALL_SPEED = sqrt(2 * GRAVITY * (TOSS_HEIGHT - BALL_R));
 const FALL_TICKS = FALL_SPEED / GRAVITY;
@@ -55,54 +71,78 @@ function numbersFrom(seed: number): () => number {
   };
 }
 
-export interface TossTarget {
-  readonly team: Team;
-  /** The row as players count them. */
-  readonly row: 3 | 4;
+/** Height of the curve at this distance from the halfway line. */
+function curveAt(distance: number): number {
+  const toHalfway = distance - Math.floor(distance / ROW_GAP + 0.5) * ROW_GAP;
+  if (Math.abs(toHalfway) < UNREACHABLE) return 0;
+  for (let i = 1; i < TOSS_CURVE.length; i++) {
+    const [x0, h0] = TOSS_CURVE[i - 1];
+    const [x1, h1] = TOSS_CURVE[i];
+    if (distance >= x0 && distance <= x1) return h0 + ((h1 - h0) * (distance - x0)) / (x1 - x0);
+  }
+  return 0;
 }
 
-function pickTarget(draw: number): TossTarget {
-  if (draw < TOSS_TO_ROW_3) return { team: 0, row: 3 };
-  if (draw < 2 * TOSS_TO_ROW_3) return { team: 1, row: 3 };
-  return { team: draw < 2 * TOSS_TO_ROW_3 + TOSS_TO_ROW_4 ? 0 : 1, row: 4 };
+/** Draws a distance as often as the curve is high there. The curve is never higher than 1. */
+function pickDistance(next: () => number): number {
+  const end = TOSS_CURVE[TOSS_CURVE.length - 1][0];
+  for (;;) {
+    const distance = next() * end;
+    if (next() < curveAt(distance)) return distance;
+  }
 }
 
-/** The gap between two figures of a row that is nearest to the centre line. */
-function nearestGap(s: SimState, rod: number): number {
+/** Room between a ball that crosses a row at y and the middle of the nearest figure. */
+function roomAt(s: SimState, rod: number, y: number): number {
   const { count, spacing } = RODS[rod];
   const rowY = toMm(s[rodBase(rod) + R.y]);
-  let nearest = Infinity;
-  for (let i = 0; i < count - 1; i++) {
-    const y = rowY + (i + 1 - count / 2) * spacing;
-    if (Math.abs(y) < Math.abs(nearest)) nearest = y;
+  let room = Infinity;
+  for (let i = 0; i < count; i++) {
+    room = Math.min(room, Math.abs(y - rowY - (i - (count - 1) / 2) * spacing));
   }
-  return nearest;
+  return room;
 }
 
 /**
- * Throws the ball into the middle, from where it rolls to row 3 or 4 of one team. This is the
- * only chance in the game. All of it comes from the seed, which the caller draws, so the same
- * seed and state always give the same toss. From here on the ball obeys physics alone, and
- * players may stop it on its way. Rows and score stay, except that a finished match starts over.
+ * Throws the ball into the middle, from where it rolls towards one of the goals. How fast it
+ * starts decides where it stops, and that follows TOSS_CURVE. It leaves in a direction that is
+ * free of figures up to the row it stops at, if there is one, but players may still get in its
+ * way. This is the only chance in the game. All of it comes from the seed, which the caller
+ * draws, so the same seed and state always give the same toss. From here on the ball obeys
+ * physics alone. Rows and score stay, except that a finished match starts over.
+ * Returns where the ball stops if nothing touches it.
  */
-export function tossBall(s: SimState, seed: number): TossTarget {
+export function tossBall(s: SimState, seed: number): number {
   const next = numbersFrom(seed);
-  const target = pickTarget(next());
-  const rowX = RODS[TEAM_RODS[target.team][target.row - 1]].x;
-  const side = rowX < 0 ? -1 : 1;
-  const midfieldOnTheWay = RODS.findIndex(({ x, count }) => count === 5 && x * side > 0);
+  const side = next() < 0.5 ? -1 : 1;
+  const distance = pickDistance(next);
 
   const spread = (size: number) => (2 * next() - 1) * size;
-  const stopX = rowX + spread(STOP_SPREAD);
-  // Where the path meets the first row. A ball for row 4 goes between two figures there.
-  const crossY = target.row === 3 ? spread(CROSSING_SPREAD) : nearestGap(s, midfieldOnTheWay);
-  const landY = target.row === 3 ? spread(LANDING_SPREAD) : crossY / 2;
+  const width = distance > NEAR_GOAL ? STOP_WIDTH_AT_GOAL : Math.min(STOP_WIDTH, distance);
+  let landY = 0;
+  let slope = 0;
+  let best = -Infinity;
+  for (let i = 0; i < PATHS_TRIED && best < PASS; i++) {
+    const y = spread(LANDING_SPREAD);
+    const rise = (spread(width) - y) / distance;
+    let room = Infinity;
+    for (let rod = 0; rod < RODS.length; rod++) {
+      const rowX = RODS[rod].x * side;
+      // The row it stops at is meant to get the ball, so only those before it are passed.
+      if (rowX < 0 || rowX > distance - ROW_GAP / 2) continue;
+      room = Math.min(room, roomAt(s, rod, y + rise * rowX) / sqrt(1 + rise * rise));
+    }
+    if (room > best) {
+      best = room;
+      landY = y;
+      slope = rise;
+    }
+  }
 
-  const slope = (crossY - landY) / RODS[midfieldOnTheWay].x;
   const perX = sqrt(1 + slope * slope);
-  const speed = speedFor(Math.abs(stopX) * perX);
-  const vx = (side * speed) / perX;
-  const vy = vx * slope;
+  const forward = speedFor(distance * perX) / perX;
+  const vx = side * forward;
+  const vy = forward * slope;
 
   s[S.ballX] = toUnits(-vx * FALL_TICKS);
   s[S.ballY] = toUnits(landY - vy * FALL_TICKS);
@@ -120,5 +160,5 @@ export function tossBall(s: SimState, seed: number): TossTarget {
     s[S.score_team_1] = 0;
     s[S.score_team_2] = 0;
   }
-  return target;
+  return side * distance;
 }
