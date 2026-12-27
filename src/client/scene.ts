@@ -69,6 +69,10 @@ import { type BallLook, DEFAULT_TEAM_COLORS } from './settings.ts';
 /** Rounding of the table's edges, and of its corners seen from above. */
 const TABLE_EDGE = 9;
 const TABLE_CORNER = 34;
+/** The plates where a row goes through a wall. They fill the wall's flat part and barely stand out. */
+const PLATE_SIZE = 36;
+const PLATE_CORNER = 9;
+const PLATE_OUT = 2;
 /** Rounding of the pitch markings and tiles. */
 const MARK_CORNER = 26;
 const TILES_X = 12;
@@ -222,6 +226,29 @@ function tableGeometry(): THREE.BufferGeometry {
   });
   solid.translate(0, 0, TABLE_BOTTOM + TABLE_EDGE).rotateX(-Math.PI / 2);
   return toCreasedNormals(solid, 0.6);
+}
+
+/** A rounded square that goes through a whole wall and shows as a flat plate on both sides. */
+function plateGeometry(): THREE.BufferGeometry {
+  const edge = 1;
+  const half = PLATE_SIZE / 2;
+  const mid = half - PLATE_CORNER;
+  const square = new THREE.Shape();
+  square.moveTo(-mid, -half);
+  square.lineTo(mid, -half).absarc(mid, -mid, PLATE_CORNER, -Math.PI / 2, 0, false);
+  square.lineTo(half, mid).absarc(mid, mid, PLATE_CORNER, 0, Math.PI / 2, false);
+  square.lineTo(-mid, half).absarc(-mid, mid, PLATE_CORNER, Math.PI / 2, Math.PI, false);
+  square.lineTo(-half, -mid).absarc(-mid, -mid, PLATE_CORNER, Math.PI, Math.PI * 1.5, false);
+  const depth = RAIL_WIDTH + 2 * PLATE_OUT;
+  const solid = new THREE.ExtrudeGeometry(square, {
+    depth: depth - 2 * edge,
+    bevelThickness: edge,
+    bevelSize: edge,
+    bevelOffset: -edge,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  return toCreasedNormals(solid.translate(0, 0, edge - depth / 2), 0.6);
 }
 
 /** A rounded block with a number marks a rod. Only its filling is transparent. */
@@ -426,6 +453,18 @@ export class TableScene {
     table.castShadow = table.receiveShadow = true;
     table.renderOrder = TABLE_ORDER;
     this.scene.add(table);
+
+    const plate = plateGeometry();
+    const plateMaterial = standard(LOOK.plate);
+    for (const { x } of RODS) {
+      for (const side of [1, -1]) {
+        const mesh = new THREE.Mesh(plate, plateMaterial);
+        mesh.receiveShadow = true;
+        mesh.renderOrder = TABLE_ORDER;
+        add(mesh, x, ROD_HEIGHT, side * (FIELD_HALF_Y + RAIL_WIDTH / 2));
+      }
+    }
+
     add(
       flat(
         FIELD_HALF_X * 2,

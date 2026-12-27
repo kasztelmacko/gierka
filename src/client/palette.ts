@@ -91,6 +91,7 @@ export const LOOK = {
   pitchCorner: mix(dark, grass, 0.78),
   lines: light,
   goal: dark,
+  plate: dark,
   bar: mix(light, dark, 0.25),
   bumper: dark,
   scoreUnused: mix(light, dark, 0.6),
