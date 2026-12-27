@@ -1,7 +1,7 @@
 import { team_1, team_2, type Team } from '../core/index.ts';
 import { PALETTE } from './palette.ts';
 
-/** The designs of the ball. A plain ball has one colour, which the player picks. */
+/** The designs of the ball. The player picks the colour of a plain ball and of the dice. */
 export const BALL_LOOKS = ['checkers', 'blocks', 'dice', 'football', 'plain'] as const;
 export type BallLook = (typeof BALL_LOOKS)[number];
 
@@ -14,6 +14,8 @@ export interface Settings {
   ball: BallLook;
   /** Colour of a plain ball: a `TEAM_PALETTE` value that no team has. */
   ballColor: string;
+  /** Colour of the blocks on a dice ball, by the same rule. */
+  diceColor: string;
 }
 
 /** The only colours a team can have. */
@@ -41,6 +43,7 @@ const DEFAULTS: Settings = {
   colors: [...DEFAULT_TEAM_COLORS],
   ball: 'checkers',
   ballColor: PALETTE.vanilla,
+  diceColor: PALETTE.amaranth,
 };
 
 const isNumber = (value: unknown): value is number =>
@@ -65,10 +68,19 @@ function readColors(saved: unknown): [string, string] {
   return colors[0] === colors[1] ? [...DEFAULT_TEAM_COLORS] : colors;
 }
 
-/** The wanted colour, or the first free one if a team has it. */
-export function freeBallColor(wanted: string, taken: readonly string[]): string {
-  const free = [wanted, PALETTE.vanilla, PALETTE.pollen, PALETTE.amber];
-  return free.find((hex) => !taken.includes(hex))!;
+/** Colours the ball cannot have: those of the teams, and for the dice also the one behind them. */
+export function takenBallColors(look: BallLook, teams: readonly string[]): readonly string[] {
+  return look === 'dice' ? [...teams, PALETTE.vanilla] : teams;
+}
+
+/** The wanted colour, or the first free one if it is taken. */
+export function freeBallColor(look: BallLook, wanted: string, teams: readonly string[]): string {
+  const others =
+    look === 'dice'
+      ? [PALETTE.amaranth, PALETTE.teal, PALETTE.ocean]
+      : [PALETTE.vanilla, PALETTE.pollen, PALETTE.amber];
+  const taken = takenBallColors(look, teams);
+  return [wanted, ...others].find((hex) => !taken.includes(hex))!;
 }
 
 /** Reads saved settings, leaving out what this version does not know or cannot use. */
@@ -83,7 +95,13 @@ export function parseSettings(text: string | null): Settings {
     settings.colors = readColors(saved.colors);
     if (BALL_LOOKS.includes(saved.ball)) settings.ball = saved.ball;
     settings.ballColor = freeBallColor(
+      'plain',
       paletteColor(saved.ballColor) ?? DEFAULTS.ballColor,
+      settings.colors,
+    );
+    settings.diceColor = freeBallColor(
+      'dice',
+      paletteColor(saved.diceColor) ?? DEFAULTS.diceColor,
       settings.colors,
     );
     return settings;

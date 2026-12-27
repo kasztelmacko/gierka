@@ -359,6 +359,13 @@ describe('ball settings', () => {
   test('a plain ball never has the colour of a team', () => {
     expect(read({ ballColor: '#06d6a0' }).ballColor).toBe('#06d6a0');
     expect(read({ ballColor: DEFAULT_TEAM_COLORS[0] }).ballColor).toBe('#f8e9b5');
-    expect(freeBallColor('#f8e9b5', ['#f8e9b5', '#ffd166'])).toBe('#c1d375');
+    expect(freeBallColor('plain', '#f8e9b5', ['#f8e9b5', '#ffd166'])).toBe('#c1d375');
+  });
+
+  test('the dice have neither the colour of a team nor that of the ball behind them', () => {
+    expect(read({}).diceColor).toBe('#881b34');
+    expect(read({ diceColor: '#06d6a0' }).diceColor).toBe('#06d6a0');
+    expect(read({ diceColor: '#f8e9b5' }).diceColor).toBe('#881b34');
+    expect(freeBallColor('dice', '#881b34', ['#881b34', '#073b4c'])).toBe('#118ab2');
   });
 });

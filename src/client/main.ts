@@ -12,6 +12,7 @@ import {
   loadSettings,
   readSensitivity,
   saveSettings,
+  takenBallColors,
   TEAM_PALETTE,
 } from './settings.ts';
 
@@ -122,21 +123,25 @@ const ballChoices = BALL_LOOKS.map((look) => {
 
 const swatches: { owner: Team | 'ball'; hex: string; input: HTMLInputElement }[] = [];
 
-/** Shows the colours and the ball in the menu and on the table. A colour a team has is off for the others. */
+/** Shows the colours and the ball in the menu and on the table. A taken colour is off for the others. */
 function applyColors(): void {
   const { colors, ball } = settings;
-  settings.ballColor = freeBallColor(settings.ballColor, colors);
+  settings.ballColor = freeBallColor('plain', settings.ballColor, colors);
+  settings.diceColor = freeBallColor('dice', settings.diceColor, colors);
+  const ballColor = ball === 'dice' ? settings.diceColor : settings.ballColor;
   for (const { owner, hex, input } of swatches) {
-    input.checked = hex === (owner === 'ball' ? settings.ballColor : colors[owner]);
-    input.disabled = !input.checked && colors.includes(hex);
+    input.checked = hex === (owner === 'ball' ? ballColor : colors[owner]);
+    const taken = owner === 'ball' ? takenBallColors(ball, colors) : colors;
+    input.disabled = !input.checked && taken.includes(hex);
   }
   for (const { look, input, preview } of ballChoices) {
     input.checked = look === ball;
-    preview.dataset.color = settings.ballColor;
+    preview.dataset.color = look === 'dice' ? settings.diceColor : settings.ballColor;
   }
-  byId('ball-color').hidden = ball !== 'plain';
+  byId('ball-color').hidden = ball !== 'plain' && ball !== 'dice';
+  byId('ball-color-name').textContent = ball === 'dice' ? 'Dice' : 'Ball';
   scene.setTeamColors(colors);
-  scene.setBall(ball, settings.ballColor);
+  scene.setBall(ball, ballColor);
 }
 
 function addSwatches(owner: Team | 'ball', host: string): void {
@@ -148,8 +153,9 @@ function addSwatches(owner: Team | 'ball', host: string): void {
     input.setAttribute('aria-label', name);
     input.dataset.block = hex;
     input.addEventListener('change', () => {
-      if (owner === 'ball') settings.ballColor = hex;
-      else settings.colors[owner] = hex;
+      if (owner !== 'ball') settings.colors[owner] = hex;
+      else if (settings.ball === 'dice') settings.diceColor = hex;
+      else settings.ballColor = hex;
       applyColors();
       saveSettings(settings);
     });

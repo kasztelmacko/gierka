@@ -5,9 +5,10 @@ import type { BallLook } from './settings.ts';
 // The ball is a cube blown up to a sphere, so a design is one square that is drawn on all six sides.
 
 const SIZE = 512;
-type Draw = (g: CanvasRenderingContext2D) => void;
+/** Only some designs use the colour, which the player picks. */
+type Draw = (g: CanvasRenderingContext2D, color: string) => void;
 
-const { vanilla, teal, amaranth } = PALETTE;
+const { vanilla, teal } = PALETTE;
 
 function block(g: CanvasRenderingContext2D, color: string, x: number, y: number, size: number, corner: number): void {
   g.fillStyle = color;
@@ -30,16 +31,16 @@ function fill(g: CanvasRenderingContext2D, color: string): void {
   g.fillRect(0, 0, SIZE, SIZE);
 }
 
-const DESIGNS: Record<Exclude<BallLook, 'plain'>, Draw> = {
+const DESIGNS: Record<BallLook, Draw> = {
   /** Light blocks with dark gaps. */
   blocks: (g) => {
     fill(g, teal);
     tiles(g, [vanilla, vanilla, vanilla, vanilla]);
   },
-  /** One red block on each side. */
-  dice: (g) => {
+  /** One coloured block on each side. */
+  dice: (g, color) => {
     fill(g, vanilla);
-    block(g, amaranth, SIZE * 0.25, SIZE * 0.25, SIZE * 0.5, 62);
+    block(g, color, SIZE * 0.25, SIZE * 0.25, SIZE * 0.5, 62);
   },
   /** Light and dark blocks in turn. */
   checkers: (g) => {
@@ -54,15 +55,13 @@ const DESIGNS: Record<Exclude<BallLook, 'plain'>, Draw> = {
     g.fillRect(0, SIZE / 2 - 9, SIZE, 18);
     block(g, teal, SIZE * 0.29, SIZE * 0.29, SIZE * 0.42, 54);
   },
+  plain: fill,
 };
 
-/** The colour is that of a plain ball. */
 export function ballTexture(look: BallLook, color: string): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
-  const g = canvas.getContext('2d')!;
-  if (look === 'plain') fill(g, color);
-  else DESIGNS[look](g);
+  DESIGNS[look](canvas.getContext('2d')!, color);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
