@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { LOOK, PALETTE } from './palette.ts';
 
 // Draws a 3D block behind every menu element with data-block, in the look of the scoreboard
 // cubes. The page keeps the layout, the text and the clicks. One unit is one CSS pixel from the
@@ -7,11 +8,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 // element exactly. The canvas scrolls along with its elements, so the text never lags behind.
 
 const TONES: Record<string, string> = {
-  light: '#f8e9b5',
-  second: '#c1d375',
-  dark: '#073b4c',
-  // The metal of the scoreboard rod.
-  stick: '#c9ced4',
+  light: PALETTE.vanilla,
+  second: PALETTE.amber,
+  dark: PALETTE.teal,
+  // As the scoreboard rod.
+  stick: LOOK.bar,
 };
 const SELECTED = '[aria-selected=true], :has(:checked)';
 /** Depth of a block as a share of its height. */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   attackSign,
   BALL_R,
@@ -30,7 +31,6 @@ import {
   ROD_HEIGHT,
   RODS,
   rodBase,
-  ROOM_FLOOR,
   S,
   SCORE_CUBE,
   SCORE_GAP,
@@ -59,18 +59,19 @@ import {
 } from '../core/index.ts';
 import { FOOT_PROFILE } from '../core/collision.ts';
 import type { HeldRod } from './input/rod-controls.ts';
+import { LOOK, mix, PALETTE } from './palette.ts';
 import { DEFAULT_TEAM_COLORS } from './settings.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.
 
-const PICKED_COLOR = 0xffa526;
-const PREVIOUS_COLOR = 0x35c6ff;
-const ENEMY_HELD_COLOR = 0xff4d8d;
-const BAR_COLOR = 0xc9ced4;
-/** The two greens of the pitch stripes. The goal floors have the first one. */
-const PITCH_GREENS = ['#1a7a40', '#17713a'] as const;
-const OUTLINE_COLOR = 0xf8e9b5;
+/** Rounding of the table's edges, and of its corners seen from above. */
+const TABLE_EDGE = 9;
+const TABLE_CORNER = 34;
+/** Rounding of the pitch markings and tiles. */
+const MARK_CORNER = 26;
+const TILES_X = 12;
+const TILES_Y = 7;
 /**
  * The table is drawn first and the ball's outline second, only where the table is in front of
  * the ball. Everything else comes later, so what stands in front of the table covers the outline.
@@ -78,24 +79,13 @@ const OUTLINE_COLOR = 0xf8e9b5;
 const TABLE_ORDER = -2;
 const OUTLINE_ORDER = -1;
 const SCORE_EDGE = 2.6;
-const SCORE_UNUSED = 0x4a4f55;
 const SCORE_SLIDE_MS = 280;
 
-const standard = (color: number, roughness = 0.6, metalness = 0) =>
+const standard = (color: string, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
 function hexNumber(hex: string): number {
   return Number.parseInt(hex.slice(1), 16);
-}
-
-function mixHex(hex: string, toward: number, amount: number): number {
-  const from = hexNumber(hex);
-  const mix = (shift: number) => {
-    const a = (from >> shift) & 255;
-    const b = (toward >> shift) & 255;
-    return Math.round(a + (b - a) * amount);
-  };
-  return (mix(16) << 16) | (mix(8) << 8) | mix(0);
 }
 
 function luminance(hex: string): number {
@@ -108,6 +98,8 @@ interface RodView {
   readonly spinner: THREE.Group;
   readonly bar: THREE.MeshStandardMaterial;
   readonly grip: THREE.MeshStandardMaterial;
+  /** Colour of the grip while nobody holds the rod. */
+  gripColor: string;
   readonly plastic: THREE.MeshStandardMaterial;
   readonly trims: THREE.MeshStandardMaterial[];
   readonly team: Team;
@@ -122,20 +114,30 @@ interface ScoreCube {
 }
 
 function pitchTexture(): THREE.Texture {
-  const scale = 1.6;
-  const w = FIELD_HALF_X * 2 * scale;
-  const h = FIELD_HALF_Y * 2 * scale;
+  const scale = 2.5;
+  const w = FIELD_HALF_X * 2;
+  const h = FIELD_HALF_Y * 2;
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = w * scale;
+  canvas.height = h * scale;
   const g = canvas.getContext('2d')!;
-  for (let i = 0; i < 16; i++) {
-    g.fillStyle = PITCH_GREENS[i % 2];
-    g.fillRect((i * w) / 16, 0, w / 16 + 1, h);
-  }
-  g.translate(w / 2, h / 2);
   g.scale(scale, scale);
-  g.fillStyle = 'rgba(255,255,255,0.07)';
+  g.translate(w / 2, h / 2);
+  g.fillStyle = LOOK.pitch;
+  g.fillRect(-w / 2, -h / 2, w, h);
+
+  const tileW = w / TILES_X;
+  const tileH = h / TILES_Y;
+  g.fillStyle = LOOK.pitchTile;
+  for (let i = 0; i < TILES_X; i++) {
+    for (let j = i % 2; j < TILES_Y; j += 2) {
+      g.beginPath();
+      g.roundRect(i * tileW - w / 2 + 2, j * tileH - h / 2 + 2, tileW - 4, tileH - 4, 14);
+      g.fill();
+    }
+  }
+
+  g.fillStyle = LOOK.pitchCorner;
   for (const sx of [1, -1]) {
     for (const sy of [1, -1]) {
       g.beginPath();
@@ -145,27 +147,35 @@ function pitchTexture(): THREE.Texture {
       g.fill();
     }
   }
-  g.strokeStyle = g.fillStyle = '#f4f7f2';
-  g.lineWidth = 5;
-  g.strokeRect(-FIELD_HALF_X + 14, -FIELD_HALF_Y + 14, FIELD_HALF_X * 2 - 28, FIELD_HALF_Y * 2 - 28);
-  g.beginPath();
-  g.moveTo(0, -FIELD_HALF_Y + 14);
-  g.lineTo(0, FIELD_HALF_Y - 14);
-  g.stroke();
-  g.beginPath();
-  g.arc(0, 0, 92, 0, Math.PI * 2);
-  g.stroke();
-  g.beginPath();
-  g.arc(0, 0, 8, 0, Math.PI * 2);
-  g.fill();
-  for (const side of [1, -1]) {
-    g.save();
-    g.scale(side, 1);
-    g.strokeRect(FIELD_HALF_X - 174, -190, 160, 380);
-    g.strokeRect(FIELD_HALF_X - 84, -125, 70, 250);
+
+  g.strokeStyle = g.fillStyle = LOOK.lines;
+  g.lineWidth = 6;
+  const outline = (x: number, y: number, width: number, height: number, corner: number | number[]) => {
     g.beginPath();
-    g.arc(FIELD_HALF_X - 174, 0, 62, Math.PI / 2, (Math.PI * 3) / 2);
+    g.roundRect(x, y, width, height, corner);
     g.stroke();
+  };
+  const spot = (x: number, size: number) => {
+    g.beginPath();
+    g.roundRect(x - size / 2, -size / 2, size, size, size / 4);
+    g.fill();
+  };
+  const edge = FIELD_HALF_X - 14;
+  const side = FIELD_HALF_Y - 14;
+  outline(-edge, -side, edge * 2, side * 2, MARK_CORNER);
+  g.beginPath();
+  g.moveTo(0, -side);
+  g.lineTo(0, side);
+  g.stroke();
+  outline(-85, -85, 170, 170, MARK_CORNER * 1.6);
+  spot(0, 20);
+  for (const end of [1, -1]) {
+    g.save();
+    g.scale(end, 1);
+    outline(edge - 160, -190, 160, 380, [MARK_CORNER, 0, 0, MARK_CORNER]);
+    outline(edge - 70, -125, 70, 250, [MARK_CORNER, 0, 0, MARK_CORNER]);
+    outline(edge - 212, -58, 52, 116, [MARK_CORNER, 0, 0, MARK_CORNER]);
+    spot(edge - 115, 12);
     g.restore();
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -174,14 +184,57 @@ function pitchTexture(): THREE.Texture {
   return texture;
 }
 
+/** The body of the table in one piece, with the pitch and the goals cut out and rounded edges. */
+function tableGeometry(): THREE.BufferGeometry {
+  const corner = TABLE_CORNER;
+  const x = TABLE_HALF_X;
+  const y = TABLE_HALF_Y;
+  const body = new THREE.Shape();
+  body.moveTo(-x + corner, -y);
+  body.lineTo(x - corner, -y).absarc(x - corner, -y + corner, corner, -Math.PI / 2, 0, false);
+  body.lineTo(x, y - corner).absarc(x - corner, y - corner, corner, 0, Math.PI / 2, false);
+  body.lineTo(-x + corner, y).absarc(-x + corner, y - corner, corner, Math.PI / 2, Math.PI, false);
+  body.lineTo(-x, -y + corner).absarc(-x + corner, -y + corner, corner, Math.PI, Math.PI * 1.5, false);
+  const goal = FIELD_HALF_X + GOAL_DEPTH;
+  body.holes.push(
+    new THREE.Path(
+      [
+        [FIELD_HALF_X, FIELD_HALF_Y],
+        [FIELD_HALF_X, GOAL_HALF_Y],
+        [goal, GOAL_HALF_Y],
+        [goal, -GOAL_HALF_Y],
+        [FIELD_HALF_X, -GOAL_HALF_Y],
+        [FIELD_HALF_X, -FIELD_HALF_Y],
+        [-FIELD_HALF_X, -FIELD_HALF_Y],
+        [-FIELD_HALF_X, -GOAL_HALF_Y],
+        [-goal, -GOAL_HALF_Y],
+        [-goal, GOAL_HALF_Y],
+        [-FIELD_HALF_X, GOAL_HALF_Y],
+        [-FIELD_HALF_X, FIELD_HALF_Y],
+      ].map(([px, py]) => new THREE.Vector2(px, py)),
+    ),
+  );
+  const solid = new THREE.ExtrudeGeometry(body, {
+    depth: RAIL_TOP - TABLE_BOTTOM - 2 * TABLE_EDGE,
+    bevelThickness: TABLE_EDGE,
+    bevelSize: TABLE_EDGE,
+    // Rounds the edges off, so that the walls stay where the ball meets them.
+    bevelOffset: -TABLE_EDGE,
+    bevelSegments: 5,
+    curveSegments: 10,
+  });
+  solid.translate(0, 0, TABLE_BOTTOM + TABLE_EDGE).rotateX(-Math.PI / 2);
+  return toCreasedNormals(solid, 0.6);
+}
+
 function ballTexture(): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 64;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = '#ffffff';
+  g.fillStyle = LOOK.ball;
   g.fillRect(0, 0, 128, 64);
-  g.fillStyle = '#d3392f';
+  g.fillStyle = LOOK.ballMark;
   for (let i = 0; i < 4; i++) g.fillRect(i * 32 + 10, 24, 12, 16);
   g.fillRect(0, 0, 128, 7);
   g.fillRect(0, 57, 128, 7);
@@ -190,34 +243,23 @@ function ballTexture(): THREE.Texture {
   return texture;
 }
 
-/** A ring and a number mark a rod. Only the disc behind them is transparent. */
+/** A rounded block with a number marks a rod. */
 function labelTexture(text: string, color: string): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = 'rgba(20, 23, 27, 0.4)';
-  g.beginPath();
-  g.arc(64, 64, 58, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = color;
-  g.lineWidth = 9;
-  g.beginPath();
-  g.arc(64, 64, 58, 0, Math.PI * 2);
-  g.stroke();
   g.fillStyle = color;
-  g.font = '700 78px system-ui, sans-serif';
+  g.beginPath();
+  g.roundRect(8, 8, 112, 112, 22);
+  g.fill();
+  g.fillStyle = PALETTE.teal;
+  g.font = '96px "Jersey 25", system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(text, 64, 69);
+  g.fillText(text, 64, 68);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
-}
-
-function box(w: number, h: number, d: number, material: THREE.Material): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
 }
 
 function roundedBox(w: number, h: number, d: number, radius: number, material: THREE.Material): THREE.Mesh {
@@ -284,7 +326,7 @@ function footGeometry(): THREE.BufferGeometry {
 /** Draws the rim of the ball, and only the part of it that the table hides. */
 function outlineMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { color: { value: new THREE.Color(OUTLINE_COLOR) } },
+    uniforms: { color: { value: new THREE.Color(LOOK.lines) } },
     vertexShader: `
       varying vec3 vNormal;
       varying vec3 vView;
@@ -328,7 +370,7 @@ export class TableScene {
   private lastScoreTick = 0;
   /** Simulated time last drawn, in ticks. */
   private lastTime = 0;
-  private readonly sun = new THREE.DirectionalLight(0xfff3df, 2.6);
+  private readonly sun = new THREE.DirectionalLight(0xffffff, 1.9);
   private team: Team = team_1;
   private colors: [string, string] = [...DEFAULT_TEAM_COLORS];
 
@@ -336,17 +378,24 @@ export class TableScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.scene.background = new THREE.Color(0x23272d);
+    this.scene.background = new THREE.Color(LOOK.room);
     this.addLights();
     this.addTable();
     RODS.forEach((_, i) => {
       this.rods.push(this.addRod(i));
     });
 
+    const ballMap = ballTexture();
     this.ball = new THREE.Mesh(
       new THREE.SphereGeometry(BALL_R, 32, 20),
-      new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.35 }),
+      new THREE.MeshStandardMaterial({
+        map: ballMap,
+        roughness: 0.5,
+        // Glows a little, so that it stays easy to follow in the shadow of a row.
+        emissive: 0xffffff,
+        emissiveMap: ballMap,
+        emissiveIntensity: 0.25,
+      }),
     );
     this.ball.castShadow = true;
     this.ballOutline = new THREE.Mesh(this.ball.geometry, outlineMaterial());
@@ -357,12 +406,15 @@ export class TableScene {
     this.addScoreboard();
     this.setTeam(team_1);
     this.setTeamColors(this.colors);
+    // The numbers are drawn again once their font has arrived.
+    document.fonts.load('96px "Jersey 25"').then(() => this.labels.clear(), () => {});
     window.addEventListener('resize', () => this.resize());
     this.resize();
   }
 
   private addLights(): void {
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4048, 1.5));
+    // Together the lights show a surface that faces up in its own colour.
+    this.scene.add(new THREE.HemisphereLight(0xffffff, mix(PALETTE.teal, PALETTE.vanilla, 0.4), 1.3));
     const { sun } = this;
     sun.position.set(-350, 1500, 250);
     sun.castShadow = true;
@@ -379,65 +431,50 @@ export class TableScene {
   }
 
   private addTable(): void {
-    const frame = standard(0x111214, 0.45);
     const add = (mesh: THREE.Mesh, x: number, y: number, z: number) => {
-      if (mesh.material === frame) mesh.renderOrder = TABLE_ORDER;
       mesh.position.set(x, y, z);
       this.scene.add(mesh);
     };
+    const flat = (width: number, depth: number, material: THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.receiveShadow = true;
+      return mesh;
+    };
 
-    const pitch = new THREE.Mesh(
-      new THREE.PlaneGeometry(FIELD_HALF_X * 2, FIELD_HALF_Y * 2),
-      new THREE.MeshStandardMaterial({ map: pitchTexture(), roughness: 0.85 }),
+    const table = new THREE.Mesh(tableGeometry(), standard(LOOK.frame));
+    table.castShadow = table.receiveShadow = true;
+    table.renderOrder = TABLE_ORDER;
+    this.scene.add(table);
+    add(
+      flat(
+        FIELD_HALF_X * 2,
+        FIELD_HALF_Y * 2,
+        new THREE.MeshStandardMaterial({ map: pitchTexture(), roughness: 0.85 }),
+      ),
+      0,
+      0,
+      0,
     );
-    pitch.rotation.x = -Math.PI / 2;
-    pitch.receiveShadow = true;
-    this.scene.add(pitch);
 
-    const bodyDepth = -TABLE_BOTTOM;
-    const railH = RAIL_TOP + bodyDepth;
-    const railY = RAIL_TOP - railH / 2;
-    const endWidth = TABLE_HALF_X - FIELD_HALF_X;
-    const fullLength = (FIELD_HALF_X + endWidth) * 2;
+    const white = standard(LOOK.goal, 0.4);
+    const net = new THREE.MeshStandardMaterial({ color: LOOK.goal, transparent: true, opacity: 0.18 });
     for (const side of [1, -1]) {
-      add(box(fullLength, railH, RAIL_WIDTH, frame), 0, railY, side * (FIELD_HALF_Y + RAIL_WIDTH / 2));
-      const wall = FIELD_HALF_Y - GOAL_HALF_Y;
-      const x = side * (FIELD_HALF_X + endWidth / 2);
+      const middle = side * (FIELD_HALF_X + GOAL_DEPTH / 2);
+      add(flat(GOAL_DEPTH, GOAL_HALF_Y * 2, standard(LOOK.pitch, 0.85)), middle, 0.5, 0);
+      const height = RAIL_TOP - 14;
       for (const s of [1, -1]) {
-        add(box(endWidth, railH, wall, frame), x, railY, s * (GOAL_HALF_Y + wall / 2));
+        add(roundedBox(8, height, 8, 2.5, white), side * FIELD_HALF_X, height / 2, s * (GOAL_HALF_Y + 4));
       }
-      const back = box(endWidth - GOAL_DEPTH, railH, GOAL_HALF_Y * 2, frame);
-      add(back, side * (FIELD_HALF_X + GOAL_DEPTH + (endWidth - GOAL_DEPTH) / 2), railY, 0);
-      const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_HALF_Y * 2),
-        standard(hexNumber(PITCH_GREENS[0]), 0.85),
-      );
-      floor.rotation.x = -Math.PI / 2;
-      add(floor, side * (FIELD_HALF_X + GOAL_DEPTH / 2), 0.5, 0);
-      const white = standard(0xf2f4f1, 0.4);
-      for (const s of [1, -1]) {
-        add(box(8, RAIL_TOP - 14, 8, white), side * FIELD_HALF_X, (RAIL_TOP - 14) / 2, s * (GOAL_HALF_Y + 4));
-      }
-      add(box(8, 8, GOAL_HALF_Y * 2 + 16, white), side * FIELD_HALF_X, RAIL_TOP - 14, 0);
-      const net = new THREE.MeshStandardMaterial({ color: 0xf2f4f1, transparent: true, opacity: 0.18 });
-      const roof = new THREE.Mesh(
-        new THREE.BoxGeometry(GOAL_DEPTH, BAR_THICKNESS / 2, GOAL_HALF_Y * 2),
-        net,
-      );
-      add(roof, side * (FIELD_HALF_X + GOAL_DEPTH / 2), BAR_BOTTOM + (BAR_THICKNESS * 3) / 4, 0);
-      for (const s of [1, -1]) {
-        add(box(80, 700, 80, frame), side * (fullLength / 2 - 60), -bodyDepth - 350, s * (FIELD_HALF_Y - 10));
-      }
+      add(roundedBox(8, 8, GOAL_HALF_Y * 2 + 16, 2.5, white), side * FIELD_HALF_X, height, 0);
+      const roof = new THREE.BoxGeometry(GOAL_DEPTH, BAR_THICKNESS / 2, GOAL_HALF_Y * 2);
+      add(new THREE.Mesh(roof, net), middle, BAR_BOTTOM + (BAR_THICKNESS * 3) / 4, 0);
     }
-
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), standard(0x3a3f47, 0.95));
-    floor.rotation.x = -Math.PI / 2;
-    add(floor, 0, ROOM_FLOOR, 0);
   }
 
   private addScoreboard(): void {
     const geometry = new RoundedBoxGeometry(SCORE_CUBE, SCORE_CUBE, SCORE_CUBE, 3, SCORE_EDGE);
-    const rodMaterial = standard(0xc9ced4, 0.25, 0.75);
+    const rodMaterial = standard(LOOK.bar);
     const rodLength = SCORE_POST_Y * 2;
     const postHeight = SCORE_POST_TOP - RAIL_TOP;
     for (const team of [team_1, team_2] as const) {
@@ -448,12 +485,12 @@ export class TableScene {
       rod.castShadow = true;
       this.scene.add(rod);
       for (const side of [1, -1]) {
-        const post = box(SCORE_POST, postHeight, SCORE_POST, rodMaterial);
+        const post = roundedBox(SCORE_POST, postHeight, SCORE_POST, 2.5, rodMaterial);
         post.position.set(x, RAIL_TOP + postHeight / 2, side * SCORE_POST_Y);
         this.scene.add(post);
       }
       for (let index = 0; index < MAX_SCORE; index++) {
-        const material = standard(SCORE_UNUSED, 0.45);
+        const material = standard(LOOK.scoreUnused, 0.45);
         const mesh = new THREE.Mesh(geometry, material);
         mesh.castShadow = mesh.receiveShadow = true;
         this.scene.add(mesh);
@@ -487,7 +524,7 @@ export class TableScene {
       }
       const x = (cube.team === team_1 ? -1 : 1) * SCORE_X;
       cube.mesh.position.set(x, SCORE_HEIGHT, z);
-      cube.material.color.setHex(scored ? this.scoreColor(cube.team) : SCORE_UNUSED);
+      cube.material.color.set(scored ? this.scoreColor(cube.team) : LOOK.scoreUnused);
     }
   }
 
@@ -511,9 +548,9 @@ export class TableScene {
     this.placeScoreCubes();
   }
 
-  private scoreColor(team: Team): number {
+  private scoreColor(team: Team): string {
     const hex = this.colors[team];
-    return luminance(hex) < 0.3 ? mixHex(hex, 0xffffff, 0.72) : hexNumber(hex);
+    return luminance(hex) < 0.3 ? mix(hex, PALETTE.vanilla, 0.72) : hex;
   }
 
   private addFigure(
@@ -522,7 +559,7 @@ export class TableScene {
     plastic: THREE.Material,
     trims: THREE.MeshStandardMaterial[],
   ): void {
-    const trim = standard(0xffffff, 0.5);
+    const trim = standard(PALETTE.vanilla, 0.5);
     trims.push(trim);
     const part = (mesh: THREE.Mesh, y: number, material = plastic) => {
       mesh.material = material;
@@ -550,7 +587,7 @@ export class TableScene {
     const spinner = new THREE.Group();
     root.add(spinner);
 
-    const bar = standard(BAR_COLOR, 0.25, 0.75);
+    const bar = standard(LOOK.bar);
     const wall = FIELD_HALF_Y + RAIL_WIDTH;
     const barEnd = wall + travel + 12;
     const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(BAR_R, BAR_R, barEnd * 2, 16), bar);
@@ -558,20 +595,18 @@ export class TableScene {
     barMesh.castShadow = true;
     spinner.add(barMesh);
 
-    // setTeamColors() paints the grip, the figures and their trim.
-    const grip = standard(0xffffff, 0.7);
-    const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(15, 13, 110, 20), grip);
-    gripMesh.rotation.x = Math.PI / 2;
+    // setTeamColors() and setHeld() paint the grip, the figures and their trim.
+    const grip = standard(PALETTE.vanilla, 0.7);
+    const gripMesh = roundedBox(28, 28, 110, 6, grip);
     gripMesh.position.z = near * (barEnd + 50);
-    gripMesh.castShadow = true;
     spinner.add(gripMesh);
 
-    const plastic = standard(0xffffff, 0.38);
+    const plastic = standard(PALETTE.vanilla, 0.38);
     const trims: THREE.MeshStandardMaterial[] = [];
     for (let i = 0; i < count; i++) {
       this.addFigure(spinner, (i - (count - 1) / 2) * spacing, plastic, trims);
     }
-    const rubber = standard(0x2a2c30, 0.9);
+    const rubber = standard(LOOK.bumper, 0.9);
     const bumperSpan = ((count - 1) / 2) * spacing + 25;
     for (const side of [1, -1]) {
       const bumper = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 10, 16), rubber);
@@ -589,14 +624,13 @@ export class TableScene {
     anchor.position.copy(root.position);
     anchor.add(label);
     this.scene.add(root, anchor);
-    return { root, spinner, bar, grip, plastic, trims, team, label };
+    return { root, spinner, bar, grip, gripColor: '', plastic, trims, team, label };
   }
 
-  private label(text: string, color: number): THREE.Texture {
-    const css = `#${color.toString(16).padStart(6, '0')}`;
-    const key = text + css;
+  private label(text: string, color: string): THREE.Texture {
+    const key = text + color;
     let texture = this.labels.get(key);
-    if (!texture) this.labels.set(key, (texture = labelTexture(text, css)));
+    if (!texture) this.labels.set(key, (texture = labelTexture(text, color)));
     return texture;
   }
 
@@ -611,10 +645,10 @@ export class TableScene {
     this.colors = [colors[0], colors[1]];
     for (const view of this.rods) {
       const hex = this.colors[view.team];
-      view.plastic.color.setHex(hexNumber(hex));
-      view.grip.color.setHex(mixHex(hex, 0x000000, 0.22));
-      const trim = luminance(hex) < 0.45 ? mixHex(hex, 0xffffff, 0.82) : mixHex(hex, 0x000000, 0.72);
-      for (const material of view.trims) material.color.setHex(trim);
+      view.plastic.color.set(hex);
+      view.gripColor = mix(hex, PALETTE.teal, 0.22);
+      const trim = luminance(hex) < 0.45 ? mix(hex, PALETTE.vanilla, 0.82) : mix(hex, PALETTE.teal, 0.72);
+      for (const material of view.trims) material.color.set(trim);
     }
     this.placeScoreCubes();
   }
@@ -643,29 +677,28 @@ export class TableScene {
         const enemyHeld = state[rodBase(index) + R.held] !== 0;
         view.label.visible = enemyHeld;
         if (!enemyHeld) {
-          view.bar.color.setHex(BAR_COLOR);
-          view.bar.emissive.setHex(0);
-          view.grip.emissive.setHex(0);
+          view.bar.color.set(LOOK.bar);
+          view.bar.emissive.set(0);
+          view.grip.color.set(view.gripColor);
           return;
         }
         const enemySlot = TEAM_RODS[this.team === team_1 ? team_2 : team_1].indexOf(index);
         const material = view.label.material;
-        const texture = this.label(String(enemySlot + 1), ENEMY_HELD_COLOR);
+        const texture = this.label(String(enemySlot + 1), LOOK.enemyHeld);
         if (material.map !== texture) {
           material.map = texture;
           material.needsUpdate = true;
         }
         material.opacity = 1;
         view.label.scale.setScalar(56);
-        view.bar.color.setHex(ENEMY_HELD_COLOR);
-        view.bar.emissive.setHex(ENEMY_HELD_COLOR);
-        view.bar.emissiveIntensity = 0.8;
-        view.grip.emissive.setHex(ENEMY_HELD_COLOR);
-        view.grip.emissiveIntensity = 0.9;
+        view.bar.color.set(LOOK.enemyHeld);
+        view.bar.emissive.set(LOOK.enemyHeld);
+        view.bar.emissiveIntensity = 0.3;
+        view.grip.color.set(LOOK.enemyHeld);
         return;
       }
       view.label.visible = true;
-      const color = mine ? (mine.selected ? PICKED_COLOR : PREVIOUS_COLOR) : 0x8d949c;
+      const color = mine ? (mine.selected ? LOOK.picked : LOOK.previous) : LOOK.notHeld;
       const material = view.label.material;
       const selected = mine?.selected ?? false;
       const texture = this.label(String(slot + 1), color);
@@ -675,11 +708,10 @@ export class TableScene {
       }
       material.opacity = 1;
       view.label.scale.setScalar(46);
-      view.bar.color.setHex(selected ? color : BAR_COLOR);
-      view.bar.emissive.setHex(selected ? color : 0);
-      view.bar.emissiveIntensity = 0.8;
-      view.grip.emissive.setHex(mine ? color : 0);
-      view.grip.emissiveIntensity = selected ? 0.9 : 0.3;
+      view.bar.color.set(selected ? color : LOOK.bar);
+      view.bar.emissive.set(selected ? color : 0);
+      view.bar.emissiveIntensity = 0.3;
+      view.grip.color.set(mine ? color : view.gripColor);
     });
   }
 

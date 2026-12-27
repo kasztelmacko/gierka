@@ -1,4 +1,5 @@
 import { team_1, team_2, type Team } from '../core/index.ts';
+import { PALETTE } from './palette.ts';
 
 export interface Settings {
   team: Team;
@@ -10,20 +11,20 @@ export interface Settings {
 
 /** The only colours a team can have. */
 export const TEAM_PALETTE = [
-  { name: 'Dark amaranth', hex: '#881b34' },
-  { name: 'Bubblegum pink', hex: '#ef476f' },
-  { name: 'Golden pollen', hex: '#ffd166' },
-  { name: 'Vanilla custard', hex: '#f8e9b5' },
-  { name: 'Golden sand', hex: '#e0d26e' },
-  { name: 'Pale amber', hex: '#c1d375' },
-  { name: 'Moss green', hex: '#83d483' },
-  { name: 'Emerald', hex: '#06d6a0' },
-  { name: 'Ocean blue', hex: '#118ab2' },
-  { name: 'Dark teal', hex: '#073b4c' },
+  { name: 'Dark amaranth', hex: PALETTE.amaranth },
+  { name: 'Bubblegum pink', hex: PALETTE.pink },
+  { name: 'Golden pollen', hex: PALETTE.pollen },
+  { name: 'Vanilla custard', hex: PALETTE.vanilla },
+  { name: 'Golden sand', hex: PALETTE.sand },
+  { name: 'Pale amber', hex: PALETTE.amber },
+  { name: 'Moss green', hex: PALETTE.moss },
+  { name: 'Emerald', hex: PALETTE.emerald },
+  { name: 'Ocean blue', hex: PALETTE.ocean },
+  { name: 'Dark teal', hex: PALETTE.teal },
 ] as const;
 
 /** Ocean blue against bubblegum pink. The golden colours look like the marker of the picked rod. */
-export const DEFAULT_TEAM_COLORS: [string, string] = ['#118ab2', '#ef476f'];
+export const DEFAULT_TEAM_COLORS: [string, string] = [PALETTE.ocean, PALETTE.pink];
 
 const KEY = 'pilkarzyk-settings';
 
