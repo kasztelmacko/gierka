@@ -134,7 +134,6 @@ export const TURN = 1 << 24;
 export const SPIN_INPUT_SHIFT = 256;
 export const RAD_PER_UNIT = (2 * PI) / TURN;
 
-
 /** Rods may turn past the top. The stored angle is wrapped back within two turns. */
 export const ROD_MAX_ANGLE = 2 * TURN;
 /** Foot speed at the ball's top speed, so a flick is not cut short of it. */

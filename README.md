@@ -65,16 +65,16 @@ forwards. From then on only physics acts:
   150 mm apart, bars 77 mm above the pitch and feet that reach 73 mm down. Feet of facing
   rows therefore pass each other with 4 mm to spare.
 - A ball that leaves the table, comes to lie on a rail, or stops in the 14 mm strip halfway
-  between two rows, where no foot reaches, is out of play. Nobody scores and it returns to
-  its spot. A goal counts once the middle of the ball is over the line,
+  between two rows, where no foot reaches, is out of play. Nobody scores. A goal counts once the middle of the ball is over the line,
   under the crossbar.
 
-The toss with `R` is the only random element. The ball drops into the middle and rolls towards
-one of the goals. Its starting speed is random, and with it the place where it stops if nobody
-touches it. For each team that is row 3 in about 24% of the tosses, row 4 in 17%, row 2 in 7%
-and row 1 in 2%. The ball leaves in a direction that is free of figures at that moment, but
-players can still get in its way. The curve is at the top of `src/core/toss.ts`. The simulation
-itself draws nothing: it gets one random number, so the same number gives the same toss.
+The toss is the only random element. It comes with `R`, after every goal and when the ball has
+left play. The ball drops into the middle and rolls towards one of the goals. Its starting
+speed is random, and with it the place where it stops if nobody touches it. For each team that
+is row 3 in about 24% of the tosses, row 4 in 17%, row 2 in 7% and row 1 in 2%. The ball leaves
+in a direction that is free of figures at that moment, but players can still get in its way.
+The curve is at the top of `src/core/toss.ts`. The simulation itself draws nothing: it gets one
+random number, so the same number gives the same toss.
 
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.

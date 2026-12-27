@@ -68,7 +68,7 @@ import {
 import { pushPerRadian } from './foot-front.ts';
 import { I, type TickInput } from './input.ts';
 import { clamp, cos, round, sin, sqrt } from './math.ts';
-import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
+import { clearFinishedMatch, R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
 /** Gaps below this count as touching, in mm. */
 const TOUCH = 0.02;
@@ -693,10 +693,7 @@ function updateGoal(s: SimState): void {
       s[S.ballWX] = 0;
       s[S.ballWY] = 0;
       s[S.ballWZ] = 0;
-      if (s[S.score_team_1] >= MAX_SCORE || s[S.score_team_2] >= MAX_SCORE) {
-        s[S.score_team_1] = 0;
-        s[S.score_team_2] = 0;
-      }
+      clearFinishedMatch(s);
     }
     return;
   }

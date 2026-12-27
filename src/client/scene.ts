@@ -548,7 +548,7 @@ export class TableScene {
 
   /** Slides one cube across the goal rod when that team scores. */
   setScore(team1: number, team2: number): void {
-    const next = [Math.min(MAX_SCORE, Math.max(0, team1)), Math.min(MAX_SCORE, Math.max(0, team2))];
+    const next = [team1, team2];
     const now = performance.now();
     const dt = this.lastScoreTick === 0 ? 0 : now - this.lastScoreTick;
     this.lastScoreTick = now;
@@ -631,13 +631,10 @@ export class TableScene {
 
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
     label.scale.setScalar(46);
-    label.position.set(0, 62, near * (wall - 26));
-    label.visible = false;
     // The label belongs to the rod's place at the table, so it does not slide along.
-    const anchor = new THREE.Group();
-    anchor.position.copy(root.position);
-    anchor.add(label);
-    this.scene.add(root, anchor);
+    label.position.set(x, ROD_HEIGHT + 62, near * (wall - 26));
+    label.visible = false;
+    this.scene.add(root, label);
     return { root, spinner, bar, grip, gripColor: '', plastic, trims, team, label };
   }
 

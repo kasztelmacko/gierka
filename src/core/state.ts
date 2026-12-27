@@ -2,6 +2,7 @@ import {
   BALL_R,
   FIELD_HALF_X,
   FIELD_HALF_Y,
+  MAX_SCORE,
   POS_ONE,
   RODS,
   ROD_COUNT,
@@ -60,6 +61,13 @@ export const rodBase = (rod: number) => S.rods + rod * R.size;
 
 export const toUnits = (mm: number) => round(mm * POS_ONE);
 export const toMm = (units: number) => units / POS_ONE;
+
+/** Sets the score back to 0 once a match is over. */
+export function clearFinishedMatch(s: SimState): void {
+  if (s[S.score_team_1] < MAX_SCORE && s[S.score_team_2] < MAX_SCORE) return;
+  s[S.score_team_1] = 0;
+  s[S.score_team_2] = 0;
+}
 
 /** A ball spot and the slide offset of each rod, in mm. */
 export interface Layout {

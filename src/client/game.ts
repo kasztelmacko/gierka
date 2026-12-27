@@ -80,5 +80,7 @@ export class Game {
     );
     this.before.set(this.state);
     step(this.state, this.input);
+    // The pause after a goal, or after the ball left play, is over.
+    if (this.before[S.goalTimer] > 0 && this.state[S.goalTimer] === 0) this.toss();
   }
 }

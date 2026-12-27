@@ -3,21 +3,20 @@ import {
   BOUNCE_LOSS,
   FOOT_HALF_WIDTH,
   GRAVITY,
-  MAX_SCORE,
   PITCH_BOUNCE,
   POS_ONE,
   RODS,
   ROLL_FRICTION,
 } from './constants.ts';
 import { round, sqrt } from './math.ts';
-import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
+import { clearFinishedMatch, R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
 /**
  * How likely the ball is to stop at each distance from the halfway line, towards either goal:
  * distance in mm and height of the curve, with straight lines in between. Per team this gives
  * about 24% for row 3 (at 75 mm), 17% for row 4 (225), 7% for row 2 (375) and 2% for row 1 (525).
  */
-export const TOSS_CURVE: readonly (readonly [distance: number, height: number])[] = [
+const TOSS_CURVE: readonly (readonly [distance: number, height: number])[] = [
   [10, 0],
   [45, 1],
   [110, 1],
@@ -61,7 +60,7 @@ function speedFor(distance: number): number {
 }
 
 /** Evenly spread numbers from 0 to 1, always the same ones for the same seed. */
-function numbersFrom(seed: number): () => number {
+export function numbersFrom(seed: number): () => number {
   let a = seed | 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -156,9 +155,6 @@ export function tossBall(s: SimState, seed: number): number {
   s[S.ballWZ] = 0;
   s[S.stranded] = 0;
   s[S.goalTimer] = 0;
-  if (s[S.score_team_1] >= MAX_SCORE || s[S.score_team_2] >= MAX_SCORE) {
-    s[S.score_team_1] = 0;
-    s[S.score_team_2] = 0;
-  }
+  clearFinishedMatch(s);
   return side * distance;
 }
