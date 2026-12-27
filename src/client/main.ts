@@ -223,11 +223,17 @@ async function captureMouse(): Promise<void> {
 }
 
 /**
+ * Firefox takes the mouse away when Esc is let go. If the press that closes the settings had
+ * already captured it, letting go would open them again, so the game waits for the key to be up.
+ */
+let escapeDown = false;
+
+/**
  * Browsers may refuse the mouse right after Esc, as that key does not count as the player's
  * consent. The game runs anyway, and the next click or key asks again.
  */
 function tryCapture(): void {
-  if (!mouseCaptured()) captureMouse().catch(() => {});
+  if (!escapeDown && !mouseCaptured()) captureMouse().catch(() => {});
 }
 
 function closeSettings(): void {
@@ -277,6 +283,7 @@ document.addEventListener('keydown', (event) => {
   if (event.code === 'Escape') {
     event.preventDefault();
     if (event.repeat) return;
+    escapeDown = true;
     if (playing) openSettings();
     else if (event.timeStamp - releasedAt > SAME_PRESS_MS) closeSettings();
     return;
@@ -290,9 +297,17 @@ document.addEventListener('keydown', (event) => {
   else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
 });
 document.addEventListener('keyup', (event) => {
+  if (event.code === 'Escape') {
+    escapeDown = false;
+    if (playing) tryCapture();
+    return;
+  }
   if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
 });
-window.addEventListener('blur', openSettings);
+window.addEventListener('blur', () => {
+  escapeDown = false;
+  openSettings();
+});
 
 /** Goals plus the pause of the last frame, to notice a ball that left play without a goal. */
 let lastGoals = 0;
