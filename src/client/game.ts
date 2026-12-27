@@ -1,4 +1,4 @@
-import { createInput, createState, S, START_LAYOUT, step, TICK_RATE } from '../core/index.ts';
+import { createInput, createState, S, START_LAYOUT, step, TICK_RATE, tossBall } from '../core/index.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import { mmPerCount } from './input/sensitivity.ts';
@@ -48,6 +48,12 @@ export class Game {
     this.state[S.score_team_1] = last[S.score_team_1];
     this.state[S.score_team_2] = last[S.score_team_2];
     this.before = this.state.slice();
+  }
+
+  /** Throws the ball into the middle. The seed drawn here is the only randomness in the game. */
+  toss(): void {
+    tossBall(this.state, crypto.getRandomValues(new Int32Array(1))[0]);
+    this.before.set(this.state);
   }
 
   /** Runs every tick that is due and returns how far time is into the next one, 0 to 1. */

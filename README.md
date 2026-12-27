@@ -30,6 +30,7 @@ hands. No mouse button is needed.
 | Mouse left / right | Turn the rod |
 | `W` / `S` | Slide the keyboard rod up / down |
 | Shift + `W` / `S` | Slide it slowly, for small adjustments |
+| `R` | Throw the ball into the middle |
 | `T` | Put the ball back at the start |
 | Esc | Open or close the settings. The game runs while they are closed |
 
@@ -67,6 +68,12 @@ forwards. From then on only physics acts:
   between two rows, where no foot reaches, is out of play. Nobody scores and it returns to
   its spot. A goal counts once the middle of the ball is over the line,
   under the crossbar.
+
+The toss with `R` is the only random element. The ball drops into the middle and rolls to
+row 3 (45% for each team) or row 4 (5% for each team), where it stops if nobody touches it. A
+ball for row 4 goes through a gap in the row 3 before it, which can still stop it. The odds
+are at the top of `src/core/toss.ts`. The simulation itself draws nothing: it gets one random
+number, so the same number gives the same toss.
 
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.

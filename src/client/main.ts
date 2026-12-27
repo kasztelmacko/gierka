@@ -288,7 +288,8 @@ document.addEventListener('keydown', (event) => {
   if (event.code === 'KeyT') {
     game.reset();
     toast('Reset');
-  } else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
+  } else if (event.code === 'KeyR') game.toss();
+  else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
 });
 document.addEventListener('keyup', (event) => {
   if (event.code === 'Escape') {
