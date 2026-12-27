@@ -17,14 +17,15 @@
       <canvas id="blocks"></canvas>
       <main>
         <div class="sheet">
-          <button id="play" type="button" data-block="second"><span>play</span></button>
-
-          <div class="tabs" role="tablist" aria-label="Settings">
-            <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" data-block="dark"><span>keybinds</span></button>
-            <i data-block="stick"></i>
-            <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
-            <i data-block="stick"></i>
-            <button type="button" role="tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1" data-block="dark"><span>other</span></button>
+          <div class="top">
+            <div class="tabs" role="tablist" aria-label="Settings">
+              <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" data-block="dark"><span>keybinds</span></button>
+              <i data-block="stick"></i>
+              <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
+              <i data-block="stick"></i>
+              <button type="button" role="tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1" data-block="dark"><span>other</span></button>
+            </div>
+            <button id="close" type="button" aria-label="Close settings" title="Close (Esc)" data-block="second"><span>X</span></button>
           </div>
 
           <div class="panel" role="tabpanel" id="panel-keys" aria-labelledby="tab-keys">

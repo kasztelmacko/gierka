@@ -57,7 +57,7 @@ export const KEY_GROUPS: readonly (readonly KeyGroup[])[] = [
     },
     {
       title: 'game',
-      keys: [{ key: 'ESC', does: 'open menu / back to game', codes: ['Escape'] }],
+      keys: [{ key: 'ESC', does: 'open / close settings', codes: ['Escape'] }],
     },
   ],
 ];

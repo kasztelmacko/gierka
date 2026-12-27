@@ -32,6 +32,11 @@ body {
   height: 100vh;
 }
 
+/* Also before the browser has captured the mouse. */
+body.playing {
+  cursor: none;
+}
+
 #toast {
   position: fixed;
   left: 50%;
@@ -124,19 +129,24 @@ label:has(:focus-visible),
   border-radius: 4px;
 }
 
-#play {
-  width: 100%;
-  font-size: 1.3em;
+.top {
+  display: flex;
+  gap: calc(var(--block) * 0.4);
 }
 
 .tabs {
   display: flex;
+  flex: 1;
   align-items: center;
-  margin-top: calc(var(--block) * 0.4);
 }
 
 .tabs button {
   flex: 1;
+}
+
+#close {
+  width: var(--block);
+  font-size: 1.6em;
 }
 
 /* The tallest tab sets the height, so the tabs stay in place when another one opens. */

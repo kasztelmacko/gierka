@@ -18,9 +18,14 @@ const queue = new InputQueue();
 const controls = new RodControls();
 const game = new Game(queue, settings, controls);
 
+/** The game runs exactly while the settings are closed. */
 let playing = false;
-/** Esc that just left play must not start play again on the same press. */
-let ignoreMenuEsc = false;
+/**
+ * When the browser last let go of the mouse. It does so on Esc by itself, and some browsers
+ * then also report the key, which must not close the settings that this press opened.
+ */
+let releasedAt = -Infinity;
+const SAME_PRESS_MS = 100;
 
 const sensitivitySlider = byId<HTMLInputElement>('sensitivity');
 
@@ -170,6 +175,8 @@ function toast(text: string): void {
   toastTimer = window.setTimeout(() => byId('toast').classList.remove('show'), 1400);
 }
 
+const mouseCaptured = () => document.pointerLockElement === canvas;
+
 async function captureMouse(): Promise<void> {
   try {
     await canvas.requestPointerLock({ unadjustedMovement: true });
@@ -179,22 +186,43 @@ async function captureMouse(): Promise<void> {
   }
 }
 
-function startPlay(): void {
-  captureMouse().catch(() => toast('The browser is not ready, press Esc or Play again'));
+/**
+ * Browsers may refuse the mouse right after Esc, as that key does not count as the player's
+ * consent. The game runs anyway, and the next click or key asks again.
+ */
+function tryCapture(): void {
+  if (!mouseCaptured()) captureMouse().catch(() => {});
 }
 
-byId('play').addEventListener('click', startPlay);
+function closeSettings(): void {
+  if (playing) return;
+  playing = true;
+  byId('menu').hidden = true;
+  document.body.classList.add('playing');
+  (document.activeElement as HTMLElement | null)?.blur();
+  game.start(performance.now());
+  tryCapture();
+}
+
+function openSettings(): void {
+  if (!playing) return;
+  playing = false;
+  byId('menu').hidden = false;
+  document.body.classList.remove('playing');
+  game.pause();
+  refresh();
+  if (mouseCaptured()) document.exitPointerLock();
+}
+
+byId('close').addEventListener('click', closeSettings);
 
 document.addEventListener('pointerlockchange', () => {
-  playing = document.pointerLockElement === canvas;
-  byId('menu').hidden = playing;
-  if (playing) {
-    (document.activeElement as HTMLElement | null)?.blur();
-    game.start(performance.now());
-  } else {
-    ignoreMenuEsc = true;
-    game.pause();
-    refresh();
+  if (mouseCaptured()) {
+    // The settings may have opened again before the browser answered.
+    if (!playing) document.exitPointerLock();
+  } else if (playing) {
+    releasedAt = performance.now();
+    openSettings();
   }
 });
 
@@ -204,39 +232,33 @@ document.addEventListener('pointermove', (event) => {
 });
 for (const type of ['mousedown', 'mouseup'] as const) {
   document.addEventListener(type, (event) => {
-    if (playing) event.preventDefault();
+    if (!playing) return;
+    event.preventDefault();
+    tryCapture();
   });
 }
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 
 document.addEventListener('keydown', (event) => {
-  if (!playing && event.code === 'Escape' && !event.repeat) {
+  if (event.code === 'Escape') {
     event.preventDefault();
-    if (ignoreMenuEsc) {
-      ignoreMenuEsc = false;
-      return;
-    }
-    startPlay();
+    if (event.repeat) return;
+    if (playing) openSettings();
+    else if (event.timeStamp - releasedAt > SAME_PRESS_MS) closeSettings();
     return;
   }
   if (!playing || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
   if (event.repeat) return;
-  if (event.code === 'Escape') {
-    document.exitPointerLock();
-    return;
-  }
+  tryCapture();
   const action = ACTIONS[event.code];
   if (action) action();
   else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
 });
 document.addEventListener('keyup', (event) => {
-  if (event.code === 'Escape') ignoreMenuEsc = false;
   if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
 });
-window.addEventListener('blur', () => {
-  if (playing) document.exitPointerLock();
-});
+window.addEventListener('blur', openSettings);
 
 /** Goals plus the pause of the last frame, to notice a ball that left play without a goal. */
 let lastGoals = 0;
