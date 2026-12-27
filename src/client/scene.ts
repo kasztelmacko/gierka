@@ -243,15 +243,21 @@ function ballTexture(): THREE.Texture {
   return texture;
 }
 
-/** A rounded block with a number marks a rod. */
+/** A rounded block with a number marks a rod. Only its filling is transparent. */
 function labelTexture(text: string, color: string): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = color;
   g.beginPath();
-  g.roundRect(8, 8, 112, 112, 22);
+  g.roundRect(10, 10, 108, 108, 22);
+  g.fillStyle = color;
+  g.globalAlpha = 0.35;
   g.fill();
+  g.globalAlpha = 1;
+  // A light border would not show on the light table. The picked rod has the darkest one.
+  g.strokeStyle = color === LOOK.picked ? PALETTE.teal : mix(color, PALETTE.teal, 0.35);
+  g.lineWidth = 9;
+  g.stroke();
   g.fillStyle = PALETTE.teal;
   g.font = '96px "Jersey 25", system-ui, sans-serif';
   g.textAlign = 'center';
