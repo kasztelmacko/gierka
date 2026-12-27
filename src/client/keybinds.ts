@@ -16,10 +16,6 @@ export interface KeyGroup {
 /** Every control of the game for the menu, grouped by what it is for. */
 export const KEY_GROUPS: readonly KeyGroup[] = [
   {
-    title: 'game',
-    keys: [{ key: 'ESC', does: 'open / close settings', codes: ['Escape'] }],
-  },
-  {
     title: 'choose a row',
     keys: [
       { key: '1', does: 'hold goalkeeper row', codes: ['Digit1'] },
@@ -55,5 +51,9 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       { key: 'R', does: 'return to saved position', codes: ['KeyR'] },
       { key: 'T', does: 'put ball back at the start', codes: ['KeyT'] },
     ],
+  },
+  {
+    title: 'game',
+    keys: [{ key: 'Esc', does: 'open / close settings', codes: ['Escape'] }],
   },
 ];
