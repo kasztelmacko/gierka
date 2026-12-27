@@ -281,8 +281,8 @@ p {
 }
 
 em[data-block] {
-  width: calc(var(--block) * 1.7);
-  height: calc(var(--block) * 1.7);
+  width: calc(var(--block) * 1.2);
+  height: calc(var(--block) * 1.2);
 }
 
 .choices input {
