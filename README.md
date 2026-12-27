@@ -74,9 +74,8 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The settings have three tabs: every key, the mouse sensitivity from 0 to 1, the ball, and the teams with
-ten colours to pick from. A plain ball, or the blocks on the dice, can have any colour that no team has. All colours come from the list
-at the top of `src/client/palette.ts`; change, add or remove them only
-there. Players then get the default colours again. The key list is in `src/client/keybinds.ts`. `src/client/menu-blocks.ts`
+ten colours to pick from. A plain ball, or the blocks on the dice, can have any colour that no team has. All colours are set at the
+top of `src/client/palette.ts`, and so is the list of those that players can pick. The key list is in `src/client/keybinds.ts`. `src/client/menu-blocks.ts`
 draws a 3D block behind each menu element. The font, Jersey 25, comes from Google Fonts, so
 without a connection the menu falls back to a system font.
 

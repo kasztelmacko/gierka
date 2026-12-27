@@ -1,9 +1,8 @@
 /**
- * The colours of the game, and the only place to change them. Everything on screen has one of them
- * or a mix of two. Write them as #rrggbb. Colours can be changed, added and removed, as long as four
- * are left. Players then get the default colours again.
+ * The colours of the game, and the only place to change their values. Everything on screen has one
+ * of them or a mix of two. Write them as #rrggbb.
  */
-const COLORS: Record<string, { hex: string; name: string }> = {
+const COLORS = {
   amaranth: { hex: '#881b34', name: 'Dark amaranth' },
   pink: { hex: '#ef476f', name: 'Bubblegum pink' },
   pollen: { hex: '#ffd166', name: 'Golden pollen' },
@@ -16,8 +15,25 @@ const COLORS: Record<string, { hex: string; name: string }> = {
   teal: { hex: '#073b4c', name: 'Dark teal' },
 };
 
-/** The colours in the order the menu shows them. */
-export const COLOR_LIST = Object.values(COLORS);
+/**
+ * The colours that players can pick for the teams and the ball, in the order of the menu. Take out
+ * or add any, as long as four are left; the table keeps its own. After a change here or of a value
+ * above, players get the default colours again.
+ */
+const PLAYER_COLORS: (keyof typeof COLORS)[] = [
+  'amaranth',
+  'pink',
+  'pollen',
+  'vanilla',
+  'sand',
+  'amber',
+  'moss',
+  'emerald',
+  'ocean',
+  'teal',
+];
+
+export const COLOR_LIST = PLAYER_COLORS.map((id) => COLORS[id]);
 
 /** The colour that far on the way from one to the other, 0 to 1. */
 export function mix(from: string, to: string, share: number): string {
@@ -52,20 +68,14 @@ export function contrast(one: string, other: string): number {
   return Math.hypot(...perceived(one).map((v, i) => v - to[i]));
 }
 
-const byLightness = COLOR_LIST.map(({ hex }) => hex).sort((a, b) => perceived(a)[0] - perceived(b)[0]);
-
 /** The main colours of the table and the menu. */
-const light = COLORS.vanilla?.hex ?? byLightness[byLightness.length - 1];
-const dark = COLORS.teal?.hex ?? byLightness[0];
+const light = COLORS.vanilla.hex;
+const second = COLORS.amber.hex;
+const dark = COLORS.teal.hex;
+const grass = COLORS.moss.hex;
 
-/** All colours but the two main ones. */
+/** What players can pick, but for the two main colours. */
 export const ACCENTS = COLOR_LIST.map(({ hex }) => hex).filter((hex) => hex !== light && hex !== dark);
-
-/** The accent with that id, or another one if it was removed from the list. */
-const accent = (id: string, instead: number) => COLORS[id]?.hex ?? ACCENTS[instead % ACCENTS.length];
-
-const second = accent('amber', 0);
-const grass = accent('moss', 1);
 
 /** What each part is painted with. The pitch is muted so that the figures stand out. */
 export const LOOK = {
@@ -84,9 +94,9 @@ export const LOOK = {
   bar: mix(light, dark, 0.25),
   bumper: dark,
   scoreUnused: mix(light, dark, 0.6),
-  picked: accent('pollen', 2),
-  previous: accent('emerald', 3),
-  enemyHeld: accent('pink', 4),
+  picked: COLORS.pollen.hex,
+  previous: COLORS.emerald.hex,
+  enemyHeld: COLORS.pink.hex,
   notHeld: mix(dark, light, 0.55),
 };
 

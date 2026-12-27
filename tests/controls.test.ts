@@ -342,11 +342,12 @@ describe('saved settings', () => {
   });
 
   test('go back to the default colors when the palette has changed, and keep the rest', () => {
-    const old = { colors: [second, first], ballColor: LOOK.dark, team: 1, ball: 'dice' };
+    const free = COLOR_LIST.find(({ hex }) => hex !== first && hex !== second)!.hex;
+    const old = { colors: [second, first], ballColor: free, team: 1, ball: 'dice' };
     for (const palette of [undefined, '#17181b']) {
       expect(read({ ...old, palette })).toEqual({ ...parseSettings(null), team: 1, ball: 'dice' });
     }
-    expect(read(old).ballColor).toBe(LOOK.dark);
+    expect(read(old)).toMatchObject(old);
   });
 });
 
@@ -368,7 +369,7 @@ describe('ball settings', () => {
   });
 
   test('never have the colour of a team, nor the dice that of the ball behind them', () => {
-    const teams = [LOOK.light, ACCENTS[0]];
+    const teams = [COLOR_LIST[0].hex, ACCENTS[1]];
     for (const { hex } of COLOR_LIST) {
       const plain = freeBallColor('plain', hex, teams);
       if (teams.includes(hex)) expect(teams).not.toContain(plain);
@@ -377,12 +378,12 @@ describe('ball settings', () => {
         freeBallColor('dice', hex, DEFAULT_TEAM_COLORS),
       );
     }
-    expect(freeBallColor('plain', '#17181b', DEFAULT_TEAM_COLORS)).toBe(LOOK.light);
+    expect(COLOR_LIST.map(({ hex }) => hex)).toContain(freeBallColor('plain', '#17181b', teams));
   });
 });
 
 describe('the palette', () => {
-  test('has at least four different colours written as #rrggbb', () => {
+  test('gives players at least four different colours written as #rrggbb', () => {
     for (const { hex } of COLOR_LIST) expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
     const different = new Set(COLOR_LIST.map(({ hex }) => hex.toLowerCase())).size;
     expect(different).toBe(COLOR_LIST.length);

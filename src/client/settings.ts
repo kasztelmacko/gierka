@@ -40,7 +40,7 @@ export function takenBallColors(look: BallLook, teams: readonly string[]): reado
   return look === 'dice' ? [...teams, LOOK.light] : teams;
 }
 
-/** The wanted colour, or the free one that is easiest to see if it is taken or not in the palette. */
+/** The wanted colour, or the free one that is easiest to see if it is taken or not one to pick. */
 export function freeBallColor(look: BallLook, wanted: unknown, teams: readonly string[]): string {
   const behind = look === 'dice' ? LOOK.light : LOOK.pitch;
   const accents = [...ACCENTS].sort((a, b) => contrast(b, behind) - contrast(a, behind));
