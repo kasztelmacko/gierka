@@ -85,13 +85,9 @@ const SCORE_SLIDE_MS = 280;
 const standard = (color: string, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-function hexNumber(hex: string): number {
-  return Number.parseInt(hex.slice(1), 16);
-}
-
 function luminance(hex: string): number {
-  const n = hexNumber(hex);
-  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 interface RodView {
@@ -348,7 +344,7 @@ function outlineMaterial(): THREE.ShaderMaterial {
 }
 
 export class TableScene {
-  readonly renderer: THREE.WebGLRenderer;
+  private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 50, 6000);
   private readonly rods: RodView[] = [];
@@ -369,7 +365,7 @@ export class TableScene {
   private lastTime = 0;
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1.9);
   private team: Team = team_1;
-  private colors: [string, string] = [...DEFAULT_TEAM_COLORS];
+  private colors = DEFAULT_TEAM_COLORS;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -390,8 +386,6 @@ export class TableScene {
     this.scene.add(this.ball);
 
     this.addScoreboard();
-    this.setTeam(team_1);
-    this.setTeamColors(this.colors);
     // The numbers are drawn again once their font has arrived.
     document.fonts.load('96px "Jersey 25"').then(() => this.labels.clear(), () => {});
     window.addEventListener('resize', () => this.resize());
@@ -443,16 +437,16 @@ export class TableScene {
       0,
     );
 
-    const white = standard(LOOK.goal, 0.4);
+    const frame = standard(LOOK.goal, 0.4);
     const net = new THREE.MeshStandardMaterial({ color: LOOK.goal, transparent: true, opacity: 0.18 });
     for (const side of [1, -1]) {
       const middle = side * (FIELD_HALF_X + GOAL_DEPTH / 2);
       add(flat(GOAL_DEPTH, GOAL_HALF_Y * 2, standard(LOOK.pitch, 0.85)), middle, 0.5, 0);
       const height = RAIL_TOP - 14;
       for (const s of [1, -1]) {
-        add(roundedBox(8, height, 8, 2.5, white), side * FIELD_HALF_X, height / 2, s * (GOAL_HALF_Y + 4));
+        add(roundedBox(8, height, 8, 2.5, frame), side * FIELD_HALF_X, height / 2, s * (GOAL_HALF_Y + 4));
       }
-      add(roundedBox(8, 8, GOAL_HALF_Y * 2 + 16, 2.5, white), side * FIELD_HALF_X, height, 0);
+      add(roundedBox(8, 8, GOAL_HALF_Y * 2 + 16, 2.5, frame), side * FIELD_HALF_X, height, 0);
       const roof = new THREE.BoxGeometry(GOAL_DEPTH, BAR_THICKNESS / 2, GOAL_HALF_Y * 2);
       add(new THREE.Mesh(roof, net), middle, BAR_BOTTOM + (BAR_THICKNESS * 3) / 4, 0);
     }
@@ -483,7 +477,6 @@ export class TableScene {
         this.scoreCubes.push({ mesh, material, team, index });
       }
     }
-    this.placeScoreCubes();
   }
 
   /** Scored cubes pack toward the defending player's left; unused cubes stay packed on the right. */
@@ -574,6 +567,7 @@ export class TableScene {
     root.add(spinner);
 
     const bar = standard(LOOK.bar);
+    bar.emissiveIntensity = 0.3;
     const wall = FIELD_HALF_Y + RAIL_WIDTH;
     const barEnd = wall + travel + 12;
     const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(BAR_R, BAR_R, barEnd * 2, 16), bar);
@@ -635,7 +629,7 @@ export class TableScene {
 
   /** Recolours figures, grips, trim and score cubes from the two team colours. */
   setTeamColors(colors: readonly [string, string]): void {
-    this.colors = [colors[0], colors[1]];
+    this.colors = colors;
     for (const view of this.rods) {
       const hex = this.colors[view.team];
       view.plastic.color.set(hex);
@@ -643,7 +637,6 @@ export class TableScene {
       const trim = luminance(hex) < 0.45 ? mix(hex, LOOK.light, 0.82) : mix(hex, LOOK.dark, 0.72);
       for (const material of view.trims) material.color.set(trim);
     }
-    this.placeScoreCubes();
   }
 
   private resize(): void {
@@ -664,47 +657,26 @@ export class TableScene {
   /** Marks the picked rod, the rod picked before it, and any held rod of the other team. */
   setHeld(held: readonly HeldRod[], state: SimState): void {
     this.rods.forEach((view, index) => {
-      const slot = TEAM_RODS[this.team].indexOf(index);
-      const mine = held.find((h) => h.slot === slot);
-      if (slot < 0) {
-        const enemyHeld = state[rodBase(index) + R.held] !== 0;
-        view.label.visible = enemyHeld;
-        if (!enemyHeld) {
-          view.bar.color.set(LOOK.bar);
-          view.bar.emissive.set(0);
-          view.grip.color.set(view.gripColor);
-          return;
-        }
-        const enemySlot = TEAM_RODS[this.team === team_1 ? team_2 : team_1].indexOf(index);
-        const material = view.label.material;
-        const texture = this.label(String(enemySlot + 1), LOOK.enemyHeld);
-        if (material.map !== texture) {
-          material.map = texture;
-          material.needsUpdate = true;
-        }
-        material.opacity = 1;
-        view.label.scale.setScalar(56);
-        view.bar.color.set(LOOK.enemyHeld);
-        view.bar.emissive.set(LOOK.enemyHeld);
-        view.bar.emissiveIntensity = 0.3;
-        view.grip.color.set(LOOK.enemyHeld);
-        return;
-      }
-      view.label.visible = true;
-      const color = mine ? (mine.selected ? LOOK.picked : LOOK.previous) : LOOK.notHeld;
-      const material = view.label.material;
-      const selected = mine?.selected ?? false;
+      const slot = TEAM_RODS[view.team].indexOf(index);
+      const own = view.team === this.team;
+      const mine = own ? held.find((h) => h.slot === slot) : undefined;
+      const enemyHeld = !own && state[rodBase(index) + R.held] !== 0;
+      let color = LOOK.notHeld;
+      if (enemyHeld) color = LOOK.enemyHeld;
+      else if (mine) color = mine.selected ? LOOK.picked : LOOK.previous;
+
+      const { label } = view;
+      label.visible = own || enemyHeld;
+      label.scale.setScalar(enemyHeld ? 56 : 46);
       const texture = this.label(String(slot + 1), color);
-      if (material.map !== texture) {
-        material.map = texture;
-        material.needsUpdate = true;
+      if (label.material.map !== texture) {
+        label.material.map = texture;
+        label.material.needsUpdate = true;
       }
-      material.opacity = 1;
-      view.label.scale.setScalar(46);
-      view.bar.color.set(selected ? color : LOOK.bar);
-      view.bar.emissive.set(selected ? color : 0);
-      view.bar.emissiveIntensity = 0.3;
-      view.grip.color.set(mine ? color : view.gripColor);
+      const lit = enemyHeld || mine?.selected;
+      view.bar.color.set(lit ? color : LOOK.bar);
+      view.bar.emissive.set(lit ? color : 0);
+      view.grip.color.set(enemyHeld || mine ? color : view.gripColor);
     });
   }
 

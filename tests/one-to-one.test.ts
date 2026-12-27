@@ -6,7 +6,6 @@ import {
   BALL_R,
   createInput,
   createState,
-  degToAngle,
   FOOT_BOUNCE,
   GRAVITY,
   hashState,
@@ -21,7 +20,7 @@ import {
   WALL_BOUNCE,
 } from '../src/core/index.ts';
 import { createContact } from '../src/core/collision.ts';
-import { figureGap, holdRod, legContact, random, STEPS } from './helpers.ts';
+import { degToAngle, figureGap, holdRod, legContact, random, STEPS } from './helpers.ts';
 
 const TICK_MS = 1000 / TICK_RATE;
 const MM_PER_COUNT = 0.1;

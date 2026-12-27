@@ -5,7 +5,6 @@ import {
   BAR_BOTTOM,
   createInput,
   createState,
-  degToAngle,
   GOAL_PAUSE_TICKS,
   GRAVITY,
   PITCH_BOUNCE,
@@ -23,7 +22,7 @@ import {
   toMm,
   toUnits,
 } from '../src/core/index.ts';
-import { ballX, ballY, holdRod, STEPS } from './helpers.ts';
+import { ballX, ballY, degToAngle, holdRod, STEPS } from './helpers.ts';
 
 const height = (s: SimState) => toMm(s[S.ballZ]) - BALL_R;
 

@@ -43,8 +43,6 @@ import {
   ROOM_FLOOR,
   SHAFT_INERTIA,
   SHAFT_MASS,
-  SHOT_MERGE_TICKS,
-  SHOT_MIN_SPEED,
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
   SPIN_INPUT_SHIFT,
@@ -229,21 +227,6 @@ function setMotion(rod: number, vy: number, spin: number, t: number): void {
   moveA[rod] = spin;
   poseY[rod] = y - moveY[rod] * t;
   poseA[rod] = a - spin * t;
-}
-
-function recordShot(s: SimState, rod: number, speed: number, spin: number): void {
-  if (speed < SHOT_MIN_SPEED) return;
-  const units = toUnits(speed);
-  const merge = s[S.shotRod] === rod && s[S.tick] - s[S.shotTick] < SHOT_MERGE_TICKS;
-  if (s[S.shotCount] > 0 && merge) {
-    if (units <= s[S.shotSpeed]) return;
-  } else {
-    s[S.shotCount]++;
-    s[S.shotTick] = s[S.tick];
-    s[S.shotRod] = rod;
-  }
-  s[S.shotSpeed] = units;
-  s[S.shotSpin] = round(spin / RAD_PER_UNIT);
 }
 
 /** Ball position, velocity and spin while a tick is being solved, in mm, mm/tick and rad/tick. */
@@ -527,11 +510,9 @@ function resolveTouching(s: SimState, t: number): boolean {
       }
     }
     limitSpeed();
-    const speed = ballSpeed();
     for (let i = 0; i < touching; i++) {
       const c = touches[i];
       if (c.rod < 0 && c.nz > 0.9 && c.normal > 0) supported = true;
-      if (c.rod >= 0 && c.normal > 0) recordShot(s, c.rod, speed, moveA[c.rod]);
     }
   }
   // Clears the rounding overlap of the sweep. It moves the ball without giving it speed.

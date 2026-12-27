@@ -30,18 +30,12 @@ export const S = {
   ballWZ: 10,
   spotX: 11,
   spotY: 12,
-  /** Last shot: number of shots, tick, rod, top ball speed, rod spin at that contact. */
-  shotCount: 13,
-  shotTick: 14,
-  shotRod: 15,
-  shotSpeed: 16,
-  shotSpin: 17,
   /** Height of the ball's centre above the pitch. */
-  ballZ: 18,
-  ballVZ: 19,
+  ballZ: 13,
+  ballVZ: 14,
   /** Ticks the ball has been lying still off the pitch. */
-  stranded: 20,
-  rods: 21,
+  stranded: 15,
+  rods: 16,
 } as const;
 
 export const R = {
@@ -80,7 +74,6 @@ export function createState(layout: Layout): SimState {
   s[S.ballX] = s[S.spotX] = toUnits(clamp(layout.ball[0], -maxX, maxX));
   s[S.ballY] = s[S.spotY] = toUnits(clamp(layout.ball[1], -maxY, maxY));
   s[S.ballZ] = toUnits(BALL_R);
-  s[S.shotRod] = -1;
   for (const [rod, y] of Object.entries(layout.rods ?? {})) {
     const { travel } = RODS[Number(rod)];
     const b = rodBase(Number(rod));

@@ -1,12 +1,4 @@
-import {
-  createInput,
-  createState,
-  S,
-  START_LAYOUT,
-  type SimState,
-  step,
-  TICK_RATE,
-} from '../core/index.ts';
+import { createInput, createState, S, START_LAYOUT, step, TICK_RATE } from '../core/index.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import { mmPerCount } from './input/sensitivity.ts';
@@ -27,8 +19,6 @@ export class Game {
   before = createState(START_LAYOUT);
 
   private readonly input = createInput();
-  /** What retry() returns to. */
-  private situation = createState(START_LAYOUT);
   private clock = 0;
   private running = false;
 
@@ -37,15 +27,6 @@ export class Game {
     private readonly settings: Settings,
     private readonly controls: RodControls,
   ) {}
-
-  /** Puts everything where it was in that state, but keeps the score. */
-  private place(from: SimState): void {
-    const last = this.state;
-    this.state = from.slice();
-    this.state[S.score_team_1] = last[S.score_team_1];
-    this.state[S.score_team_2] = last[S.score_team_2];
-    this.before = this.state.slice();
-  }
 
   start(now: number): void {
     this.running = true;
@@ -60,19 +41,13 @@ export class Game {
     this.controls.release();
   }
 
-  /** Puts the ball back on the team_1 middle attacker. */
-  resetSituation(): void {
-    this.situation = createState(START_LAYOUT);
-    this.place(this.situation);
-  }
-
-  /** Makes the current moment the one that retry() returns to. */
-  saveSituation(): void {
-    this.situation = this.state.slice();
-  }
-
-  retry(): void {
-    this.place(this.situation);
+  /** Puts the ball back on the team_1 middle attacker and every rod upright, but keeps the score. */
+  reset(): void {
+    const last = this.state;
+    this.state = createState(START_LAYOUT);
+    this.state[S.score_team_1] = last[S.score_team_1];
+    this.state[S.score_team_2] = last[S.score_team_2];
+    this.before = this.state.slice();
   }
 
   /** Runs every tick that is due and returns how far time is into the next one, 0 to 1. */
@@ -81,20 +56,14 @@ export class Game {
     if (now - this.clock > MAX_CATCH_UP_MS) this.clock = now - TICK_MS;
     while (this.clock + TICK_MS <= now) {
       this.clock += TICK_MS;
-      this.liveTick();
+      this.tick();
     }
     return (now - this.clock) / TICK_MS;
   }
 
-  private liveTick(): void {
+  private tick(): void {
+    for (const event of this.queue.take(this.clock)) this.controls.handle(event);
     this.input.fill(0);
-    this.sampleControls(this.clock);
-    this.before.set(this.state);
-    step(this.state, this.input);
-  }
-
-  private sampleControls(until: number): void {
-    for (const event of this.queue.take(until)) this.controls.handle(event);
     this.controls.sample(
       {
         team: this.settings.team,
@@ -103,5 +72,7 @@ export class Game {
       },
       this.input,
     );
+    this.before.set(this.state);
+    step(this.state, this.input);
   }
 }

@@ -5,7 +5,6 @@ import {
   BALL_R,
   createInput,
   createState,
-  degToAngle,
   FIELD_HALF_X,
   FIELD_HALF_Y,
   GOAL_PAUSE_TICKS,
@@ -41,7 +40,18 @@ import {
   TORSO_HALF_THICKNESS,
 } from '../src/core/index.ts';
 import { createContact, SOLIDS, solidContact } from '../src/core/collision.ts';
-import { ballX, ballY, figureGap, holdRod, PRACTICE_LAYOUTS, random, wildInputs, STEPS } from './helpers.ts';
+import {
+  ballSpeed,
+  ballX,
+  ballY,
+  degToAngle,
+  figureGap,
+  holdRod,
+  PRACTICE_LAYOUTS,
+  random,
+  STEPS,
+  wildInputs,
+} from './helpers.ts';
 
 function shoot(s: SimState, vx: number, vy: number): void {
   s[S.ballVX] = toUnits(vx);
@@ -62,6 +72,20 @@ function sunk(s: SimState): number {
     depth = Math.max(depth, -solid.gap);
   }
   return depth;
+}
+
+/** Faster than a push, in mm per tick. */
+const SHOT = 1500 / TICK_RATE;
+
+/** Plays the ticks and returns the top speed of the ball and that of the foot at that moment. */
+function shot(s: SimState, ticks: number, spin: number): { ball: number; foot: number } {
+  let top = { ball: 0, foot: 0 };
+  for (let i = 0; i < ticks; i++) {
+    step(s, holdRod(5, spin));
+    const foot = Math.abs(s[rodBase(5) + R.spin]) * RAD_PER_UNIT * LEG_LENGTH;
+    if (ballSpeed(s) > top.ball) top = { ball: ballSpeed(s), foot };
+  }
+  return top;
 }
 
 describe('ball and walls', () => {
@@ -194,9 +218,8 @@ describe('ball and figures', () => {
     for (let mm = 24; mm <= 60; mm++) {
       const s = createState({ ball: [225 + mm, 0] });
       for (let i = 0; i < 40; i++) step(s, holdRod(5, -300));
-      for (let i = 0; i < 24; i++) step(s, holdRod(5, 30000));
+      expect(shot(s, 24, 30000).ball).toBeGreaterThan(SHOT);
       expect(ballX(s) - 225).toBeGreaterThan(mm);
-      expect(s[S.shotCount]).toBeGreaterThan(0);
     }
   });
 
@@ -255,9 +278,9 @@ describe('ball and figures', () => {
     for (const spin of [600, 900, 1200, 1500]) {
       const s = createState(PRACTICE_LAYOUTS[0](0));
       for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
-      for (let i = 0; i < 100; i++) step(s, holdRod(5, spin));
-      expect(s[S.shotSpeed]).toBeGreaterThan(last);
-      last = s[S.shotSpeed];
+      const { ball } = shot(s, 100, spin);
+      expect(ball).toBeGreaterThan(last);
+      last = ball;
     }
   });
 
@@ -338,8 +361,7 @@ describe('ball and figures', () => {
   test('a corner hit sends the ball toward that corner', () => {
     const s = createState({ ball: [248, 16], rods: { 5: 0 } });
     for (let i = 0; i < 6; i++) step(s, holdRod(5, -200));
-    for (let i = 0; i < 24; i++) step(s, holdRod(5, 1800));
-    expect(s[S.shotCount]).toBeGreaterThan(0);
+    expect(shot(s, 24, 1800).ball).toBeGreaterThan(SHOT);
     expect(Math.abs(toMm(s[S.ballVY]))).toBeGreaterThan(0.2);
     expect(figureGap(s)).toBeGreaterThan(1);
   });
@@ -347,10 +369,8 @@ describe('ball and figures', () => {
   test('a flick sends the ball at the speed of the foot', () => {
     const s = createState(PRACTICE_LAYOUTS[0](0));
     for (let i = 0; i < 40; i++) step(s, holdRod(5, -150));
-    for (let i = 0; i < 100; i++) step(s, holdRod(5, 1800));
-    expect(s[S.shotCount]).toBeGreaterThan(0);
-    const foot = Math.abs(s[S.shotSpin]) * RAD_PER_UNIT * LEG_LENGTH;
-    const ball = toMm(s[S.shotSpeed]);
+    const { ball, foot } = shot(s, 100, 1800);
+    expect(ball).toBeGreaterThan(SHOT);
     expect(ball).toBeGreaterThan(foot * 0.9);
     expect(ball).toBeLessThan(foot * 1.5);
   });
@@ -469,7 +489,9 @@ describe('ball and figures', () => {
           shoot(s, BALL_MAX_SPEED * respawn() * Math.cos(a), BALL_MAX_SPEED * respawn() * Math.sin(a));
         }
         const waiting = s[S.goalTimer] > 0;
+        const before = ballSpeed(s);
         step(s, inputs());
+        if (ballSpeed(s) > before + SHOT) shots++;
         expect(sunk(s)).toBeLessThan(0.05);
         // The ball may be put back on its spot inside a figure; it is pushed out at once.
         if (waiting) continue;
@@ -479,7 +501,6 @@ describe('ball and figures', () => {
         expect(gap).toBeGreaterThan(-BALL_R / 2);
         if (gap < -0.3) squeezed++;
       }
-      shots += s[S.shotCount];
     }
     expect(shots).toBeGreaterThan(100);
     expect(squeezed / ticks).toBeLessThan(0.001);

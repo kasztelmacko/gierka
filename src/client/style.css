@@ -1,7 +1,6 @@
 :root {
   color-scheme: dark;
   /* --main-light, --main-dark and --main-text come from palette.ts, by way of main.ts. */
-  --line: color-mix(in srgb, var(--main-light) 22%, transparent);
   /* Height of a menu block. The rest of the menu is sized from it. */
   --block: clamp(38px, 5.4vh, 64px);
   --sheet: min(var(--block) * 15.8, 100vw - 48px);
@@ -44,7 +43,7 @@ body.playing {
   padding: 9px 18px;
   border-radius: 999px;
   background: var(--main-dark);
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--main-light) 22%, transparent);
   font-size: 20px;
   white-space: nowrap;
   opacity: 0;
@@ -223,6 +222,7 @@ b[data-block] {
 }
 
 .track input {
+  appearance: none;
   z-index: 1;
   width: 100%;
   height: 100%;
@@ -242,10 +242,6 @@ b[data-block] {
   width: var(--knob);
   height: var(--block);
   border: 0;
-}
-
-.track input {
-  appearance: none;
 }
 
 .track output {

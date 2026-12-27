@@ -179,28 +179,10 @@ sensitivitySlider.addEventListener('input', () => {
   refreshSensitivity();
 });
 
-function retry(): void {
-  game.retry();
-  byId('toast').classList.remove('show');
-}
-
-/** What the other keys do, by key code. */
-const ACTIONS: Record<string, () => void> = {
-  KeyR: retry,
-  KeyT: () => {
-    game.resetSituation();
-    toast('Reset');
-  },
-  KeyF: () => {
-    game.saveSituation();
-    toast('Saved. R returns here');
-  },
-};
-
 const teamChoices = ([team_1, team_2] as const).map((team) => {
   const { input } = blockChoice('choose-team', team === team_1 ? 'team 1' : 'team 2', () => {
     settings.team = team;
-    game.resetSituation();
+    game.reset();
     refresh();
   });
   return { team, input };
@@ -303,9 +285,10 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault();
   if (event.repeat) return;
   tryCapture();
-  const action = ACTIONS[event.code];
-  if (action) action();
-  else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
+  if (event.code === 'KeyT') {
+    game.reset();
+    toast('Reset');
+  } else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
 });
 document.addEventListener('keyup', (event) => {
   if (event.code === 'Escape') {

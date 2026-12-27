@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 37;
+export const PHYSICS_VERSION = 38;
 
 /**
  * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds
@@ -134,7 +134,6 @@ export const TURN = 1 << 24;
 export const SPIN_INPUT_SHIFT = 256;
 export const RAD_PER_UNIT = (2 * PI) / TURN;
 
-export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);
 
 /** Rods may turn past the top. The stored angle is wrapped back within two turns. */
 export const ROD_MAX_ANGLE = 2 * TURN;
@@ -219,9 +218,6 @@ export const ROLLING_SLIP = perTick(2.4);
 export const STILL_SPEED = perTick(4.8);
 /** Speed left between a held foot and the ball it cannot push away, above which the rod is stopped. */
 export const JAM_SPEED = perTick(0.24);
-
-export const SHOT_MIN_SPEED = perTick(1500);
-export const SHOT_MERGE_TICKS = 0.125 * TICK_RATE;
 
 /** Time from a goal, or from the ball leaving play, to its return to its spot. */
 export const GOAL_PAUSE_TICKS = 1.5 * TICK_RATE;

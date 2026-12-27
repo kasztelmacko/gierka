@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
   createState,
-  degToAngle,
   R,
   RAD_PER_UNIT,
   rodBase,
@@ -12,7 +11,7 @@ import {
   toMm,
 } from '../src/core/index.ts';
 import { createContact } from '../src/core/collision.ts';
-import { ballX, ballY, figureGap, holdRod, legContact } from './helpers.ts';
+import { ballX, ballY, degToAngle, figureGap, holdRod, legContact } from './helpers.ts';
 
 const ROD = 5;
 const ROD_X = RODS[ROD].x;

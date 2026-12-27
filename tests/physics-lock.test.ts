@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import {
   createInput,
   createState,
-  degToAngle,
   hashState,
   I,
   R,
@@ -15,7 +14,7 @@ import {
   type Layout,
   type SimState,
 } from '../src/core/index.ts';
-import { STEPS } from './helpers.ts';
+import { degToAngle, STEPS } from './helpers.ts';
 
 interface Command {
   readonly rod: number;
@@ -57,7 +56,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(5, 420)] },
       { ticks: 40, commands: [hold(5)] },
     ],
-    hash: '2c8445e9066e1131',
+    hash: 'e56d146b7c9106fd',
   },
   {
     name: 'high speed kick',
@@ -66,7 +65,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, -400)] },
       { ticks: 20, commands: [hold(5, 12000)] },
     ],
-    hash: '01628570251effa8',
+    hash: 'fb19f40e56c4572b',
   },
   {
     name: 'kick onto a held body',
@@ -76,7 +75,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400), hold(6)] },
       { ticks: 70, commands: [hold(5), hold(6)] },
     ],
-    hash: 'd1cdf20270ee2fcb',
+    hash: '9898beff6af610e1',
   },
   {
     name: 'kick onto an unheld body',
@@ -86,7 +85,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400)] },
       { ticks: 70, commands: [hold(5)] },
     ],
-    hash: '832b1eee7eb38980',
+    hash: '917c75dbc1e2bb59',
   },
   {
     name: 'sideways hit',
@@ -95,7 +94,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 10, commands: [hold(5, 0, slideShare(0.2))] },
       { ticks: 30, commands: [hold(5)] },
     ],
-    hash: 'f8066cd5b97c9a94',
+    hash: '48ba1cbca3cb8a55',
   },
   {
     name: 'hit with the side of the figure',
@@ -104,35 +103,35 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 0, slideShare(0.12))] },
       { ticks: 28, commands: [hold(5)] },
     ],
-    hash: '6a33c87cabfb3046',
+    hash: 'cb2defba04ee1d77',
   },
   {
     name: 'ball rolling into a held figure',
     layout: { ball: [265, 0], rods: { 5: 0 } },
     ballV: [-8, 0],
     strokes: [{ ticks: 36, commands: [hold(5)] }],
-    hash: 'cd62d44b680ac247',
+    hash: '978b0b4d1d1b4d7f',
   },
   {
     name: 'ball rolling into an unheld figure',
     layout: { ball: [265, 0], rods: { 5: 0 } },
     ballV: [-8, 0],
     strokes: [{ ticks: 36 }],
-    hash: '37327dc2244be9a8',
+    hash: 'da1bf124a5c402eb',
   },
   {
     name: 'ball hitting a held figure from the side',
     layout: { ball: [ATTACK, 28], rods: { 5: 0 } },
     ballV: [0, -6],
     strokes: [{ ticks: 30, commands: [hold(5)] }],
-    hash: '6b3c08d9531382d5',
+    hash: '4aa3c7eb8d9b03a6',
   },
   {
     name: 'ball hitting an unheld figure from the side',
     layout: { ball: [ATTACK, 28], rods: { 5: 0 } },
     ballV: [0, -6],
     strokes: [{ ticks: 30 }],
-    hash: 'e19bf7edefb1781d',
+    hash: 'f90c5e474cf7df13',
   },
   {
     name: 'gentle turn',
@@ -141,7 +140,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 24, commands: [hold(5, 40)] },
       { ticks: 20, commands: [hold(5)] },
     ],
-    hash: '7485abdc5b95d29a',
+    hash: '69a9828e84b79a81',
   },
   {
     name: 'high speed kick into the keeper',
@@ -151,27 +150,27 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 1800)] },
       { ticks: 36, commands: [hold(5)] },
     ],
-    hash: '3ad5219d5fab4e3a',
+    hash: 'e69dc897bdbd76b3',
   },
   {
     name: 'wall bounce',
     layout: { ball: [0, 300] },
     ballV: [0, 8],
     strokes: [{ ticks: 40 }],
-    hash: '883cf42329323cb5',
+    hash: 'da0958b928a3b782',
   },
   {
     name: 'goal',
     layout: { ball: [540, 40] },
     ballV: [12, 0],
     strokes: [{ ticks: 30 }],
-    hash: '478617c0fe657163',
+    hash: '4f2e4f3a8692f4b8',
   },
   {
     name: 'corner return',
     layout: { ball: [580, 320] },
     strokes: [{ ticks: 240 }],
-    hash: '4d3f7db71a09d2b7',
+    hash: '66c11de100624bd3',
   },
   {
     name: 'snake trap and sideways slide',
@@ -181,7 +180,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 100, commands: [hold(5, -40)] },
       { ticks: 20, commands: [hold(5, 0, slideShare(0.012))] },
     ],
-    hash: 'b5066c09efceea60',
+    hash: '4c8705278ea90936',
   },
   {
     name: 'snake shot',
@@ -192,20 +191,20 @@ const CASES: readonly LockCase[] = [
       { ticks: 70, commands: [hold(5, 900)] },
       { ticks: 16, commands: [hold(5)] },
     ],
-    hash: '910bf88bf0657ad5',
+    hash: 'b5bfd1d9357f8967',
   },
   {
     name: 'leaning corner slide',
     layout: { ball: [ATTACK + 64, 10], rods: { 5: 0 } },
     pose: { rod: 5, deg: 51 },
     strokes: [{ ticks: 20, commands: [hold(5, 0, slideShare(0.2))] }],
-    hash: '0311f6923a99d144',
+    hash: '075505d0cc3522a9',
   },
   {
     name: 'wedge against the side wall',
     layout: { ball: [ATTACK, 300], rods: { 5: 60 } },
     strokes: [{ ticks: 40, commands: [hold(5, 0, slideShare(0.1))] }],
-    hash: '2d6d028ccceca62f',
+    hash: '4022da82b7be18b8',
   },
   {
     name: 'scooped shot that flies',
@@ -214,7 +213,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 7, commands: [hold(5, 3000)] },
       { ticks: 100, commands: [hold(5)] },
     ],
-    hash: 'c4be11f0eea18872',
+    hash: 'd1e0b3560393f188',
   },
   {
     name: 'team_2 normal kick',
@@ -224,7 +223,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 18, commands: [hold(2, -420)] },
       { ticks: 40, commands: [hold(2)] },
     ],
-    hash: '2876b2129dc923d0',
+    hash: 'b3392dccd1e6e841',
   },
 ];
 

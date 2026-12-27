@@ -70,8 +70,8 @@ describe('picked rod', () => {
   test('starts on attack, with midfield as the previous rod', () => {
     const { controls } = setUp();
     expect(controls.held()).toEqual([
-      { slot: ATTACK, selected: true, previous: false },
-      { slot: MIDFIELD, selected: false, previous: true },
+      { slot: ATTACK, selected: true },
+      { slot: MIDFIELD, selected: false },
     ]);
   });
 

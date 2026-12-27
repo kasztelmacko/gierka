@@ -46,11 +46,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
   },
   {
     title: 'ball position',
-    keys: [
-      { key: 'F', does: 'save this position', codes: ['KeyF'] },
-      { key: 'R', does: 'return to saved position', codes: ['KeyR'] },
-      { key: 'T', does: 'put ball back at the start', codes: ['KeyT'] },
-    ],
+    keys: [{ key: 'T', does: 'put ball back at the start', codes: ['KeyT'] }],
   },
   {
     title: 'game',

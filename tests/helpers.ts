@@ -17,6 +17,7 @@ import {
   TICK_RATE,
   type TickInput,
   toMm,
+  TURN,
 } from '../src/core/index.ts';
 import { type Contact, createContact, PART_COUNT, partContact } from '../src/core/collision.ts';
 import { cos, sin } from '../src/core/math.ts';
@@ -26,6 +27,8 @@ import { cos, sin } from '../src/core/math.ts';
  * One such tick is this many real ones.
  */
 export const STEPS = TICK_RATE / 240;
+
+export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);
 
 /** Small seeded generator so that fuzz runs are repeatable. */
 export function random(seed: number): () => number {
@@ -62,6 +65,10 @@ export const holdRod = (rod: number, spin = 0, slide = 0): TickInput => {
 
 export const ballX = (s: SimState) => toMm(s[S.ballX]);
 export const ballY = (s: SimState) => toMm(s[S.ballY]);
+
+/** In mm per tick. */
+export const ballSpeed = (s: SimState) =>
+  Math.hypot(toMm(s[S.ballVX]), toMm(s[S.ballVY]), toMm(s[S.ballVZ]));
 
 /** Ball centre this far in front of a rod sits just clear of a vertical foot. */
 const IN_FRONT = 27;

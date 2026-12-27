@@ -22,10 +22,8 @@ import type { InputEvent } from './queue.ts';
 export interface HeldRod {
   /** 0 goalkeeper, 1 defence, 2 midfield, 3 attack. */
   readonly slot: number;
-  /** Whether the mouse moves this rod. */
+  /** Whether the mouse moves this rod. If not, it is the one picked before, which W and S slide. */
   readonly selected: boolean;
-  /** The rod picked before, which W and S slide. */
-  readonly previous: boolean;
 }
 
 interface SampleContext {
@@ -173,11 +171,10 @@ export class RodControls {
   }
 
   held(): readonly HeldRod[] {
-    return [this.selected, this.previous].map((slot) => ({
-      slot,
-      selected: slot === this.selected,
-      previous: slot === this.previous,
-    }));
+    return [
+      { slot: this.selected, selected: true },
+      { slot: this.previous, selected: false },
+    ];
   }
 
   /** Forgets pressed keys and pending movement, but not which rods are picked. */

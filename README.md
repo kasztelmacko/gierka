@@ -30,8 +30,6 @@ hands. No mouse button is needed.
 | Mouse left / right | Turn the rod |
 | `W` / `S` | Slide the keyboard rod up / down |
 | Shift + `W` / `S` | Slide it slowly, for small adjustments |
-| `R` | Try again from the saved position |
-| `F` | Save this position for `R` |
 | `T` | Put the ball back at the start |
 | Esc | Open or close the settings. The game runs while they are closed |
 
@@ -73,11 +71,12 @@ forwards. From then on only physics acts:
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.
 
-The settings have three tabs: every key, the mouse sensitivity from 0 to 1, the ball, and the teams with
-ten colours to pick from. A plain ball, or the blocks on the dice, can have any colour that no team has. All colours are set at the
-top of `src/client/palette.ts`, and so is the list of those that players can pick. The key list is in `src/client/keybinds.ts`. `src/client/menu-blocks.ts`
-draws a 3D block behind each menu element. The font, Jersey 25, comes from Google Fonts, so
-without a connection the menu falls back to a system font.
+The settings have three tabs: every key, the mouse sensitivity from 0 to 1, and one for your
+team, the team colours and the ball. A plain ball, or the blocks on the dice, can have any
+colour that no team has. All colours are set at the top of `src/client/palette.ts`, and so is
+the list of those that players can pick. The key list is in `src/client/keybinds.ts`.
+`src/client/menu-blocks.ts` draws a 3D block behind each menu element. The font, Jersey 25,
+comes from Google Fonts, so without a connection the menu falls back to a system font.
 
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.
@@ -131,6 +130,6 @@ slide, spin and hold for each rod. The simulation takes a separate slide and spi
 every rod in the same tick, so the mouse and the keys can move two rods together.
 
 Input addresses rods rather than players, so up to four players can each send the
-commands of the rods they own. The state is small (93 integers), cheap to copy and
+commands of the rods they own. The state is small (88 integers), cheap to copy and
 hashable, which is what a server-authoritative game with rollback needs. None of
 the networking exists yet.

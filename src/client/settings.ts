@@ -25,9 +25,6 @@ const KEY = 'pilkarzyk-settings';
 /** Saved with the colours, to notice that the palette has changed since. */
 const PALETTE_NOW = COLOR_LIST.map(({ hex }) => hex).join(' ');
 
-const isNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value);
-
 /** Within 0 to 1, in the slider's steps of 0.01. */
 export function readSensitivity(value: number): number {
   return Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
@@ -72,7 +69,7 @@ export function parseSettings(text: string | null): Settings {
   try {
     const saved = JSON.parse(text ?? '{}') ?? {};
     if (saved.team === team_1 || saved.team === team_2) settings.team = saved.team;
-    if (isNumber(saved.mouseSensitivity)) {
+    if (Number.isFinite(saved.mouseSensitivity)) {
       settings.mouseSensitivity = readSensitivity(saved.mouseSensitivity);
     }
     if (BALL_LOOKS.includes(saved.ball)) settings.ball = saved.ball;

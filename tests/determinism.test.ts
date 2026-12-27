@@ -18,7 +18,7 @@ describe('determinism', () => {
 
   test('a fixed run gives a known hash', () => {
     // A change here means the locked run no longer matches: bump PHYSICS_VERSION.
-    expect(wildRun(7, 20000)).toBe('06c4dfdbc51f1bbe');
+    expect(wildRun(7, 20000)).toBe('3310c4693d7154db');
   });
 
   test('interleaving two simulations leaks nothing between them', () => {
