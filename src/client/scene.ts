@@ -503,7 +503,7 @@ export class TableScene {
       }
       const x = (cube.team === team_1 ? -1 : 1) * SCORE_X;
       cube.mesh.position.set(x, SCORE_HEIGHT, z);
-      cube.material.color.set(scored ? this.scoreColor(cube.team) : LOOK.scoreUnused);
+      cube.material.color.set(scored ? this.colors[cube.team] : LOOK.scoreUnused);
     }
   }
 
@@ -525,11 +525,6 @@ export class TableScene {
       }
     }
     this.placeScoreCubes();
-  }
-
-  private scoreColor(team: Team): string {
-    const hex = this.colors[team];
-    return luminance(hex) < 0.3 ? mix(hex, LOOK.light, 0.72) : hex;
   }
 
   private addFigure(
