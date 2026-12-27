@@ -4,7 +4,13 @@ import type { InputEvent } from '../src/client/input/queue.ts';
 import { PICK, RodControls, SHIFT, SLIDE_KEYS } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { KEY_GROUPS } from '../src/client/keybinds.ts';
-import { DEFAULT_TEAM_COLORS, freeBallColor, parseSettings } from '../src/client/settings.ts';
+import { COLOR_LIST, PALETTE } from '../src/client/palette.ts';
+import {
+  DEFAULT_TEAM_COLORS,
+  freeBallColor,
+  parseSettings,
+  writeSettings,
+} from '../src/client/settings.ts';
 import {
   createInput,
   createState,
@@ -325,15 +331,15 @@ describe('saved settings', () => {
 
   test('keep palette colors and replace any other color with the default', () => {
     const colors = (saved: unknown) => parseSettings(JSON.stringify({ colors: saved })).colors;
-    expect(colors(['#881b34', '#06d6a0'])).toEqual(['#881b34', '#06d6a0']);
+    expect(colors([PALETTE.amaranth, PALETTE.emerald])).toEqual([PALETTE.amaranth, PALETTE.emerald]);
     expect(colors(['#17181b', '#7df02a'])).toEqual(DEFAULT_TEAM_COLORS);
-    expect(colors(['red', '#06d6a0'])).toEqual([DEFAULT_TEAM_COLORS[0], '#06d6a0']);
-    expect(colors(['#881b34'])).toEqual(['#881b34', DEFAULT_TEAM_COLORS[1]]);
+    expect(colors(['red', PALETTE.emerald])).toEqual([DEFAULT_TEAM_COLORS[0], PALETTE.emerald]);
+    expect(colors([PALETTE.amaranth])).toEqual([PALETTE.amaranth, DEFAULT_TEAM_COLORS[1]]);
   });
 
   test('never give both teams the same color', () => {
     const [first, second] = DEFAULT_TEAM_COLORS;
-    for (const saved of [['#06d6a0', '#06d6a0'], [second, '#7df02a'], ['#17181b', first]]) {
+    for (const saved of [[PALETTE.emerald, PALETTE.emerald], [second, '#7df02a'], ['#17181b', first]]) {
       expect(parseSettings(JSON.stringify({ colors: saved })).colors).toEqual(DEFAULT_TEAM_COLORS);
     }
   });
@@ -357,15 +363,42 @@ describe('ball settings', () => {
   });
 
   test('a plain ball never has the colour of a team', () => {
-    expect(read({ ballColor: '#06d6a0' }).ballColor).toBe('#06d6a0');
-    expect(read({ ballColor: DEFAULT_TEAM_COLORS[0] }).ballColor).toBe('#f8e9b5');
-    expect(freeBallColor('plain', '#f8e9b5', ['#f8e9b5', '#ffd166'])).toBe('#c1d375');
+    expect(read({ ballColor: PALETTE.emerald }).ballColor).toBe(PALETTE.emerald);
+    expect(read({ ballColor: DEFAULT_TEAM_COLORS[0] }).ballColor).toBe(PALETTE.vanilla);
+    expect(freeBallColor('plain', PALETTE.vanilla, [PALETTE.vanilla, PALETTE.pollen])).toBe(PALETTE.amber);
   });
 
   test('the dice have neither the colour of a team nor that of the ball behind them', () => {
-    expect(read({}).diceColor).toBe('#881b34');
-    expect(read({ diceColor: '#06d6a0' }).diceColor).toBe('#06d6a0');
-    expect(read({ diceColor: '#f8e9b5' }).diceColor).toBe('#881b34');
-    expect(freeBallColor('dice', '#881b34', ['#881b34', '#073b4c'])).toBe('#118ab2');
+    expect(read({}).diceColor).toBe(PALETTE.amaranth);
+    expect(read({ diceColor: PALETTE.emerald }).diceColor).toBe(PALETTE.emerald);
+    expect(read({ diceColor: PALETTE.vanilla }).diceColor).toBe(PALETTE.amaranth);
+    expect(freeBallColor('dice', PALETTE.amaranth, [PALETTE.amaranth, PALETTE.teal])).toBe(PALETTE.ocean);
+  });
+});
+
+describe('the palette', () => {
+  test('has ten different colours written as #rrggbb', () => {
+    for (const { hex } of COLOR_LIST) expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(new Set(COLOR_LIST.map(({ hex }) => hex.toLowerCase())).size).toBe(10);
+  });
+
+  test('is saved by id, so that choices survive a change of its values', () => {
+    const settings = parseSettings('{"colors":["moss","sand"],"ballColor":"teal","diceColor":"pink"}');
+    expect(settings.colors).toEqual([PALETTE.moss, PALETTE.sand]);
+    const text = writeSettings(settings);
+    expect(text).not.toContain('#');
+    expect(parseSettings(text)).toEqual(settings);
+  });
+
+  test('is the only place where the game has colours', async () => {
+    const files = [...new Bun.Glob('**/*.{ts,css,html}').scanSync('src/client')];
+    expect(files.length).toBeGreaterThan(5);
+    for (const file of files) {
+      if (file.endsWith('palette.ts')) continue;
+      const text = await Bun.file(`src/client/${file}`).text();
+      // White light (0xffffff) is no paint.
+      const found = text.match(/#[0-9a-f]{3,8}\b(?=['";\s)])|\brgba?\(|\bhsla?\(|0x(?!ffffff)[0-9a-f]{6}\b/gi);
+      expect({ file, found }).toEqual({ file, found: null });
+    }
   });
 });

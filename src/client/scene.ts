@@ -60,7 +60,7 @@ import {
 import { FOOT_PROFILE } from '../core/collision.ts';
 import type { HeldRod } from './input/rod-controls.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
-import { LOOK, mix, PALETTE } from './palette.ts';
+import { LOOK, mix } from './palette.ts';
 import { type BallLook, DEFAULT_TEAM_COLORS } from './settings.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
@@ -240,10 +240,10 @@ function labelTexture(text: string, color: string): THREE.Texture {
   g.fill();
   g.globalAlpha = 1;
   // A light border would not show on the light table. The picked rod has the darkest one.
-  g.strokeStyle = color === LOOK.picked ? PALETTE.teal : mix(color, PALETTE.teal, 0.35);
+  g.strokeStyle = color === LOOK.picked ? LOOK.dark : mix(color, LOOK.dark, 0.35);
   g.lineWidth = 9;
   g.stroke();
-  g.fillStyle = PALETTE.teal;
+  g.fillStyle = LOOK.dark;
   g.font = '96px "Jersey 25", system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -400,7 +400,7 @@ export class TableScene {
 
   private addLights(): void {
     // Together the lights show a surface that faces up in its own colour.
-    this.scene.add(new THREE.HemisphereLight(0xffffff, mix(PALETTE.teal, PALETTE.vanilla, 0.4), 1.3));
+    this.scene.add(new THREE.HemisphereLight(0xffffff, mix(LOOK.dark, LOOK.light, 0.4), 1.3));
     const { sun } = this;
     sun.position.set(-350, 1500, 250);
     sun.castShadow = true;
@@ -536,7 +536,7 @@ export class TableScene {
 
   private scoreColor(team: Team): string {
     const hex = this.colors[team];
-    return luminance(hex) < 0.3 ? mix(hex, PALETTE.vanilla, 0.72) : hex;
+    return luminance(hex) < 0.3 ? mix(hex, LOOK.light, 0.72) : hex;
   }
 
   private addFigure(
@@ -545,7 +545,7 @@ export class TableScene {
     plastic: THREE.Material,
     trims: THREE.MeshStandardMaterial[],
   ): void {
-    const trim = standard(PALETTE.vanilla, 0.5);
+    const trim = standard(LOOK.light, 0.5);
     trims.push(trim);
     const part = (mesh: THREE.Mesh, y: number, material = plastic) => {
       mesh.material = material;
@@ -582,12 +582,12 @@ export class TableScene {
     spinner.add(barMesh);
 
     // setTeamColors() and setHeld() paint the grip, the figures and their trim.
-    const grip = standard(PALETTE.vanilla, 0.7);
+    const grip = standard(LOOK.light, 0.7);
     const gripMesh = roundedBox(28, 28, 110, 6, grip);
     gripMesh.position.z = near * (barEnd + 50);
     spinner.add(gripMesh);
 
-    const plastic = standard(PALETTE.vanilla, 0.38);
+    const plastic = standard(LOOK.light, 0.38);
     const trims: THREE.MeshStandardMaterial[] = [];
     for (let i = 0; i < count; i++) {
       this.addFigure(spinner, (i - (count - 1) / 2) * spacing, plastic, trims);
@@ -639,8 +639,8 @@ export class TableScene {
     for (const view of this.rods) {
       const hex = this.colors[view.team];
       view.plastic.color.set(hex);
-      view.gripColor = mix(hex, PALETTE.teal, 0.22);
-      const trim = luminance(hex) < 0.45 ? mix(hex, PALETTE.vanilla, 0.82) : mix(hex, PALETTE.teal, 0.72);
+      view.gripColor = mix(hex, LOOK.dark, 0.22);
+      const trim = luminance(hex) < 0.45 ? mix(hex, LOOK.light, 0.82) : mix(hex, LOOK.dark, 0.72);
       for (const material of view.trims) material.color.set(trim);
     }
     this.placeScoreCubes();

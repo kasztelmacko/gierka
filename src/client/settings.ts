@@ -1,5 +1,5 @@
 import { team_1, team_2, type Team } from '../core/index.ts';
-import { PALETTE } from './palette.ts';
+import { COLOR_LIST, LOOK, PALETTE } from './palette.ts';
 
 /** The designs of the ball. The player picks the colour of a plain ball and of the dice. */
 export const BALL_LOOKS = ['checkers', 'blocks', 'dice', 'football', 'plain'] as const;
@@ -9,28 +9,14 @@ export interface Settings {
   team: Team;
   /** From 0, slow and precise, to 1, fast. */
   mouseSensitivity: number;
-  /** Figure colour of each team: two different `TEAM_PALETTE` values. */
+  /** Figure colour of each team: two different palette colours. */
   colors: [string, string];
   ball: BallLook;
-  /** Colour of a plain ball: a `TEAM_PALETTE` value that no team has. */
+  /** Colour of a plain ball: a palette colour that no team has. */
   ballColor: string;
   /** Colour of the blocks on a dice ball, by the same rule. */
   diceColor: string;
 }
-
-/** The only colours a team can have. */
-export const TEAM_PALETTE = [
-  { name: 'Dark amaranth', hex: PALETTE.amaranth },
-  { name: 'Bubblegum pink', hex: PALETTE.pink },
-  { name: 'Golden pollen', hex: PALETTE.pollen },
-  { name: 'Vanilla custard', hex: PALETTE.vanilla },
-  { name: 'Golden sand', hex: PALETTE.sand },
-  { name: 'Pale amber', hex: PALETTE.amber },
-  { name: 'Moss green', hex: PALETTE.moss },
-  { name: 'Emerald', hex: PALETTE.emerald },
-  { name: 'Ocean blue', hex: PALETTE.ocean },
-  { name: 'Dark teal', hex: PALETTE.teal },
-] as const;
 
 /** Ocean blue against bubblegum pink. The golden colours look like the marker of the picked rod. */
 export const DEFAULT_TEAM_COLORS: [string, string] = [PALETTE.ocean, PALETTE.pink];
@@ -54,9 +40,12 @@ export function readSensitivity(value: number): number {
   return Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
 }
 
-function paletteColor(value: unknown): string | null {
-  return TEAM_PALETTE.find(({ hex }) => hex === value)?.hex ?? null;
+/** Colours are saved by id, to survive a change of the palette. Earlier versions saved the value. */
+function paletteColor(saved: unknown): string | null {
+  return COLOR_LIST.find(({ id, hex }) => saved === id || saved === hex)?.hex ?? null;
 }
+
+const colorId = (value: string) => COLOR_LIST.find(({ hex }) => hex === value)?.id;
 
 /** Colours outside the palette, which earlier versions allowed, become the default. */
 function readColors(saved: unknown): [string, string] {
@@ -70,7 +59,7 @@ function readColors(saved: unknown): [string, string] {
 
 /** Colours the ball cannot have: those of the teams, and for the dice also the one behind them. */
 export function takenBallColors(look: BallLook, teams: readonly string[]): readonly string[] {
-  return look === 'dice' ? [...teams, PALETTE.vanilla] : teams;
+  return look === 'dice' ? [...teams, LOOK.light] : teams;
 }
 
 /** The wanted colour, or the first free one if it is taken. */
@@ -80,7 +69,7 @@ export function freeBallColor(look: BallLook, wanted: string, teams: readonly st
       ? [PALETTE.amaranth, PALETTE.teal, PALETTE.ocean]
       : [PALETTE.vanilla, PALETTE.pollen, PALETTE.amber];
   const taken = takenBallColors(look, teams);
-  return [wanted, ...others].find((hex) => !taken.includes(hex))!;
+  return [wanted, ...others, ...COLOR_LIST.map(({ hex }) => hex)].find((hex) => !taken.includes(hex))!;
 }
 
 /** Reads saved settings, leaving out what this version does not know or cannot use. */
@@ -118,9 +107,19 @@ export function loadSettings(): Settings {
   }
 }
 
+/** The text that `parseSettings` reads. */
+export function writeSettings(settings: Settings): string {
+  return JSON.stringify({
+    ...settings,
+    colors: settings.colors.map(colorId),
+    ballColor: colorId(settings.ballColor),
+    diceColor: colorId(settings.diceColor),
+  });
+}
+
 export function saveSettings(settings: Settings): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
+    localStorage.setItem(KEY, writeSettings(settings));
   } catch {
     // Storage can be blocked; the settings then last until the page closes.
   }

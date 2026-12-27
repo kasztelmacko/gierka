@@ -6,6 +6,7 @@ import { KEY_ICONS } from './key-icons.ts';
 import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { TableScene } from './scene.ts';
+import { COLOR_LIST, LOOK } from './palette.ts';
 import {
   BALL_LOOKS,
   freeBallColor,
@@ -13,7 +14,6 @@ import {
   readSensitivity,
   saveSettings,
   takenBallColors,
-  TEAM_PALETTE,
 } from './settings.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -67,6 +67,11 @@ function keyGroup({ title, keys }: KeyGroup): HTMLElement {
     section.append(row);
   }
   return section;
+}
+
+// The stylesheet takes its colours from here.
+for (const name of ['light', 'dark', 'text'] as const) {
+  document.documentElement.style.setProperty(`--main-${name}`, LOOK[name]);
 }
 
 byId('panel-keys').append(...KEY_GROUPS.map(keyGroup));
@@ -145,7 +150,7 @@ function applyColors(): void {
 }
 
 function addSwatches(owner: Team | 'ball', host: string): void {
-  for (const { name, hex } of TEAM_PALETTE) {
+  for (const { name, hex } of COLOR_LIST) {
     const input = document.createElement('input');
     input.type = 'radio';
     input.name = host;

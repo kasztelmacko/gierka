@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ballGeometry, ballTexture } from './ball-look.ts';
-import { LOOK, PALETTE } from './palette.ts';
+import { LOOK } from './palette.ts';
 import type { BallLook } from './settings.ts';
 
 // Draws a 3D block behind every menu element with data-block, in the look of the scoreboard
@@ -10,9 +10,9 @@ import type { BallLook } from './settings.ts';
 // element exactly. The canvas scrolls along with its elements, so the text never lags behind.
 
 const TONES: Record<string, string> = {
-  light: PALETTE.vanilla,
-  second: PALETTE.amber,
-  dark: PALETTE.teal,
+  light: LOOK.light,
+  second: LOOK.second,
+  dark: LOOK.dark,
   // As the scoreboard rod.
   stick: LOOK.bar,
 };

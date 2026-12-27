@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PALETTE } from './palette.ts';
+import { LOOK } from './palette.ts';
 import type { BallLook } from './settings.ts';
 
 // The ball is a cube blown up to a sphere, so a design is one square that is drawn on all six sides.
@@ -8,7 +8,7 @@ const SIZE = 512;
 /** Only some designs use the colour, which the player picks. */
 type Draw = (g: CanvasRenderingContext2D, color: string) => void;
 
-const { vanilla, teal } = PALETTE;
+const { light, dark } = LOOK;
 
 function block(g: CanvasRenderingContext2D, color: string, x: number, y: number, size: number, corner: number): void {
   g.fillStyle = color;
@@ -34,26 +34,26 @@ function fill(g: CanvasRenderingContext2D, color: string): void {
 const DESIGNS: Record<BallLook, Draw> = {
   /** Light blocks with dark gaps. */
   blocks: (g) => {
-    fill(g, teal);
-    tiles(g, [vanilla, vanilla, vanilla, vanilla]);
+    fill(g, dark);
+    tiles(g, [light, light, light, light]);
   },
   /** One coloured block on each side. */
   dice: (g, color) => {
-    fill(g, vanilla);
+    fill(g, light);
     block(g, color, SIZE * 0.25, SIZE * 0.25, SIZE * 0.5, 62);
   },
   /** Light and dark blocks in turn. */
   checkers: (g) => {
-    fill(g, vanilla);
-    tiles(g, [teal, vanilla, vanilla, teal]);
+    fill(g, light);
+    tiles(g, [dark, light, light, dark]);
   },
   /** Dark blocks joined by seams. */
   football: (g) => {
-    fill(g, vanilla);
-    g.fillStyle = teal;
+    fill(g, light);
+    g.fillStyle = dark;
     g.fillRect(SIZE / 2 - 9, 0, 18, SIZE);
     g.fillRect(0, SIZE / 2 - 9, SIZE, 18);
-    block(g, teal, SIZE * 0.29, SIZE * 0.29, SIZE * 0.42, 54);
+    block(g, dark, SIZE * 0.29, SIZE * 0.29, SIZE * 0.42, 54);
   },
   plain: fill,
 };
