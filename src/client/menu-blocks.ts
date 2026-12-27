@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // Draws a 3D block behind every menu element with data-block, in the look of the scoreboard
-// cubes. The page keeps the layout, the text and the clicks. One unit is one CSS pixel and the
-// resting front of a block lies at z = 0, so each front covers its element exactly.
+// cubes. The page keeps the layout, the text and the clicks. One unit is one CSS pixel from the
+// corner of the canvas, and the resting front of a block lies at z = 0, so each front covers its
+// element exactly. The canvas scrolls along with its elements, so the text never lags behind.
 
 const TONES: Record<string, string> = {
   light: '#f8e9b5',
@@ -36,6 +37,7 @@ interface Block {
   height: number;
 }
 
+/** Draws the blocks of everything that shares a parent with the canvas. */
 export class MenuBlocks {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -46,17 +48,16 @@ export class MenuBlocks {
   private depth = 0;
   private last = 0;
 
-  constructor(
-    private readonly canvas: HTMLCanvasElement,
-    root: HTMLElement,
-  ) {
+  constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(-500, 900, 1500);
     // Together the lights show a front in exactly its own colour.
     this.scene.add(new THREE.AmbientLight(0xffffff, 1.5), sun);
-    this.blocks = [...root.querySelectorAll<HTMLElement>('[data-block]')].map((element) => ({
+    this.blocks = [
+      ...canvas.parentElement!.querySelectorAll<HTMLElement>('[data-block]'),
+    ].map((element) => ({
       element,
       mesh: this.addMesh(),
       plate: element.matches('input') ? this.addMesh() : null,
@@ -74,9 +75,8 @@ export class MenuBlocks {
     return mesh;
   }
 
-  /** Fits the camera and the depth of the blocks to the window. */
-  private resize(): void {
-    const { clientWidth: w, clientHeight: h } = this.canvas;
+  /** Fits the camera and the depth of the blocks to the canvas. */
+  private resize({ width: w, height: h }: DOMRect): void {
     if (w === this.width && h === this.height) return;
     this.width = w;
     this.height = h;
@@ -97,10 +97,10 @@ export class MenuBlocks {
     );
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-    this.depth = this.blocks[0].element.clientHeight * DEPTH;
+    this.depth = Math.max(...this.blocks.map(({ element }) => element.clientHeight)) * DEPTH;
   }
 
-  private place(block: Block, share: number): void {
+  private place(block: Block, canvas: DOMRect, share: number): void {
     const { element, mesh, plate } = block;
     const { depth } = this;
     const { left, top, width: w, height: h } = element.getBoundingClientRect();
@@ -133,8 +133,8 @@ export class MenuBlocks {
     }
     block.height += (height - block.height) * share;
 
-    const x = left + w / 2;
-    const y = -top - h / 2;
+    const x = left - canvas.left + w / 2;
+    const y = canvas.top - top - h / 2;
     mesh.position.set(x, y, block.height - depth / 2);
     const { color } = mesh.material;
     color.set(TONES[chosen && !plate ? 'light' : tone] ?? tone);
@@ -157,8 +157,9 @@ export class MenuBlocks {
     const now = performance.now();
     const share = 1 - Math.exp(-EASE * (now - this.last));
     this.last = now;
-    this.resize();
-    for (const block of this.blocks) this.place(block, share);
+    const canvas = this.canvas.getBoundingClientRect();
+    this.resize(canvas);
+    for (const block of this.blocks) this.place(block, canvas, share);
     this.renderer.render(this.scene, this.camera);
   }
 }

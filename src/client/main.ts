@@ -61,7 +61,7 @@ function keyGroup({ title, keys }: KeyGroup): HTMLElement {
   return section;
 }
 
-KEY_GROUPS.forEach((column, i) => byId(`keys-${i}`).append(...column.map(keyGroup)));
+byId('panel-keys').append(...KEY_GROUPS.map(keyGroup));
 
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')];
 
@@ -214,8 +214,6 @@ function openSettings(): void {
   if (mouseCaptured()) document.exitPointerLock();
 }
 
-byId('close').addEventListener('click', closeSettings);
-
 document.addEventListener('pointerlockchange', () => {
   if (mouseCaptured()) {
     // The settings may have opened again before the browser answered.
@@ -278,10 +276,12 @@ function frame(): void {
   scene.setHeld(controls.held(), game.state);
   scene.setScore(game.state[S.score_team_1], game.state[S.score_team_2]);
   scene.render(game.before, game.state, alpha);
-  if (!playing) blocks.render();
+  if (!playing) for (const part of blocks) part.render();
   requestAnimationFrame(frame);
 }
 
 refresh();
-const blocks = new MenuBlocks(byId<HTMLCanvasElement>('blocks'), byId('menu'));
+const blocks = ['tab-blocks', 'panel-blocks'].map(
+  (id) => new MenuBlocks(byId<HTMLCanvasElement>(id)),
+);
 requestAnimationFrame(frame);

@@ -340,7 +340,7 @@ describe('saved settings', () => {
 });
 
 test('the menu lists every key that moves or picks a row', () => {
-  const listed = KEY_GROUPS.flat().flatMap(({ keys }) => keys.flatMap(({ codes }) => codes));
+  const listed = KEY_GROUPS.flatMap(({ keys }) => keys.flatMap(({ codes }) => codes));
   for (const code of [...PICK, ...Object.keys(SLIDE_KEYS), ...SHIFT]) {
     expect(listed).toContain(code);
   }

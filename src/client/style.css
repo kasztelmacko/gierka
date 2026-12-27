@@ -6,6 +6,7 @@
   --line: rgb(248 233 181 / 0.22);
   /* Height of a menu block. The rest of the menu is sized from it. */
   --block: clamp(38px, 5.4vh, 64px);
+  --column: min(var(--block) * 7.45, 100vw - 48px);
   font-family: 'Jersey 25', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--main-light);
 }
@@ -59,7 +60,6 @@ body.playing {
 
 #menu,
 .veil,
-#blocks,
 main {
   position: absolute;
   inset: 0;
@@ -70,21 +70,21 @@ main {
   backdrop-filter: blur(6px);
 }
 
-#blocks {
-  width: 100%;
-  height: 100%;
-}
-
 main {
   display: grid;
-  overflow: auto;
-  padding: 16px 24px 32px;
+  place-items: center;
   font-size: calc(var(--block) * 0.42);
 }
 
-.sheet {
-  width: min(100%, var(--block) * 15.8);
-  margin: auto;
+/* Reaches past the blocks, whose lower sides and frames stand out. */
+canvas[id$='-blocks'] {
+  --past: 20px;
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--past) * -1);
+  width: calc(100% + var(--past) * 2);
+  height: calc(100% + var(--past) * 2);
+  pointer-events: none;
 }
 
 /* Every element with a block is only text and layout. menu-blocks.ts draws the block behind it. */
@@ -129,14 +129,16 @@ label:has(:focus-visible),
   border-radius: 4px;
 }
 
-.top {
-  display: flex;
-  gap: calc(var(--block) * 0.4);
+.tabs,
+.panels {
+  position: relative;
+  z-index: 0;
+  width: var(--column);
+  margin: 0 auto;
 }
 
 .tabs {
   display: flex;
-  flex: 1;
   align-items: center;
 }
 
@@ -144,25 +146,20 @@ label:has(:focus-visible),
   flex: 1;
 }
 
-#close {
-  width: var(--block);
-  font-size: 1.6em;
+/* As high in every tab, so the tabs stay in place when another one opens. */
+.scroller {
+  width: calc(var(--column) + 48px);
+  height: min(var(--block) * 13.5, 100vh - var(--block) - 64px);
+  margin-top: calc(var(--block) * 0.35);
+  overflow: hidden auto;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+  scrollbar-color: var(--main-light) transparent;
 }
 
-/* The tallest tab sets the height, so the tabs stay in place when another one opens. */
 .panel {
   display: flow-root;
-  min-height: calc(var(--block) * 12.75);
-}
-
-.columns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 calc(var(--block) * 0.9);
-}
-
-.columns > div {
-  flex: 1 1 calc(var(--block) * 7);
+  padding-bottom: calc(var(--block) * 0.2);
 }
 
 h2 {
@@ -196,8 +193,8 @@ kbd svg {
 
 b[data-block] {
   flex: none;
-  width: calc(var(--block) * 1.8);
-  font-size: 1.3em;
+  width: calc(var(--block) * 1.25);
+  font-size: 1.1em;
 }
 
 .slider {
@@ -264,7 +261,7 @@ p {
 
 .choices label {
   position: relative;
-  width: calc(var(--block) * 4);
+  flex: 1;
 }
 
 .choices input {
@@ -274,14 +271,14 @@ p {
 }
 
 .swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--block) * 0.3);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: calc(var(--block) * 0.32) calc(var(--block) * 0.24);
 }
 
 .swatches input {
   appearance: none;
-  width: var(--block);
+  width: 100%;
   cursor: pointer;
 }
 

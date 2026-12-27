@@ -14,54 +14,44 @@
 
     <div id="menu">
       <div class="veil"></div>
-      <canvas id="blocks"></canvas>
       <main>
         <div class="sheet">
-          <div class="top">
-            <div class="tabs" role="tablist" aria-label="Settings">
-              <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" data-block="dark"><span>keybinds</span></button>
-              <i data-block="stick"></i>
-              <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
-              <i data-block="stick"></i>
-              <button type="button" role="tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1" data-block="dark"><span>other</span></button>
-            </div>
-            <button id="close" type="button" aria-label="Close settings" title="Close (Esc)" data-block="second"><span>X</span></button>
+          <div class="tabs" role="tablist" aria-label="Settings">
+            <canvas id="tab-blocks"></canvas>
+            <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" data-block="dark"><span>keybinds</span></button>
+            <i data-block="stick"></i>
+            <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
+            <i data-block="stick"></i>
+            <button type="button" role="tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1" data-block="dark"><span>other</span></button>
           </div>
 
-          <div class="panel" role="tabpanel" id="panel-keys" aria-labelledby="tab-keys">
-            <div class="columns">
-              <div id="keys-0"></div>
-              <div id="keys-1"></div>
-            </div>
-          </div>
+          <div class="scroller">
+            <div class="panels">
+              <canvas id="panel-blocks"></canvas>
+              <div class="panel" role="tabpanel" id="panel-keys" aria-labelledby="tab-keys"></div>
 
-          <div class="panel" role="tabpanel" id="panel-mouse" aria-labelledby="tab-mouse" hidden>
-            <h2>sensitivity</h2>
-            <div class="slider">
-              <b data-block="light">SLOW</b>
-              <div class="track">
-                <i data-block="stick"></i>
-                <input id="sensitivity" type="range" min="0" max="1" step="0.01" aria-label="Sensitivity" />
-                <output id="sensitivity-value" data-block="second"></output>
+              <div class="panel" role="tabpanel" id="panel-mouse" aria-labelledby="tab-mouse" hidden>
+                <h2>sensitivity</h2>
+                <div class="slider">
+                  <b data-block="light">SLOW</b>
+                  <div class="track">
+                    <i data-block="stick"></i>
+                    <input id="sensitivity" type="range" min="0" max="1" step="0.01" aria-label="Sensitivity" />
+                    <output id="sensitivity-value" data-block="second"></output>
+                  </div>
+                  <b data-block="light">FAST</b>
+                </div>
+                <p>Lower is more precise, higher is faster. The hardest shot is the same at any setting.</p>
               </div>
-              <b data-block="light">FAST</b>
-            </div>
-            <p>Lower is more precise, higher is faster. The hardest shot is the same at any setting.</p>
-          </div>
 
-          <div class="panel" role="tabpanel" id="panel-other" aria-labelledby="tab-other" hidden>
-            <h2>your team</h2>
-            <div class="choices" id="choose-team" role="radiogroup" aria-label="Your team"></div>
-            <h2>team colors</h2>
-            <div class="row">
-              <b data-block="light">TEAM 1</b>
-              <i data-block="stick"></i>
-              <div class="swatches" id="colors-team-1" role="radiogroup" aria-label="Team 1 color"></div>
-            </div>
-            <div class="row">
-              <b data-block="light">TEAM 2</b>
-              <i data-block="stick"></i>
-              <div class="swatches" id="colors-team-2" role="radiogroup" aria-label="Team 2 color"></div>
+              <div class="panel" role="tabpanel" id="panel-other" aria-labelledby="tab-other" hidden>
+                <h2>your team</h2>
+                <div class="choices" id="choose-team" role="radiogroup" aria-label="Your team"></div>
+                <h2>team 1 color</h2>
+                <div class="swatches" id="colors-team-1" role="radiogroup" aria-label="Team 1 color"></div>
+                <h2>team 2 color</h2>
+                <div class="swatches" id="colors-team-2" role="radiogroup" aria-label="Team 2 color"></div>
+              </div>
             </div>
           </div>
         </div>
