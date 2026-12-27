@@ -24,7 +24,7 @@ export function mix(from: string, to: string, share: number): string {
   return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
 
-const { pink, pollen, vanilla, moss, emerald, teal, amaranth } = PALETTE;
+const { pink, pollen, vanilla, moss, emerald, teal } = PALETTE;
 
 /** What the parts of the table are painted with. The pitch is muted so that the figures stand out. */
 export const LOOK = {
@@ -37,8 +37,6 @@ export const LOOK = {
   goal: teal,
   bar: mix(vanilla, teal, 0.25),
   bumper: teal,
-  ball: vanilla,
-  ballMark: amaranth,
   scoreUnused: mix(vanilla, teal, 0.6),
   picked: pollen,
   previous: emerald,

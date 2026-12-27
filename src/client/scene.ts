@@ -59,6 +59,7 @@ import {
 } from '../core/index.ts';
 import { FOOT_PROFILE } from '../core/collision.ts';
 import type { HeldRod } from './input/rod-controls.ts';
+import { BALL_LOOKS, ballGeometry, ballTexture } from './ball-look.ts';
 import { LOOK, mix, PALETTE } from './palette.ts';
 import { DEFAULT_TEAM_COLORS } from './settings.ts';
 
@@ -227,22 +228,6 @@ function tableGeometry(): THREE.BufferGeometry {
   return toCreasedNormals(solid, 0.6);
 }
 
-function ballTexture(): THREE.Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 64;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = LOOK.ball;
-  g.fillRect(0, 0, 128, 64);
-  g.fillStyle = LOOK.ballMark;
-  for (let i = 0; i < 4; i++) g.fillRect(i * 32 + 10, 24, 12, 16);
-  g.fillRect(0, 0, 128, 7);
-  g.fillRect(0, 57, 128, 7);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 /** A rounded block with a number marks a rod. Only its filling is transparent. */
 function labelTexture(text: string, color: string): THREE.Texture {
   const canvas = document.createElement('canvas');
@@ -391,9 +376,11 @@ export class TableScene {
       this.rods.push(this.addRod(i));
     });
 
-    const ballMap = ballTexture();
+    // For choosing a design: ?ball=1 to ?ball=4 in the address.
+    const look = Number(new URLSearchParams(location.search).get('ball') ?? 3) - 1;
+    const ballMap = ballTexture(look in BALL_LOOKS ? look : 2);
     this.ball = new THREE.Mesh(
-      new THREE.SphereGeometry(BALL_R, 32, 20),
+      ballGeometry(BALL_R),
       new THREE.MeshStandardMaterial({
         map: ballMap,
         roughness: 0.5,
