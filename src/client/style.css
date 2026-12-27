@@ -269,6 +269,23 @@ p {
   width: calc(var(--block) * 4);
 }
 
+#choose-ball {
+  gap: calc(var(--block) * 0.3);
+  margin-bottom: calc(var(--block) * 0.42);
+}
+
+#choose-ball label {
+  flex: 1;
+  align-content: center;
+  gap: calc(var(--block) * 0.14);
+  height: calc(var(--block) * 2.1);
+}
+
+em[data-block] {
+  width: calc(var(--block) * 1.2);
+  height: calc(var(--block) * 1.2);
+}
+
 .choices input {
   position: absolute;
   opacity: 0;

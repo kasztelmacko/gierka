@@ -73,8 +73,8 @@ forwards. From then on only physics acts:
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.
 
-The settings have three tabs: every key, the mouse sensitivity from 0 to 1, and the teams with ten
-colours to pick from. The key list is in `src/client/keybinds.ts`. `src/client/menu-blocks.ts`
+The settings have three tabs: every key, the mouse sensitivity from 0 to 1, the ball, and the teams with
+ten colours to pick from. A plain ball can have any colour that no team has. The key list is in `src/client/keybinds.ts`. `src/client/menu-blocks.ts`
 draws a 3D block behind each menu element. The font, Jersey 25, comes from Google Fonts, so
 without a connection the menu falls back to a system font.
 

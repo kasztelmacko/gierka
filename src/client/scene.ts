@@ -59,9 +59,9 @@ import {
 } from '../core/index.ts';
 import { FOOT_PROFILE } from '../core/collision.ts';
 import type { HeldRod } from './input/rod-controls.ts';
-import { BALL_LOOKS, ballGeometry, ballTexture } from './ball-look.ts';
+import { ballGeometry, ballTexture } from './ball-look.ts';
 import { LOOK, mix, PALETTE } from './palette.ts';
-import { DEFAULT_TEAM_COLORS } from './settings.ts';
+import { type BallLook, DEFAULT_TEAM_COLORS } from './settings.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.
@@ -353,6 +353,12 @@ export class TableScene {
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 50, 6000);
   private readonly rods: RodView[] = [];
   private readonly ball: THREE.Mesh;
+  /** Glows a little, so that the ball stays easy to follow in the shadow of a row. */
+  private readonly ballMaterial = new THREE.MeshStandardMaterial({
+    roughness: 0.5,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.25,
+  });
   private readonly ballOutline: THREE.Mesh;
   private readonly labels = new Map<string, THREE.Texture>();
   private readonly scoreCubes: ScoreCube[] = [];
@@ -376,20 +382,7 @@ export class TableScene {
       this.rods.push(this.addRod(i));
     });
 
-    // For choosing a design: ?ball=1 to ?ball=4 in the address.
-    const look = Number(new URLSearchParams(location.search).get('ball') ?? 3) - 1;
-    const ballMap = ballTexture(look in BALL_LOOKS ? look : 2);
-    this.ball = new THREE.Mesh(
-      ballGeometry(BALL_R),
-      new THREE.MeshStandardMaterial({
-        map: ballMap,
-        roughness: 0.5,
-        // Glows a little, so that it stays easy to follow in the shadow of a row.
-        emissive: 0xffffff,
-        emissiveMap: ballMap,
-        emissiveIntensity: 0.25,
-      }),
-    );
+    this.ball = new THREE.Mesh(ballGeometry(BALL_R), this.ballMaterial);
     this.ball.castShadow = true;
     this.ballOutline = new THREE.Mesh(this.ball.geometry, outlineMaterial());
     this.ballOutline.renderOrder = OUTLINE_ORDER;
@@ -631,6 +624,13 @@ export class TableScene {
   setTeam(team: Team): void {
     this.team = team;
     this.resize();
+  }
+
+  setBall(look: BallLook, color: string): void {
+    const material = this.ballMaterial;
+    material.map?.dispose();
+    material.map = material.emissiveMap = ballTexture(look, color);
+    material.needsUpdate = true;
   }
 
   /** Recolours figures, grips, trim and score cubes from the two team colours. */

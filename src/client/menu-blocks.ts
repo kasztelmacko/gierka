@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { ballGeometry, ballTexture } from './ball-look.ts';
 import { LOOK, PALETTE } from './palette.ts';
+import type { BallLook } from './settings.ts';
 
 // Draws a 3D block behind every menu element with data-block, in the look of the scoreboard
 // cubes. The page keeps the layout, the text and the clicks. One unit is one CSS pixel from the
@@ -15,8 +17,8 @@ const TONES: Record<string, string> = {
   stick: LOOK.bar,
 };
 const SELECTED = '[aria-selected=true], :has(:checked)';
-/** Depth of a block as a share of its height. */
-const DEPTH = 0.72;
+/** Depth of a block in font sizes of the menu. */
+const DEPTH = 1.7;
 const EDGE = 4;
 /** The eye is this far from the fronts and this far below the middle, which shows the lower sides. */
 const EYE_DISTANCE = 4500;
@@ -35,6 +37,8 @@ interface Block {
   /** Light plate behind the chosen colour. */
   readonly plate: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> | null;
   size: string;
+  /** Design and colour of a ball that is drawn. */
+  look: string;
   height: number;
 }
 
@@ -63,6 +67,7 @@ export class MenuBlocks {
       mesh: this.addMesh(),
       plate: element.matches('input') ? this.addMesh() : null,
       size: '',
+      look: '',
       height: 0,
     }));
   }
@@ -98,7 +103,7 @@ export class MenuBlocks {
     );
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-    this.depth = Math.max(...this.blocks.map(({ element }) => element.clientHeight)) * DEPTH;
+    this.depth = parseFloat(getComputedStyle(this.canvas).fontSize) * DEPTH;
   }
 
   private place(block: Block, canvas: DOMRect, share: number): void {
@@ -111,31 +116,39 @@ export class MenuBlocks {
 
     const tone = element.dataset.block!;
     const stick = tone === 'stick';
+    const ball = tone === 'ball';
+    // A ball lies in the block it belongs to and moves with it.
+    const host = ball ? element.parentElement! : element;
     const size = `${w.toFixed(1)} ${h.toFixed(1)}`;
     if (size !== block.size) {
       block.size = size;
       mesh.geometry.dispose();
-      mesh.geometry = stick
-        ? new THREE.CylinderGeometry(h / 2, h / 2, w, 16).rotateZ(Math.PI / 2)
-        : new RoundedBoxGeometry(w, h, depth, 4, EDGE);
+      if (ball) mesh.geometry = ballGeometry(h / 2);
+      else if (stick) mesh.geometry = new THREE.CylinderGeometry(h / 2, h / 2, w, 16).rotateZ(Math.PI / 2);
+      else mesh.geometry = new RoundedBoxGeometry(w, h, depth, 4, EDGE);
       if (plate) {
         plate.geometry.dispose();
         plate.geometry = new RoundedBoxGeometry(w + 10, h + 10, depth - 10, 4, EDGE);
       }
     }
 
-    const chosen = element.matches(plate ? ':checked' : SELECTED);
+    const chosen = host.matches(plate ? ':checked' : SELECTED);
     const taken = element.matches(':disabled');
     let height = chosen ? CHOSEN : 0;
     if (taken) height = TAKEN;
-    else if (element.matches('button, label, input')) {
-      if (element.matches(':active')) height = PRESSED;
-      else if (element.matches(':hover')) height += HOVER;
+    else if (host.matches('button, label, input')) {
+      if (host.matches(':active')) height = PRESSED;
+      else if (host.matches(':hover')) height += HOVER;
     }
     block.height += (height - block.height) * share;
 
     const x = left - canvas.left + w / 2;
     const y = canvas.top - top - h / 2;
+    if (ball) {
+      this.showBall(block, chosen);
+      mesh.position.set(x, y, block.height);
+      return;
+    }
     mesh.position.set(x, y, block.height - depth / 2);
     const { color } = mesh.material;
     color.set(TONES[chosen && !plate ? 'light' : tone] ?? tone);
@@ -152,6 +165,19 @@ export class MenuBlocks {
       const shift = (block.height * (y - this.camera.position.y)) / (EYE_DISTANCE - block.height);
       text.style.translate = `0 ${-shift.toFixed(2)}px`;
     }
+  }
+
+  private showBall(block: Block, chosen: boolean): void {
+    const { element, mesh } = block;
+    const wanted = `${element.dataset.look} ${element.dataset.color}`;
+    if (wanted !== block.look) {
+      block.look = wanted;
+      mesh.material.map?.dispose();
+      mesh.material.map = ballTexture(element.dataset.look as BallLook, element.dataset.color!);
+      mesh.material.needsUpdate = true;
+    }
+    // The chosen one turns, to show all of its sides.
+    mesh.rotation.set(0.35, chosen ? this.last / 1500 : 0.5, 0.15);
   }
 
   render(): void {

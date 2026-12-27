@@ -1,12 +1,19 @@
 import { team_1, team_2, type Team } from '../core/index.ts';
 import { PALETTE } from './palette.ts';
 
+/** The designs of the ball. A plain ball has one colour, which the player picks. */
+export const BALL_LOOKS = ['checkers', 'blocks', 'dice', 'football', 'plain'] as const;
+export type BallLook = (typeof BALL_LOOKS)[number];
+
 export interface Settings {
   team: Team;
   /** From 0, slow and precise, to 1, fast. */
   mouseSensitivity: number;
   /** Figure colour of each team: two different `TEAM_PALETTE` values. */
   colors: [string, string];
+  ball: BallLook;
+  /** Colour of a plain ball: a `TEAM_PALETTE` value that no team has. */
+  ballColor: string;
 }
 
 /** The only colours a team can have. */
@@ -32,6 +39,8 @@ const DEFAULTS: Settings = {
   team: team_1,
   mouseSensitivity: 0.5,
   colors: [...DEFAULT_TEAM_COLORS],
+  ball: 'checkers',
+  ballColor: PALETTE.vanilla,
 };
 
 const isNumber = (value: unknown): value is number =>
@@ -56,6 +65,12 @@ function readColors(saved: unknown): [string, string] {
   return colors[0] === colors[1] ? [...DEFAULT_TEAM_COLORS] : colors;
 }
 
+/** The wanted colour, or the first free one if a team has it. */
+export function freeBallColor(wanted: string, taken: readonly string[]): string {
+  const free = [wanted, PALETTE.vanilla, PALETTE.pollen, PALETTE.amber];
+  return free.find((hex) => !taken.includes(hex))!;
+}
+
 /** Reads saved settings, leaving out what this version does not know or cannot use. */
 export function parseSettings(text: string | null): Settings {
   try {
@@ -66,6 +81,11 @@ export function parseSettings(text: string | null): Settings {
       settings.mouseSensitivity = readSensitivity(saved.mouseSensitivity);
     }
     settings.colors = readColors(saved.colors);
+    if (BALL_LOOKS.includes(saved.ball)) settings.ball = saved.ball;
+    settings.ballColor = freeBallColor(
+      paletteColor(saved.ballColor) ?? DEFAULTS.ballColor,
+      settings.colors,
+    );
     return settings;
   } catch {
     return { ...DEFAULTS, colors: [...DEFAULT_TEAM_COLORS] };

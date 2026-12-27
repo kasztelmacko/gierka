@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PALETTE } from './palette.ts';
+import type { BallLook } from './settings.ts';
 
 // The ball is a cube blown up to a sphere, so a design is one square that is drawn on all six sides.
 
@@ -29,36 +30,39 @@ function fill(g: CanvasRenderingContext2D, color: string): void {
   g.fillRect(0, 0, SIZE, SIZE);
 }
 
-export const BALL_LOOKS: readonly Draw[] = [
-  // Blocks: light blocks with dark gaps.
-  (g) => {
+const DESIGNS: Record<Exclude<BallLook, 'plain'>, Draw> = {
+  /** Light blocks with dark gaps. */
+  blocks: (g) => {
     fill(g, teal);
     tiles(g, [vanilla, vanilla, vanilla, vanilla]);
   },
-  // Dice: one red block on each side.
-  (g) => {
+  /** One red block on each side. */
+  dice: (g) => {
     fill(g, vanilla);
     block(g, amaranth, SIZE * 0.25, SIZE * 0.25, SIZE * 0.5, 62);
   },
-  // Checkers: light and dark blocks in turn.
-  (g) => {
+  /** Light and dark blocks in turn. */
+  checkers: (g) => {
     fill(g, vanilla);
     tiles(g, [teal, vanilla, vanilla, teal]);
   },
-  // Football: dark blocks joined by seams.
-  (g) => {
+  /** Dark blocks joined by seams. */
+  football: (g) => {
     fill(g, vanilla);
     g.fillStyle = teal;
     g.fillRect(SIZE / 2 - 9, 0, 18, SIZE);
     g.fillRect(0, SIZE / 2 - 9, SIZE, 18);
     block(g, teal, SIZE * 0.29, SIZE * 0.29, SIZE * 0.42, 54);
   },
-];
+};
 
-export function ballTexture(look: number): THREE.Texture {
+/** The colour is that of a plain ball. */
+export function ballTexture(look: BallLook, color: string): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
-  BALL_LOOKS[look](canvas.getContext('2d')!);
+  const g = canvas.getContext('2d')!;
+  if (look === 'plain') fill(g, color);
+  else DESIGNS[look](g);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;

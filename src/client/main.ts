@@ -6,7 +6,14 @@ import { KEY_ICONS } from './key-icons.ts';
 import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { TableScene } from './scene.ts';
-import { loadSettings, readSensitivity, saveSettings, TEAM_PALETTE } from './settings.ts';
+import {
+  BALL_LOOKS,
+  freeBallColor,
+  loadSettings,
+  readSensitivity,
+  saveSettings,
+  TEAM_PALETTE,
+} from './settings.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -85,18 +92,54 @@ tabs.forEach((tab, i) => {
   });
 });
 
-const swatches: { team: Team; hex: string; input: HTMLInputElement }[] = [];
-
-/** Shows the team colours in the menu and on the table. A colour one team has is off for the other. */
-function applyTeamColors(): void {
-  for (const { team, hex, input } of swatches) {
-    input.checked = settings.colors[team] === hex;
-    input.disabled = settings.colors[team === team_1 ? team_2 : team_1] === hex;
-  }
-  scene.setTeamColors(settings.colors);
+/** A block that is one of several to choose from. */
+function blockChoice(host: string, text: string, choose: () => void) {
+  const label = document.createElement('label');
+  label.dataset.block = 'dark';
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = host;
+  input.addEventListener('change', choose);
+  const name = document.createElement('span');
+  name.textContent = text;
+  label.append(input, name);
+  byId(host).append(label);
+  return { label, input };
 }
 
-function addSwatches(team: Team, host: string): void {
+const ballChoices = BALL_LOOKS.map((look) => {
+  const { label, input } = blockChoice('choose-ball', look, () => {
+    settings.ball = look;
+    applyColors();
+    saveSettings(settings);
+  });
+  const preview = document.createElement('em');
+  preview.dataset.block = 'ball';
+  preview.dataset.look = look;
+  label.prepend(preview);
+  return { look, input, preview };
+});
+
+const swatches: { owner: Team | 'ball'; hex: string; input: HTMLInputElement }[] = [];
+
+/** Shows the colours and the ball in the menu and on the table. A colour a team has is off for the others. */
+function applyColors(): void {
+  const { colors, ball } = settings;
+  settings.ballColor = freeBallColor(settings.ballColor, colors);
+  for (const { owner, hex, input } of swatches) {
+    input.checked = hex === (owner === 'ball' ? settings.ballColor : colors[owner]);
+    input.disabled = !input.checked && colors.includes(hex);
+  }
+  for (const { look, input, preview } of ballChoices) {
+    input.checked = look === ball;
+    preview.dataset.color = settings.ballColor;
+  }
+  byId('ball-color').hidden = ball !== 'plain';
+  scene.setTeamColors(colors);
+  scene.setBall(ball, settings.ballColor);
+}
+
+function addSwatches(owner: Team | 'ball', host: string): void {
   for (const { name, hex } of TEAM_PALETTE) {
     const input = document.createElement('input');
     input.type = 'radio';
@@ -105,17 +148,19 @@ function addSwatches(team: Team, host: string): void {
     input.setAttribute('aria-label', name);
     input.dataset.block = hex;
     input.addEventListener('change', () => {
-      settings.colors[team] = hex;
-      applyTeamColors();
+      if (owner === 'ball') settings.ballColor = hex;
+      else settings.colors[owner] = hex;
+      applyColors();
       saveSettings(settings);
     });
-    swatches.push({ team, hex, input });
+    swatches.push({ owner, hex, input });
     byId(host).append(input);
   }
 }
 
 addSwatches(team_1, 'colors-team-1');
 addSwatches(team_2, 'colors-team-2');
+addSwatches('ball', 'colors-ball');
 
 sensitivitySlider.addEventListener('input', () => {
   settings.mouseSensitivity = readSensitivity(sensitivitySlider.valueAsNumber);
@@ -142,26 +187,17 @@ const ACTIONS: Record<string, () => void> = {
 };
 
 const teamChoices = ([team_1, team_2] as const).map((team) => {
-  const label = document.createElement('label');
-  label.dataset.block = 'dark';
-  const input = document.createElement('input');
-  input.type = 'radio';
-  input.name = 'choose-team';
-  input.addEventListener('change', () => {
+  const { input } = blockChoice('choose-team', team === team_1 ? 'team 1' : 'team 2', () => {
     settings.team = team;
     game.resetSituation();
     refresh();
   });
-  const name = document.createElement('span');
-  name.textContent = team === team_1 ? 'team 1' : 'team 2';
-  label.append(input, name);
-  byId('choose-team').append(label);
   return { team, input };
 });
 
 function refresh(): void {
   refreshSensitivity();
-  applyTeamColors();
+  applyColors();
   for (const { team, input } of teamChoices) input.checked = settings.team === team;
   scene.setTeam(settings.team);
   saveSettings(settings);

@@ -4,7 +4,7 @@ import type { InputEvent } from '../src/client/input/queue.ts';
 import { PICK, RodControls, SHIFT, SLIDE_KEYS } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { KEY_GROUPS } from '../src/client/keybinds.ts';
-import { DEFAULT_TEAM_COLORS, parseSettings } from '../src/client/settings.ts';
+import { DEFAULT_TEAM_COLORS, freeBallColor, parseSettings } from '../src/client/settings.ts';
 import {
   createInput,
   createState,
@@ -345,4 +345,20 @@ test('the menu lists every key that moves or picks a row', () => {
     expect(listed).toContain(code);
   }
   expect(new Set(listed).size).toBe(listed.length);
+});
+
+describe('ball settings', () => {
+  const read = (saved: object) => parseSettings(JSON.stringify(saved));
+
+  test('keep a known design and fall back to checkers', () => {
+    expect(read({ ball: 'dice' }).ball).toBe('dice');
+    expect(read({ ball: 'cube' }).ball).toBe('checkers');
+    expect(read({}).ball).toBe('checkers');
+  });
+
+  test('a plain ball never has the colour of a team', () => {
+    expect(read({ ballColor: '#06d6a0' }).ballColor).toBe('#06d6a0');
+    expect(read({ ballColor: DEFAULT_TEAM_COLORS[0] }).ballColor).toBe('#f8e9b5');
+    expect(freeBallColor('#f8e9b5', ['#f8e9b5', '#ffd166'])).toBe('#c1d375');
+  });
 });
