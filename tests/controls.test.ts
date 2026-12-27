@@ -4,7 +4,7 @@ import type { InputEvent } from '../src/client/input/queue.ts';
 import { PICK, RodControls, SHIFT, SLIDE_KEYS } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { KEY_GROUPS } from '../src/client/keybinds.ts';
-import { COLOR_LIST, PALETTE } from '../src/client/palette.ts';
+import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from '../src/client/palette.ts';
 import {
   DEFAULT_TEAM_COLORS,
   freeBallColor,
@@ -323,25 +323,30 @@ describe('saved settings', () => {
   test('that are missing or broken fall back to the defaults', () => {
     const defaults = parseSettings(null);
     expect(defaults.mouseSensitivity).toBe(0.5);
-    expect(defaults.colors).toEqual(DEFAULT_TEAM_COLORS);
+    expect(defaults.colors).toEqual([...DEFAULT_TEAM_COLORS]);
     for (const text of ['', '{', 'null', '7', '[]', '{"mouseSensitivity":null}']) {
       expect(parseSettings(text)).toEqual(defaults);
     }
   });
 
-  test('keep palette colors and replace any other color with the default', () => {
-    const colors = (saved: unknown) => parseSettings(JSON.stringify({ colors: saved })).colors;
-    expect(colors([PALETTE.amaranth, PALETTE.emerald])).toEqual([PALETTE.amaranth, PALETTE.emerald]);
-    expect(colors(['#17181b', '#7df02a'])).toEqual(DEFAULT_TEAM_COLORS);
-    expect(colors(['red', PALETTE.emerald])).toEqual([DEFAULT_TEAM_COLORS[0], PALETTE.emerald]);
-    expect(colors([PALETTE.amaranth])).toEqual([PALETTE.amaranth, DEFAULT_TEAM_COLORS[1]]);
+  /** Saved by this version, apart from some values. */
+  const read = (change: object) =>
+    parseSettings(JSON.stringify({ ...JSON.parse(writeSettings(parseSettings(null))), ...change }));
+  const [first, second] = DEFAULT_TEAM_COLORS;
+
+  test('keep two different palette colors and replace any others with the defaults', () => {
+    expect(read({ colors: [second, first] }).colors).toEqual([second, first]);
+    for (const colors of [[first, first], [first, '#17181b'], ['red', second], [first], 'red']) {
+      expect(read({ colors }).colors as string[]).toEqual([first, second]);
+    }
   });
 
-  test('never give both teams the same color', () => {
-    const [first, second] = DEFAULT_TEAM_COLORS;
-    for (const saved of [[PALETTE.emerald, PALETTE.emerald], [second, '#7df02a'], ['#17181b', first]]) {
-      expect(parseSettings(JSON.stringify({ colors: saved })).colors).toEqual(DEFAULT_TEAM_COLORS);
+  test('go back to the default colors when the palette has changed, and keep the rest', () => {
+    const old = { colors: [second, first], ballColor: LOOK.dark, team: 1, ball: 'dice' };
+    for (const palette of [undefined, '#17181b']) {
+      expect(read({ ...old, palette })).toEqual({ ...parseSettings(null), team: 1, ball: 'dice' });
     }
+    expect(read(old).ballColor).toBe(LOOK.dark);
   });
 });
 
@@ -362,32 +367,33 @@ describe('ball settings', () => {
     expect(read({}).ball).toBe('checkers');
   });
 
-  test('a plain ball never has the colour of a team', () => {
-    expect(read({ ballColor: PALETTE.emerald }).ballColor).toBe(PALETTE.emerald);
-    expect(read({ ballColor: DEFAULT_TEAM_COLORS[0] }).ballColor).toBe(PALETTE.vanilla);
-    expect(freeBallColor('plain', PALETTE.vanilla, [PALETTE.vanilla, PALETTE.pollen])).toBe(PALETTE.amber);
-  });
-
-  test('the dice have neither the colour of a team nor that of the ball behind them', () => {
-    expect(read({}).diceColor).toBe(PALETTE.amaranth);
-    expect(read({ diceColor: PALETTE.emerald }).diceColor).toBe(PALETTE.emerald);
-    expect(read({ diceColor: PALETTE.vanilla }).diceColor).toBe(PALETTE.amaranth);
-    expect(freeBallColor('dice', PALETTE.amaranth, [PALETTE.amaranth, PALETTE.teal])).toBe(PALETTE.ocean);
+  test('never have the colour of a team, nor the dice that of the ball behind them', () => {
+    const teams = [LOOK.light, ACCENTS[0]];
+    for (const { hex } of COLOR_LIST) {
+      const plain = freeBallColor('plain', hex, teams);
+      if (teams.includes(hex)) expect(teams).not.toContain(plain);
+      else expect(plain).toBe(hex);
+      expect([...DEFAULT_TEAM_COLORS, LOOK.light]).not.toContain(
+        freeBallColor('dice', hex, DEFAULT_TEAM_COLORS),
+      );
+    }
+    expect(freeBallColor('plain', '#17181b', DEFAULT_TEAM_COLORS)).toBe(LOOK.light);
   });
 });
 
 describe('the palette', () => {
-  test('has ten different colours written as #rrggbb', () => {
+  test('has at least four different colours written as #rrggbb', () => {
     for (const { hex } of COLOR_LIST) expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(new Set(COLOR_LIST.map(({ hex }) => hex.toLowerCase())).size).toBe(10);
+    const different = new Set(COLOR_LIST.map(({ hex }) => hex.toLowerCase())).size;
+    expect(different).toBe(COLOR_LIST.length);
+    expect(different).toBeGreaterThanOrEqual(4);
   });
 
-  test('is saved by id, so that choices survive a change of its values', () => {
-    const settings = parseSettings('{"colors":["moss","sand"],"ballColor":"teal","diceColor":"pink"}');
-    expect(settings.colors).toEqual([PALETTE.moss, PALETTE.sand]);
-    const text = writeSettings(settings);
-    expect(text).not.toContain('#');
-    expect(parseSettings(text)).toEqual(settings);
+  test('gives the teams the accents with the most contrast by default', () => {
+    expect(contrast('#000000', '#ffffff')).toBeCloseTo(1, 2);
+    expect(mostContrast(['#ff0000', '#ee1111', '#ffffff'], '#00aa00')).toEqual(['#ff0000', '#ffffff']);
+    expect(DEFAULT_TEAM_COLORS).not.toContain(LOOK.light);
+    expect(DEFAULT_TEAM_COLORS).not.toContain(LOOK.dark);
   });
 
   test('is the only place where the game has colours', async () => {

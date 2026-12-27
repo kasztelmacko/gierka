@@ -1,9 +1,9 @@
 /**
- * The ten colours of the game, and the only place to change them. Everything on screen has one of
- * them or a mix of two. Write them as #rrggbb. The words on the left are only ids in the code and
- * in saved settings, so leave them as they are; players see the names.
+ * The colours of the game, and the only place to change them. Everything on screen has one of them
+ * or a mix of two. Write them as #rrggbb. Colours can be changed, added and removed, as long as four
+ * are left. Players then get the default colours again.
  */
-const COLORS = {
+const COLORS: Record<string, { hex: string; name: string }> = {
   amaranth: { hex: '#881b34', name: 'Dark amaranth' },
   pink: { hex: '#ef476f', name: 'Bubblegum pink' },
   pollen: { hex: '#ffd166', name: 'Golden pollen' },
@@ -16,16 +16,8 @@ const COLORS = {
   teal: { hex: '#073b4c', name: 'Dark teal' },
 };
 
-export type ColorId = keyof typeof COLORS;
-
 /** The colours in the order the menu shows them. */
-export const COLOR_LIST = (Object.keys(COLORS) as ColorId[]).map((id) => ({ id, ...COLORS[id] }));
-
-/** The value of each colour by its id. */
-export const PALETTE = Object.fromEntries(COLOR_LIST.map(({ id, hex }) => [id, hex])) as Record<
-  ColorId,
-  string
->;
+export const COLOR_LIST = Object.values(COLORS);
 
 /** The colour that far on the way from one to the other, 0 to 1. */
 export function mix(from: string, to: string, share: number): string {
@@ -39,12 +31,41 @@ export function mix(from: string, to: string, share: number): string {
   return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
 
-const { pink, pollen, vanilla, amber, moss, emerald, teal } = PALETTE;
+/** Lightness and two colour axes, in which equal distances look equally different (OKLab). */
+function perceived(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0514 * b);
+  const m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b);
+  const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+  return [
+    0.2105 * l + 0.7936 * m - 0.0041 * s,
+    1.978 * l - 2.4286 * m + 0.4506 * s,
+    0.0259 * l + 0.7828 * m - 0.8087 * s,
+  ];
+}
+
+export function contrast(one: string, other: string): number {
+  const to = perceived(other);
+  return Math.hypot(...perceived(one).map((v, i) => v - to[i]));
+}
+
+const byLightness = COLOR_LIST.map(({ hex }) => hex).sort((a, b) => perceived(a)[0] - perceived(b)[0]);
 
 /** The main colours of the table and the menu. */
-const light = vanilla;
-const second = amber;
-const dark = teal;
+const light = COLORS.vanilla?.hex ?? byLightness[byLightness.length - 1];
+const dark = COLORS.teal?.hex ?? byLightness[0];
+
+/** All colours but the two main ones. */
+export const ACCENTS = COLOR_LIST.map(({ hex }) => hex).filter((hex) => hex !== light && hex !== dark);
+
+/** The accent with that id, or another one if it was removed from the list. */
+const accent = (id: string, instead: number) => COLORS[id]?.hex ?? ACCENTS[instead % ACCENTS.length];
+
+const second = accent('amber', 0);
+const grass = accent('moss', 1);
 
 /** What each part is painted with. The pitch is muted so that the figures stand out. */
 export const LOOK = {
@@ -55,16 +76,29 @@ export const LOOK = {
   text: '#ffffff',
   room: dark,
   frame: light,
-  pitch: mix(dark, moss, 0.58),
-  pitchTile: mix(dark, moss, 0.65),
-  pitchCorner: mix(dark, moss, 0.78),
+  pitch: mix(dark, grass, 0.58),
+  pitchTile: mix(dark, grass, 0.65),
+  pitchCorner: mix(dark, grass, 0.78),
   lines: light,
   goal: dark,
   bar: mix(light, dark, 0.25),
   bumper: dark,
   scoreUnused: mix(light, dark, 0.6),
-  picked: pollen,
-  previous: emerald,
-  enemyHeld: pink,
+  picked: accent('pollen', 2),
+  previous: accent('emerald', 3),
+  enemyHeld: accent('pink', 4),
   notHeld: mix(dark, light, 0.55),
 };
+
+/** The two accents that differ most from each other and from the pitch. */
+export function mostContrast(accents: readonly string[], pitch: string): [string, string] {
+  let best: [string, string] = [accents[0], accents[1]];
+  let most = -1;
+  accents.forEach((one, i) => {
+    for (const other of accents.slice(i + 1)) {
+      const least = Math.min(contrast(one, other), contrast(one, pitch), contrast(other, pitch));
+      if (least > most) [best, most] = [[one, other], least];
+    }
+  });
+  return best;
+}
