@@ -29,8 +29,8 @@ export class KeySlide {
   }
 }
 
-/** How far the keys lean the leg. The ball passes under a foot that is held there. */
-const KEY_LEAN = (70 * Math.PI) / 180;
+/** How far a flick leans the leg. The ball passes under a foot that is held there. */
+const FLICK_LEAN = (70 * Math.PI) / 180;
 /** Speed of the foot in a flick, and so of the ball it hits. Winding up does not add to it. */
 const FLICK_SPEED = perTick(1);
 /** The foot trails the hand a little, so it gets this long to arrive before it turns back. */
@@ -62,7 +62,7 @@ export class Swing {
     const flicking = !done || key !== 0;
     let goal = uprightNear(angle);
     if (flicking) {
-      goal += this.direction * KEY_LEAN;
+      goal += this.direction * FLICK_LEAN;
       // A leg that already leans further stays there. A flick never swings the other way.
       if ((goal - angle) * this.direction < 0) goal = angle;
     }
@@ -83,21 +83,17 @@ const TILT_START = perTick(0.02);
 const TILT_FULL = perTick(0.15);
 const TILT_RAMP_TICKS = 0.3 * TICK_RATE;
 
-/** Tilts a row while a key is down. The leg stays where the key leaves it. */
+/** Tilts a row while a key is down. The leg stays where the key leaves it, and can go all the way around. */
 export class KeyTilt {
   private direction = 0;
   private ticks = 0;
 
-  /** Foot travel in mm for this tick, for a leg that has been asked to be at this angle. */
-  ask(direction: 1 | -1 | 0, angle: number): number {
+  /** Foot travel in mm for this tick. A new press starts slowly again. */
+  ask(direction: 1 | -1 | 0): number {
     if (direction !== this.direction) this.ticks = 0;
     this.direction = direction;
-    if (direction === 0) return 0;
     const ramp = Math.min(1, this.ticks++ / TILT_RAMP_TICKS);
-    const speed = TILT_START + (TILT_FULL - TILT_START) * ramp;
-    const end = angleToTravel(uprightNear(angle) + direction * KEY_LEAN);
-    const left = Math.max(0, (end - angleToTravel(angle)) * direction);
-    return direction * Math.min(speed, left);
+    return direction * (TILT_START + (TILT_FULL - TILT_START) * ramp);
   }
 }
 

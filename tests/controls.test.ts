@@ -309,12 +309,43 @@ describe('keyboard rod', () => {
         // Never faster than 0.15 m/s at the foot.
         expect(step).toBeLessThan(0.4);
         expect(last).toBeGreaterThan(30);
-        run(TICK_RATE);
-        expect(tilt()).toBeCloseTo(70, 0);
         tick(up(code), up('ShiftLeft'));
         run(ARRIVED);
-        expect(tilt()).toBeCloseTo(70, 0);
+        const held = tilt();
+        run(ARRIVED);
+        expect(tilt()).toBe(held);
         expect(rod(ATTACK, R.angle)).toBe(0);
+      }
+    }
+  });
+
+  test('a tilt goes around as often as the key is held for, without a jump', () => {
+    for (const team of [0, 1] as const) {
+      for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
+        const { tick, run, rod } = setUp(team, 300);
+        const way = right * (team === 0 ? 1 : -1);
+        tick(down('ShiftLeft'), down(code));
+        run(TICK_RATE / 2);
+        let last = way * lean(rod(MIDFIELD, R.angle));
+        let turned = 0;
+        // The stored angle is wrapped back within two turns, so this goes past that.
+        for (let i = 0; i < 9 * TICK_RATE; i++) {
+          tick();
+          const now = way * lean(rod(MIDFIELD, R.angle));
+          const step = (((now - last) % 360) + 360) % 360;
+          expect(step).toBeGreaterThan(0.1);
+          expect(step).toBeLessThan(0.4);
+          turned += step;
+          last = now;
+        }
+        expect(turned).toBeGreaterThan(3 * 360);
+        tick(up(code), up('ShiftLeft'));
+        run(ARRIVED);
+        // A flick still ends upright, feet down.
+        tick(down(code), up(code));
+        run(2 * ARRIVED);
+        const rest = lean(rod(MIDFIELD, R.angle)) % 360;
+        expect(Math.min(Math.abs(rest), 360 - Math.abs(rest))).toBeCloseTo(0, 1);
       }
     }
   });

@@ -206,7 +206,7 @@ export class RodControls {
       const travel = angleToTravel(angle);
       const swing = this.swings.get(slot);
       const flickKey = slot === this.previous && lastFlick ? FLICK_KEYS[lastFlick] : 0;
-      const tilted = slot === this.previous ? this.tilt.ask(lastTilt ? FLICK_KEYS[lastTilt] : 0, sign * angle) : 0;
+      const tilted = slot === this.previous ? this.tilt.ask(lastTilt ? FLICK_KEYS[lastTilt] : 0) : 0;
       const turn = sign * (swing ? swing.ask(sign * angle, flickKey) : turning.ask(mmPerCount) + tilted);
       const spin = wholeUnits((travelToAngle(travel + turn) - angle) / SPIN_UNIT, SPIN_LIMIT);
       if (!swing) turning.done(sign * (angleToTravel(angle + spin * SPIN_UNIT) - travel) - tilted);
