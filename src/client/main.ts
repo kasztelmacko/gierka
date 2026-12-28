@@ -8,6 +8,7 @@ import { RodControls } from './input/rod-controls.ts';
 import { KEY_ICONS } from './key-icons.ts';
 import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
 import { Lobby } from './lobby.ts';
+import { LookPicker } from './look-picker.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { Meter } from './meter.ts';
 import { Online } from './online.ts';
@@ -113,7 +114,7 @@ function openTab(tab: HTMLButtonElement): void {
 }
 
 const tabsBeside = (tab: HTMLButtonElement) => [
-  ...tab.closest('[role=tablist]')!.querySelectorAll<HTMLButtonElement>('[role=tab]'),
+  ...tab.closest('[role=tablist]')!.querySelectorAll<HTMLButtonElement>('[role=tab]:not([hidden])'),
 ];
 
 for (const tab of document.querySelectorAll<HTMLButtonElement>('[role=tab]')) {
@@ -126,6 +127,27 @@ for (const tab of document.querySelectorAll<HTMLButtonElement>('[role=tab]')) {
     openTab(next);
     next.focus();
   });
+}
+
+/** The next room of this player, and practice, look the same. */
+function keepLook(look: TableLook): void {
+  // The ball may be where the other arena has a wall.
+  if (look.arena !== settings.arena) practice.reset();
+  Object.assign(settings, look);
+  saveSettings(settings);
+}
+
+const practiceLook = new LookPicker(byId('panel-practice'), (look) => {
+  keepLook(look);
+  refresh();
+});
+
+/** In a room, the host picks the look in the lobby instead. */
+function refreshPracticeTab(): void {
+  const tab = byId<HTMLButtonElement>('tab-practice');
+  if (room && tab.ariaSelected === 'true') openTab(byId<HTMLButtonElement>('tab-keys'));
+  tab.hidden = byId('tab-practice-stick').hidden = room !== null;
+  practiceLook.show(readLook(settings), true);
 }
 
 /** The look of the room, or that of practice. */
@@ -147,6 +169,7 @@ function refresh(): void {
   scene.setSeat(seat);
   controls.setSlots(seat.slots);
   refreshExits();
+  refreshPracticeTab();
 }
 
 /** The buttons under the settings, which depend on where the player came from. */
@@ -373,9 +396,7 @@ const lobby: Lobby = new Lobby(settings.name, {
   ready: online.ready,
   begin: online.begin,
   decorate(look) {
-    // The next room of this player, and practice, look the same.
-    Object.assign(settings, look);
-    saveSettings(settings);
+    keepLook(look);
     online.decorate(look);
   },
   rename(name) {

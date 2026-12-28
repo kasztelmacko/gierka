@@ -268,12 +268,12 @@ p {
   margin: calc(var(--block) * 0.4) 0 0;
 }
 
-#choose-ball {
+.balls {
   display: flex;
   gap: calc(var(--block) * 0.3);
 }
 
-#choose-ball label {
+.balls label {
   position: relative;
   width: calc(var(--block) * 2.3);
   align-content: center;
@@ -282,24 +282,29 @@ p {
   aspect-ratio: 1;
 }
 
+/* The settings are narrower than the lobby, and the ball colours fit beside these. */
+#panel-practice .balls label {
+  width: calc(var(--block) * 1.7);
+}
+
 em[data-block] {
   width: var(--block);
   height: var(--block);
 }
 
-#choose-arena {
+.arenas {
   display: flex;
   gap: calc(var(--block) * 0.3);
 }
 
-#choose-arena label {
+.arenas label {
   position: relative;
   flex: 1;
   height: var(--block);
 }
 
-#choose-ball input,
-#choose-arena input {
+.balls input,
+.arenas input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
@@ -424,11 +429,14 @@ button[aria-disabled='true'] {
 
 .ball {
   display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--block) * 0.45);
   align-items: center;
   justify-content: space-between;
 }
 
-#colors-ball {
+.ball .swatches {
+  margin-left: 0;
   display: grid;
   grid-template-columns: repeat(5, auto);
   gap: calc(var(--block) * 0.45) calc(var(--block) * 0.32);

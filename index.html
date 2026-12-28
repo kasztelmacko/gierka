@@ -91,24 +91,7 @@
                 <button type="button" class="mark" id="copy-link" data-block="dark"><span>copy</span></button>
               </div>
               <p id="local-link">This link starts with localhost, so it only works on this computer.</p>
-              <h2>team colors</h2>
-              <div class="row">
-                <b data-block="light">Team 1</b>
-                <i data-block="stick"></i>
-                <div class="swatches" id="colors-team-1" role="radiogroup" aria-label="Team 1 color"></div>
-              </div>
-              <div class="row">
-                <b data-block="light">Team 2</b>
-                <i data-block="stick"></i>
-                <div class="swatches" id="colors-team-2" role="radiogroup" aria-label="Team 2 color"></div>
-              </div>
-              <h2>ball</h2>
-              <div class="ball">
-                <div id="choose-ball" role="radiogroup" aria-label="Ball"></div>
-                <div class="swatches" id="colors-ball" role="radiogroup" aria-label="Ball color"></div>
-              </div>
-              <h2>arena</h2>
-              <div id="choose-arena" role="radiogroup" aria-label="Arena"></div>
+              <div id="room-look"></div>
               <p id="who-picks"></p>
             </div>
           </div>
@@ -122,6 +105,8 @@
             <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" data-block="dark"><span>keybinds</span></button>
             <i data-block="stick"></i>
             <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
+            <i data-block="stick" id="tab-practice-stick"></i>
+            <button type="button" role="tab" id="tab-practice" aria-controls="panel-practice" aria-selected="false" tabindex="-1" data-block="dark"><span>practice</span></button>
           </div>
 
           <div class="scroller">
@@ -142,6 +127,8 @@
                 </div>
                 <p>Lower is more precise, higher is faster. The hardest shot is the same at any setting.</p>
               </div>
+
+              <div class="panel" role="tabpanel" id="panel-practice" aria-labelledby="tab-practice" hidden></div>
             </div>
           </div>
 

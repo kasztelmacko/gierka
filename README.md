@@ -99,8 +99,9 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The page opens with a start menu: create a game, practise alone with team 1, or open the settings.
-The settings have two tabs, every key and the mouse sensitivity from 0 to 1. The team colours and
-the ball are picked in the lobby of a game, and practice looks like the last game you created. A
+The settings have tabs for every key, for the mouse sensitivity from 0 to 1, and outside of a room
+one for the team colours, the ball and the arena of practice. For a game they are picked in its
+lobby. A new game starts with your last choice, wherever you made it, and so does practice. A
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
 dice, any that no team has; the rules are in `src/net/look.ts`. The arena is the plain table,
 a backyard or a gold mine. In all of them the pitch, the walls and the goals are the same for a ball

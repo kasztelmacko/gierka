@@ -49,7 +49,7 @@ export class Lobby {
   private readonly leads: (number | null)[] = PLACES.map(() => null);
 
   constructor(name: string, actions: Actions) {
-    this.picker = new LookPicker(actions.decorate);
+    this.picker = new LookPicker(byId('room-look'), actions.decorate);
     for (const field of this.names) {
       field.value = name;
       field.addEventListener('change', () => {
