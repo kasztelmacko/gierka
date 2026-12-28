@@ -1,8 +1,8 @@
 import { BALL_ARM, TICK_RATE } from '../../core/index.ts';
 import { angleToTravel } from './foot-travel.ts';
 
-// How the keys move a row: W and S slide it, A and D flick it, or tilt it
-// with Shift. Only whole ticks count, so the same key presses always give the same movement.
+// How the keys move a row: W and S slide it, A and D flick it, or tilt it with Shift. Only
+// whole ticks count, so the same key presses always give the same movement.
 
 /** Converts m/s to mm per tick. */
 const perTick = (metres: number) => (metres * 1000) / TICK_RATE;
@@ -54,19 +54,20 @@ export class Swing {
 
   /**
    * Foot travel in mm asked for in this tick, positive towards the enemy goal. `angle` is where
-   * the leg has been asked to be, in the same direction, and `key` the flick key that is down.
+   * the leg has been asked to be, in the same direction, and `key` the way of the key that is down.
    */
   ask(angle: number, key: 1 | -1 | 0): number {
-    if (this.arrived >= ARRIVE_TICKS && key !== 0) this.direction = key;
-    const upright = angleToTravel(uprightNear(angle)) - angleToTravel(angle);
-    const lean = angleToTravel(uprightNear(angle) + this.direction * FLICK_LEAN) - angleToTravel(angle);
-    // Below zero when the leg already leans further.
-    const left = Math.max(0, lean * this.direction);
     const done = this.arrived >= ARRIVE_TICKS;
+    if (done && key !== 0) this.direction = key;
+    const upright = uprightNear(angle);
+    const travel = angleToTravel(angle);
+    const left = (angleToTravel(upright + this.direction * FLICK_LEAN) - travel) * this.direction;
     if (left <= FLICK_SPEED) this.arrived++;
-    if (key === this.direction) return this.direction * FLICK_SPEED;
-    if (!done) return this.direction * Math.min(left, FLICK_SPEED);
-    return Math.sign(upright) * Math.min(Math.abs(upright), FLICK_SPEED);
+    if (key === this.direction) return key * FLICK_SPEED;
+    // A leg that already leans further than a tap stays there until it turns back.
+    if (!done) return this.direction * Math.min(Math.max(0, left), FLICK_SPEED);
+    const back = angleToTravel(upright) - travel;
+    return Math.sign(back) * Math.min(Math.abs(back), FLICK_SPEED);
   }
 
   /** Whether the flick is over and the leg, at this angle, is upright again. */
@@ -76,12 +77,12 @@ export class Swing {
   }
 }
 
-/** A tilt starts very slowly, so that a tap changes the angle by a few degrees, and gets quicker while the key is held. */
+/** A tilt starts very slowly, so that a tap turns the leg by a few degrees, and gets quicker too. */
 const TILT_START = perTick(0.02);
 const TILT_FULL = perTick(0.15);
 const TILT_RAMP_TICKS = 0.3 * TICK_RATE;
 
-/** Tilts a row while a key is down. The leg stays where the key leaves it, and can go all the way around. */
+/** Tilts a row while a key is down, all the way around if need be. The leg stays where the key leaves it. */
 export class KeyTilt {
   private direction = 0;
   private ticks = 0;

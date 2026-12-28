@@ -38,7 +38,7 @@ export const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 /** Up and down the screen, as the mouse counts it. */
 export const SLIDE_KEYS: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 };
 /** Left and right on the screen. */
-export const FLICK_KEYS: Record<string, 1 | -1> = { KeyA: -1, KeyD: 1 };
+export const TURN_KEYS: Record<string, 1 | -1> = { KeyA: -1, KeyD: 1 };
 /** Held for small adjustments: a slow slide, and a tilt instead of a flick. */
 export const SHIFT = ['ShiftLeft', 'ShiftRight'];
 
@@ -100,8 +100,9 @@ const wholeUnits = (exact: number, limit: number) =>
 /**
  * Turns keys and mouse movement into rod commands. The rod picked last with 1 to 4
  * slides with the mouse's up and down movement and turns with its left and right
- * movement. The rod picked before it belongs to the keys: W and S slide it, A and D flick
- * it. While Shift is held they slide it slowly and tilt it. Any other rod keeps the motion it already has.
+ * movement. The rod picked before it belongs to the keys: W and S slide it, and A and D
+ * flick it. With Shift they slide it slowly and tilt it. Any other rod keeps the motion it
+ * already has.
  *
  * Gets every event of a tick, then is sampled once for that tick.
  */
@@ -113,14 +114,14 @@ export class RodControls {
    */
   private readonly spins = PICK.map(() => new Pending());
   private readonly slides = PICK.map(() => new Pending());
-  private readonly keys = new KeySlide();
+  private readonly slide = new KeySlide();
   private readonly tilt = new KeyTilt();
-  /** Rods that A or D has set in motion, by slot. */
+  /** Rods that a flick has set in motion, by slot. */
   private readonly swings = new Map<number, Swing>();
-  /** The flick keys pressed since the last pick and still down, the newest last. */
-  private flickKeys: string[] = [];
-  /** The same for A and D pressed with Shift, which tilt. */
-  private tiltKeys: string[] = [];
+  /** A and D as far as they are down since the last pick, the newest last. */
+  private turnKeys: string[] = [];
+  /** Whether these keys tilt the rod. If not, they flick it. */
+  private tilting = false;
   private slots: readonly number[] = [0, 1, 2, 3];
   private selected = 3;
   private previous = 2;
@@ -138,7 +139,7 @@ export class RodControls {
   /** Slide of the keyboard rod in this tick, in mm down the screen. The newest key counts. */
   private keySlide(): number {
     const key = [...this.pressed].findLast((code) => code in SLIDE_KEYS);
-    return this.keys.ask(key ? SLIDE_KEYS[key] : 0, this.shift());
+    return this.slide.ask(key ? SLIDE_KEYS[key] : 0, this.shift());
   }
 
   private shift(): boolean {
@@ -151,16 +152,15 @@ export class RodControls {
    */
   private turn(code: string): void {
     this.spins[this.previous].clear();
-    if (this.shift()) {
-      this.flickKeys = [];
+    if (this.shift() !== this.tilting) this.turnKeys = [];
+    this.tilting = this.shift();
+    this.turnKeys.push(code);
+    if (this.tilting) {
       this.swings.delete(this.previous);
-      this.tiltKeys.push(code);
       return;
     }
-    this.tiltKeys = [];
-    this.flickKeys.push(code);
     const swing = this.swings.get(this.previous) ?? new Swing();
-    swing.flick(FLICK_KEYS[code]);
+    swing.flick(TURN_KEYS[code]);
     this.swings.set(this.previous, swing);
   }
 
@@ -172,12 +172,11 @@ export class RodControls {
     }
     if (!event.down) {
       this.pressed.delete(event.code);
-      this.flickKeys = this.flickKeys.filter((code) => code !== event.code);
-      this.tiltKeys = this.tiltKeys.filter((code) => code !== event.code);
+      this.turnKeys = this.turnKeys.filter((code) => code !== event.code);
       return;
     }
     this.pressed.add(event.code);
-    if (event.code in FLICK_KEYS) {
+    if (event.code in TURN_KEYS) {
       this.turn(event.code);
       return;
     }
@@ -187,8 +186,7 @@ export class RodControls {
     this.selected = slot;
     // The mouse takes the rod as it is, and the rod it leaves stays put until a new flick.
     this.swings.delete(slot);
-    this.flickKeys = [];
-    this.tiltKeys = [];
+    this.turnKeys = [];
   }
 
   sample({ team, mmPerCount, state }: SampleContext, out: TickInput): void {
@@ -196,8 +194,9 @@ export class RodControls {
     // and moving it right kicks to the right, for both teams.
     const sign = attackSign(team);
     const keyed = this.keySlide();
-    const lastFlick = this.flickKeys.at(-1);
-    const lastTilt = this.tiltKeys.at(-1);
+    const turnKey = this.turnKeys.at(-1);
+    const way = turnKey ? TURN_KEYS[turnKey] : 0;
+    const tilt = this.tilt.ask(this.tilting ? way : 0);
     this.spins.forEach((turning, slot) => {
       const rod = TEAM_RODS[team][slot];
       const base = rod * I.size;
@@ -205,12 +204,12 @@ export class RodControls {
       const angle = state[rodBase(rod) + R.target] * RAD_PER_UNIT;
       const travel = angleToTravel(angle);
       const swing = this.swings.get(slot);
-      const flickKey = slot === this.previous && lastFlick ? FLICK_KEYS[lastFlick] : 0;
-      const tilted = slot === this.previous ? this.tilt.ask(lastTilt ? FLICK_KEYS[lastTilt] : 0) : 0;
-      const turn = sign * (swing ? swing.ask(sign * angle, flickKey) : turning.ask(mmPerCount) + tilted);
+      const flickWay = slot === this.previous && !this.tilting ? way : 0;
+      const tilted = slot === this.previous ? tilt : 0;
+      const turn = sign * (swing ? swing.ask(sign * angle, flickWay) : turning.ask(mmPerCount) + tilted);
       const spin = wholeUnits((travelToAngle(travel + turn) - angle) / SPIN_UNIT, SPIN_LIMIT);
       if (!swing) turning.done(sign * (angleToTravel(angle + spin * SPIN_UNIT) - travel) - tilted);
-      else if (swing.over(state[rodBase(rod) + R.angle] * RAD_PER_UNIT, flickKey)) this.swings.delete(slot);
+      else if (swing.over(state[rodBase(rod) + R.angle] * RAD_PER_UNIT, flickWay)) this.swings.delete(slot);
 
       const sliding = this.slides[slot];
       const byKey = slot === this.previous ? keyed : 0;
@@ -237,8 +236,7 @@ export class RodControls {
 
   /** Brings flicked rods back upright and stops a tilt, also when the key is still down. */
   endTurns(): void {
-    this.flickKeys = [];
-    this.tiltKeys = [];
+    this.turnKeys = [];
     for (const swing of this.swings.values()) swing.finish();
   }
 

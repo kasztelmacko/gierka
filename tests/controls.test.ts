@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
-import { FLICK_KEYS, PICK, RodControls, SHIFT, SLIDE_KEYS } from '../src/client/input/rod-controls.ts';
+import { PICK, RodControls, SHIFT, SLIDE_KEYS, TURN_KEYS } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { KEY_GROUPS } from '../src/client/keybinds.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from '../src/client/palette.ts';
@@ -559,7 +559,7 @@ describe('saved settings', () => {
 
 test('the menu lists every key that moves or picks a row', () => {
   const listed = KEY_GROUPS.flatMap(({ keys }) => keys.flatMap(({ codes }) => codes));
-  for (const code of [...PICK, ...Object.keys(SLIDE_KEYS), ...Object.keys(FLICK_KEYS), ...SHIFT]) {
+  for (const code of [...PICK, ...Object.keys(SLIDE_KEYS), ...Object.keys(TURN_KEYS), ...SHIFT]) {
     expect(listed).toContain(code);
   }
   expect(new Set(listed).size).toBe(listed.length);
