@@ -146,31 +146,16 @@ export class RodControls {
     return SHIFT.some((code) => this.pressed.has(code));
   }
 
-  private turn(code: string): void {
-    this.spins[this.previous].clear();
-    this.turnKeys.push(code);
-    if (this.shift()) this.startTilt();
-    else this.startFlick();
-  }
-
-  /** Takes over a flicked leg where it is. */
-  private startTilt(): void {
-    this.tilting = true;
-    this.swings.delete(this.previous);
-  }
-
-  private startFlick(): void {
-    this.tilting = false;
+  /** Flicks the keyboard rod the way of the newest key, or with Shift tilts it from where it is. */
+  private startTurn(): void {
+    this.tilting = this.shift();
+    if (this.tilting) {
+      this.swings.delete(this.previous);
+      return;
+    }
     const swing = this.swings.get(this.previous) ?? new Swing();
     swing.flick(TURN_KEYS[this.turnKeys.at(-1)!]);
     this.swings.set(this.previous, swing);
-  }
-
-  /** Pressing Shift or letting go of it changes a turn that is under way. */
-  private followShift(): void {
-    if (this.turnKeys.length === 0 || this.shift() === this.tilting) return;
-    if (this.tilting) this.startFlick();
-    else this.startTilt();
   }
 
   handle(event: InputEvent): void {
@@ -186,7 +171,9 @@ export class RodControls {
     }
     this.pressed.add(event.code);
     if (event.code in TURN_KEYS) {
-      this.turn(event.code);
+      this.spins[this.previous].clear();
+      this.turnKeys.push(event.code);
+      this.startTurn();
       return;
     }
     const slot = PICK.indexOf(event.code);
@@ -203,7 +190,8 @@ export class RodControls {
     // and moving it right kicks to the right, for both teams.
     const sign = attackSign(team);
     const keyed = this.keySlide();
-    this.followShift();
+    // Shift also changes a turn that is under way.
+    if (this.turnKeys.length > 0 && this.shift() !== this.tilting) this.startTurn();
     const turnKey = this.turnKeys.at(-1);
     const way = turnKey ? TURN_KEYS[turnKey] : 0;
     const tilt = this.tilt.ask(this.tilting ? way : 0);
