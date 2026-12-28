@@ -29,7 +29,7 @@ import {
 // all of them, so play on the ground does not depend on the arena. They differ in what a ball
 // meets that flies higher than the walls.
 
-export const ARENA_IDS = ['standard', 'backyard', 'mine'] as const;
+export const ARENA_IDS = ['standard', 'backyard', 'mine', 'castle'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 
 export interface Arena {
@@ -136,6 +136,17 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
     at(FIELD_HALF_X, 900, -FIELD_HALF_Y, FIELD_HALF_Y, 128, OVER_GOAL),
     at(632, 880, -FIELD_HALF_Y, FIELD_HALF_Y, 166, 128),
     at(770, 860, -FIELD_HALF_Y, FIELD_HALF_Y, 225, 166),
+  ]),
+  /** A stone wall with a tower at each corner, and a gatehouse with two more behind either goal. */
+  castle: onGround({ halfY: 377, halfX: 818, endHalfY: 176, endX: 635 }, (at) => [
+    at(FIELD_HALF_X, 760, -176, 176, 162, OVER_GOAL),
+    // The battlements over the gate.
+    at(601, 619, -163, 163, 178, 162),
+    ...[1, -1].flatMap((s) => [
+      at(723, 813, s * 133, s * 223, 200),
+      at(738, 798, s * 148, s * 208, 260, 200),
+      at(606, 690, s * 344, s * 428, 124),
+    ]),
   ]),
 };
 

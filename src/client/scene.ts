@@ -63,6 +63,7 @@ import { type BallLook, DEFAULT_TEAM_COLORS } from '../net/look.ts';
 import { type Seat, WHOLE } from '../net/seats.ts';
 import type { HeldRod } from './input/rod-controls.ts';
 import { backyard } from './arenas/backyard.ts';
+import { castle } from './arenas/castle.ts';
 import { mine } from './arenas/mine.ts';
 import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
@@ -123,7 +124,7 @@ interface ScoreCube {
 type Paint = typeof LOOK;
 
 /** The arenas besides the standard one, which is the table built here. */
-const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard, mine };
+const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard, mine, castle };
 
 /** An arena that has been built. It is kept, so that coming back to it takes no time. */
 interface ArenaView {
