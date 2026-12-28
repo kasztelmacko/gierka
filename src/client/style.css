@@ -288,9 +288,8 @@ em[data-block] {
   pointer-events: none;
 }
 
-button[data-block]:disabled {
+button:disabled {
   cursor: default;
-  color: var(--main-text);
 }
 
 .fill {
@@ -437,8 +436,9 @@ button[aria-disabled='true'] {
   font-size: 1.2em;
 }
 
-.actions button:not(.fill) {
+#leave-lobby {
   width: calc(var(--block) * 4.6);
+  margin-left: auto;
 }
 
 .exits {

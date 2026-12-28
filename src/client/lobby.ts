@@ -64,9 +64,9 @@ export class Lobby {
     byId('leave-lobby').addEventListener('click', actions.leave);
     byId('copy-link').addEventListener('click', () => this.copyLink());
     byId('start-game').addEventListener('click', actions.begin);
-    byId('be-ready').addEventListener('click', () => actions.ready(!this.me?.ready));
     for (const line of PLACES) {
       byId(`position-${line}`).addEventListener('click', actions.swap);
+      byId(`ready-${line}`).addEventListener('click', () => actions.ready(!this.me?.ready));
       byId(`player-${line}`).addEventListener('click', () => {
         const place = this.leads[line];
         if (place !== null) actions.sit(place);
@@ -125,14 +125,11 @@ export class Lobby {
       this.showLine(line, mates[line % 2], mates, me);
     }
 
-    const ready = byId<HTMLButtonElement>('be-ready');
-    ready.disabled = me.seat < 0;
-    ready.setAttribute('aria-pressed', String(me.ready));
-    write('be-ready', me.seat < 0 ? 'watching' : me.ready ? 'you are ready' : "I'm ready");
     const both = Math.min(...sizes) > 0;
     const start = byId<HTMLButtonElement>('start-game');
     start.hidden = !host;
     start.disabled = !canStart(state);
+    start.dataset.block = start.disabled ? 'dark' : 'second';
     write('start-game', both ? `start game ${sizes.join('v')}` : 'start game');
     this.say(this.notes(room, players, host).join(' '));
   }
@@ -156,7 +153,8 @@ export class Lobby {
     write(`position-${line}`, paired ? POSITIONS[player.seat % 2] : 'all rows');
     byId(`position-${line}`).setAttribute('aria-disabled', String(!(mine && paired)));
     const mark = byId(`ready-${line}`);
-    mark.textContent = player.ready ? 'ready' : 'not ready';
+    write(`ready-${line}`, player.ready ? 'ready' : 'not ready');
+    mark.setAttribute('aria-disabled', String(!mine));
     mark.dataset.block = player.ready ? 'second' : 'dark';
   }
 
@@ -168,6 +166,7 @@ export class Lobby {
     } else if (Math.min(...sizesOf(state)) === 0) notes.push('Each team needs at least one player.');
     else if (canStart(state)) notes.push(host ? 'Everyone is ready.' : `Everyone is ready. ${boss} starts the game.`);
     else notes.push(`${players.filter(({ ready }) => ready).length} of ${players.length} ready.`);
+    if (this.me!.seat >= 0 && !this.me!.ready) notes.push('Click "not ready" next to your name once you are.');
     const watching = [...state.members.values()].filter(({ seat }) => seat < 0).map(({ name }) => name);
     if (watching.length > 0) notes.push(`Watching: ${watching.join(', ')}.`);
     return notes;

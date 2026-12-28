@@ -82,6 +82,8 @@ export const LOOK = {
   light,
   second,
   dark,
+  /** The button that leaves the lobby. */
+  leave: COLORS.amaranth.hex,
   /** Text on dark blocks. */
   text: '#ffffff',
   room: dark,

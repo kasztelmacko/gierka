@@ -112,7 +112,7 @@ view from above them, and the other is the attacker, with rows 3 and 4. A click 
 trades it with the teammate, and one on the own name changes it. Up to four more people can watch.
 The second tab, the game settings, has the link, the colours and the ball.
 
-Everyone marks themselves ready, and again after changing the team or position. The host, who has
+Everyone marks themselves ready with the cube next to their name, and again after changing the team or position. The host, who has
 been there longest, picks the colours and the ball for everyone. Once all players are ready, the host
 starts the game. In the settings, the host can take everyone back to the lobby, and anyone can leave
 the game.

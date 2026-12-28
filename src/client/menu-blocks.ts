@@ -13,6 +13,7 @@ const TONES: Record<string, string> = {
   light: LOOK.light,
   second: LOOK.second,
   dark: LOOK.dark,
+  leave: LOOK.leave,
   // As the scoreboard rod.
   stick: LOOK.bar,
 };
@@ -133,10 +134,10 @@ export class MenuBlocks {
     }
 
     const chosen = host.matches(plate ? ':checked' : SELECTED);
-    const taken = element.matches(':disabled, :has(:disabled)');
+    const taken = element.matches('input:disabled');
     let height = chosen ? CHOSEN : 0;
     if (taken) height = TAKEN;
-    else if (host.matches(':is(button, label, input):not([aria-disabled=true])')) {
+    else if (host.matches(':is(button, label, input):not(:disabled, [aria-disabled=true])')) {
       if (host.matches(':active')) height = PRESSED;
       else if (host.matches(':hover')) height += HOVER;
     }
