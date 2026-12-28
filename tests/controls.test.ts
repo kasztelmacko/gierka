@@ -263,19 +263,21 @@ describe('keyboard rod', () => {
     expect(rod(MIDFIELD, R.angle)).toBe(angle);
   });
 
-  test('a tap flicks fully and comes back upright, right for D and left for A', () => {
+  test('a tap flicks the rod and leaves it there, right for D and left for A', () => {
     for (const team of [0, 1] as const) {
       for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
-        const { tick, rod } = setUp(team, 300);
+        const { tick, run, rod } = setUp(team, 300);
         const way = right * (team === 0 ? 1 : -1);
-        tick(down(code), up(code));
-        let furthest = 0;
-        for (let i = 0; i < 480; i++) {
-          tick();
-          furthest = Math.max(furthest, way * lean(rod(MIDFIELD, R.angle)));
-        }
-        expect(furthest).toBeCloseTo(70, 0);
-        expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
+        // 75 ms.
+        tick(down(code));
+        run(35);
+        tick(up(code));
+        run(10);
+        const angle = rod(MIDFIELD, R.angle);
+        expect(way * lean(angle)).toBeGreaterThan(60);
+        expect(way * lean(angle)).toBeLessThan(80);
+        run(ARRIVED);
+        expect(rod(MIDFIELD, R.angle)).toBe(angle);
         expect(rod(ATTACK, R.angle)).toBe(0);
       }
     }
@@ -339,33 +341,8 @@ describe('keyboard rod', () => {
           last = now;
         }
         expect(turned).toBeGreaterThan(3 * 360);
-        tick(up(code), up('ShiftLeft'));
-        run(ARRIVED);
-        // A flick still ends upright, feet down.
-        tick(down(code), up(code));
-        run(2 * ARRIVED);
-        const rest = lean(rod(MIDFIELD, R.angle)) % 360;
-        expect(Math.min(Math.abs(rest), 360 - Math.abs(rest))).toBeCloseTo(0, 1);
       }
     }
-  });
-
-  test('a flick and a tilt take over from each other, whichever is pressed last', () => {
-    const { tick, run, rod } = setUp(0, 300);
-    tick(down('KeyD'));
-    run(36);
-    tick(down('ShiftLeft'), down('KeyA'));
-    run(60);
-    tick(up('KeyD'), up('KeyA'), up('ShiftLeft'));
-    run(ARRIVED);
-    const tilted = lean(rod(MIDFIELD, R.angle));
-    expect(tilted).toBeGreaterThan(40);
-    expect(tilted).toBeLessThan(69);
-    run(ARRIVED);
-    expect(lean(rod(MIDFIELD, R.angle))).toBe(tilted);
-    tick(down('KeyA'), up('KeyA'));
-    run(ARRIVED);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
   });
 
   test('Shift pressed or let go while A or D is held switches between tilt and flick', () => {
@@ -394,7 +371,7 @@ describe('keyboard rod', () => {
     }
   });
 
-  test('holding A or D turns the rod around at the speed of the flick, and it ends upright', () => {
+  test('holding A or D turns the rod around at the speed of the flick, and it stays where it is let go', () => {
     for (const team of [0, 1] as const) {
       for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
         for (const extra of [0, 30, 60, 90]) {
@@ -416,9 +393,10 @@ describe('keyboard rod', () => {
           }
           expect(turned).toBeGreaterThan(4 * 360);
           tick(up(code));
+          run(10);
+          const angle = rod(MIDFIELD, R.angle);
           run(ARRIVED);
-          const rest = Math.abs(lean(rod(MIDFIELD, R.angle))) % 360;
-          expect(Math.min(rest, 360 - rest)).toBeCloseTo(0, 1);
+          expect(rod(MIDFIELD, R.angle)).toBe(angle);
         }
       }
     }
@@ -450,16 +428,15 @@ describe('keyboard rod', () => {
     expect(rod(ATTACK, R.angle)).toBe(0);
   });
 
-  test('a flicked rod still comes back upright when it is no longer picked, or the keys are forgotten', () => {
-    for (const leave of ['pick', 'release'] as const) {
-      const { controls, tick, run, rod } = setUp(0, 300);
-      tick(down('KeyD'));
-      run(60);
-      if (leave === 'pick') tick(down('Digit2'));
-      else controls.release();
-      run(480);
-      expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
-    }
+  test('a rod stops when the keys are forgotten', () => {
+    const { controls, tick, run, rod } = setUp(0, 300);
+    tick(down('KeyD'));
+    run(60);
+    controls.release();
+    run(10);
+    const angle = rod(MIDFIELD, R.angle);
+    run(ARRIVED);
+    expect(rod(MIDFIELD, R.angle)).toBe(angle);
   });
 
   /** Top ball speed in m/s of a shot with the midfield, and the state after it. */
@@ -468,11 +445,12 @@ describe('keyboard rod', () => {
     run(200);
     if (windUp) tick(down('KeyA'));
     run(36);
-    // Letting go of everything at once does not change the shot.
-    tick(down('KeyD'), up('KeyA'), up('KeyD'));
+    // A tap of 75 ms, or twice that from the other side.
+    tick(up('KeyA'), down('KeyD'));
     let top = 0;
     for (let i = 0; i < 200; i++) {
-      tick();
+      if (i === (windUp ? 71 : 35)) tick(up('KeyD'));
+      else tick();
       top = Math.max(top, (ballSpeed(s) * TICK_RATE) / 1000);
     }
     return { s, top };

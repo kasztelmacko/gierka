@@ -48,15 +48,13 @@ hands. No mouse button is needed.
 | `T` | Put the ball back at the start |
 | Esc | Open or close the settings. Practice runs while they are closed |
 
-The keyboard rod keeps the angle the mouse left it at until a flick. A slide starts at
-0.25 m/s and reaches 1.2 m/s after 0.2 s. With Shift it stays at 0.1 m/s. A tap flicks the
-leg by 70 degrees and shoots at about 1 m/s. Holding the opposite key first winds it up,
-which makes the swing longer but not faster. Holding the key keeps turning the leg at the
-same speed, all the way around. When the key is let go, the leg comes back upright the
-shorter way. With Shift, `A` and `D` tilt the leg instead, by a few degrees for a tap and
-quicker the longer the key is held, from 0.02 to 0.15 m/s at the foot. It can go all the
-way around, and the leg stays at that angle until it is moved again. Shift can be pressed
-or let go while the key is held. The numbers are in `src/client/input/key-row.ts`.
+The keyboard rod slides from 0.25 m/s up to 1.2 m/s after 0.2 s. With Shift it stays at
+0.1 m/s. `A` and `D` turn the leg for as long as they are held, all the way around if need
+be, and it stays where the key is let go. The foot moves at 1 m/s, so that is also the
+speed of a shot, and a short tap is a flick. With Shift it tilts slowly instead, by a few
+degrees for a tap and quicker the longer the key is held, from 0.02 to 0.15 m/s. Shift can
+be pressed or let go while the key is held. The numbers are in
+`src/client/input/key-row.ts`.
 
 The foot goes where the mouse puts it, and the ball leaves at the speed of the
 foot. There is no speed boost. Pushing at 1 m/s gives a ball at 1 m/s, sideways or
