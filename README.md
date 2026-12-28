@@ -55,8 +55,8 @@ which makes the swing longer but not faster. Holding the key keeps turning the l
 same speed, all the way around. When the key is let go, the leg comes back upright the
 shorter way. With Shift, `A` and `D` tilt the leg instead, by a few degrees for a tap and
 quicker the longer the key is held, from 0.02 to 0.15 m/s at the foot. It can go all the
-way around, and the leg stays at that angle until it is moved again. The numbers are in
-`src/client/input/key-row.ts`.
+way around, and the leg stays at that angle until it is moved again. Shift can be pressed
+or let go while the key is held. The numbers are in `src/client/input/key-row.ts`.
 
 The foot goes where the mouse puts it, and the ball leaves at the speed of the
 foot. There is no speed boost. Pushing at 1 m/s gives a ball at 1 m/s, sideways or

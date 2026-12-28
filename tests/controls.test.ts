@@ -7,6 +7,7 @@ import { KEY_GROUPS } from '../src/client/keybinds.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from '../src/client/palette.ts';
 import { parseSettings, writeSettings } from '../src/client/settings.ts';
 import {
+  BALL_ARM,
   createInput,
   createState,
   hashState,
@@ -356,17 +357,57 @@ describe('keyboard rod', () => {
     run(36);
     tick(down('ShiftLeft'), down('KeyA'));
     run(60);
-    tick(up('KeyA'), up('ShiftLeft'));
+    tick(up('KeyD'), up('KeyA'), up('ShiftLeft'));
     run(ARRIVED);
     const tilted = lean(rod(MIDFIELD, R.angle));
     expect(tilted).toBeGreaterThan(40);
     expect(tilted).toBeLessThan(69);
-    tick(up('KeyD'));
     run(ARRIVED);
     expect(lean(rod(MIDFIELD, R.angle))).toBe(tilted);
     tick(down('KeyA'), up('KeyA'));
     run(ARRIVED);
     expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
+  });
+
+  test('Shift pressed or let go while A or D is held switches between tilt and flick', () => {
+    for (const team of [0, 1] as const) {
+      for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
+        const { tick, run, rod } = setUp(team, 300);
+        const way = right * (team === 0 ? 1 : -1);
+        /** Speed at the height of the ball, in m/s. */
+        const speed = () => (way * rod(MIDFIELD, R.spin) * RAD_PER_UNIT * BALL_ARM * TICK_RATE) / 1000;
+        tick(down('ShiftLeft'), down(code));
+        run(TICK_RATE / 2);
+        expect(speed()).toBeCloseTo(0.15, 1);
+        tick(up('ShiftLeft'));
+        run(TICK_RATE / 8);
+        expect(speed()).toBeCloseTo(1, 1);
+        tick(down('ShiftLeft'));
+        run(5);
+        expect(speed()).toBeGreaterThan(0);
+        expect(speed()).toBeLessThan(0.16);
+        run(TICK_RATE / 2);
+        expect(speed()).toBeCloseTo(0.15, 1);
+        tick(up('ShiftLeft'));
+        run(TICK_RATE / 8);
+        expect(speed()).toBeCloseTo(1, 1);
+      }
+    }
+  });
+
+  test('a tilt still ends where it is when Shift comes up a moment before the key', () => {
+    const { tick, run, rod } = setUp(0, 300);
+    tick(down('ShiftLeft'), down('KeyD'));
+    run(100);
+    tick(up('ShiftLeft'));
+    run(28);
+    tick(up('KeyD'));
+    run(ARRIVED);
+    const angle = lean(rod(MIDFIELD, R.angle));
+    expect(angle).toBeGreaterThan(5);
+    expect(angle).toBeLessThan(25);
+    run(ARRIVED);
+    expect(lean(rod(MIDFIELD, R.angle))).toBe(angle);
   });
 
   test('holding A or D turns the rod around at the speed of the flick, and it ends upright', () => {

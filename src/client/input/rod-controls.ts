@@ -41,6 +41,11 @@ export const SLIDE_KEYS: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 };
 export const TURN_KEYS: Record<string, 1 | -1> = { KeyA: -1, KeyD: 1 };
 /** Held for small adjustments: a slow slide, and a tilt instead of a flick. */
 export const SHIFT = ['ShiftLeft', 'ShiftRight'];
+/**
+ * Fingers never leave two keys at the same moment. When Shift comes up first at the end of a
+ * tilt, the other key gets this long to follow before the tilt becomes a flick.
+ */
+const LET_GO_TICKS = 0.08 * TICK_RATE;
 
 /**
  * A slow hand moves the mouse by single counts, and browsers do not always say exactly when.
@@ -122,6 +127,8 @@ export class RodControls {
   private turnKeys: string[] = [];
   /** Whether these keys tilt the rod. If not, they flick it. */
   private tilting = false;
+  /** For how many ticks a tilt has gone on without Shift. */
+  private withoutShift = 0;
   private slots: readonly number[] = [0, 1, 2, 3];
   private selected = 3;
   private previous = 2;
@@ -146,22 +153,34 @@ export class RodControls {
     return SHIFT.some((code) => this.pressed.has(code));
   }
 
-  /**
-   * Shift counts at the press, so letting go of it before the key does not turn a tilt into a flick.
-   * The newest press decides: a flick ends a tilt, and a tilt takes over a flicked leg where it is.
-   */
   private turn(code: string): void {
     this.spins[this.previous].clear();
-    if (this.shift() !== this.tilting) this.turnKeys = [];
-    this.tilting = this.shift();
     this.turnKeys.push(code);
-    if (this.tilting) {
-      this.swings.delete(this.previous);
-      return;
-    }
+    if (this.shift()) this.startTilt();
+    else this.startFlick();
+  }
+
+  /** Takes over a flicked leg where it is. */
+  private startTilt(): void {
+    this.tilting = true;
+    this.withoutShift = 0;
+    this.swings.delete(this.previous);
+  }
+
+  private startFlick(): void {
+    this.tilting = false;
     const swing = this.swings.get(this.previous) ?? new Swing();
-    swing.flick(TURN_KEYS[code]);
+    swing.flick(TURN_KEYS[this.turnKeys.at(-1)!]);
     this.swings.set(this.previous, swing);
+  }
+
+  /** Pressing Shift or letting go of it changes a turn that is under way. */
+  private followShift(): void {
+    if (this.turnKeys.length === 0) return;
+    if (this.shift()) {
+      if (this.tilting) this.withoutShift = 0;
+      else this.startTilt();
+    } else if (this.tilting && ++this.withoutShift > LET_GO_TICKS) this.startFlick();
   }
 
   handle(event: InputEvent): void {
@@ -194,6 +213,7 @@ export class RodControls {
     // and moving it right kicks to the right, for both teams.
     const sign = attackSign(team);
     const keyed = this.keySlide();
+    this.followShift();
     const turnKey = this.turnKeys.at(-1);
     const way = turnKey ? TURN_KEYS[turnKey] : 0;
     const tilt = this.tilt.ask(this.tilting ? way : 0);
