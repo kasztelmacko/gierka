@@ -41,11 +41,6 @@ export const SLIDE_KEYS: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 };
 export const TURN_KEYS: Record<string, 1 | -1> = { KeyA: -1, KeyD: 1 };
 /** Held for small adjustments: a slow slide, and a tilt instead of a flick. */
 export const SHIFT = ['ShiftLeft', 'ShiftRight'];
-/**
- * Fingers never leave two keys at the same moment. When Shift comes up first at the end of a
- * tilt, the other key gets this long to follow before the tilt becomes a flick.
- */
-const LET_GO_TICKS = 0.08 * TICK_RATE;
 
 /**
  * A slow hand moves the mouse by single counts, and browsers do not always say exactly when.
@@ -127,8 +122,6 @@ export class RodControls {
   private turnKeys: string[] = [];
   /** Whether these keys tilt the rod. If not, they flick it. */
   private tilting = false;
-  /** For how many ticks a tilt has gone on without Shift. */
-  private withoutShift = 0;
   private slots: readonly number[] = [0, 1, 2, 3];
   private selected = 3;
   private previous = 2;
@@ -163,7 +156,6 @@ export class RodControls {
   /** Takes over a flicked leg where it is. */
   private startTilt(): void {
     this.tilting = true;
-    this.withoutShift = 0;
     this.swings.delete(this.previous);
   }
 
@@ -176,11 +168,9 @@ export class RodControls {
 
   /** Pressing Shift or letting go of it changes a turn that is under way. */
   private followShift(): void {
-    if (this.turnKeys.length === 0) return;
-    if (this.shift()) {
-      if (this.tilting) this.withoutShift = 0;
-      else this.startTilt();
-    } else if (this.tilting && ++this.withoutShift > LET_GO_TICKS) this.startFlick();
+    if (this.turnKeys.length === 0 || this.shift() === this.tilting) return;
+    if (this.tilting) this.startFlick();
+    else this.startTilt();
   }
 
   handle(event: InputEvent): void {

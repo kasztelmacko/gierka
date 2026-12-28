@@ -287,11 +287,10 @@ describe('keyboard rod', () => {
         const { tick, run, rod } = setUp(team, 300);
         const way = right * (team === 0 ? 1 : -1);
         const tilt = () => way * lean(rod(MIDFIELD, R.angle));
-        // 80 ms, and Shift comes up first.
+        // 80 ms.
         tick(down('ShiftLeft'), down(code));
         run(38);
-        tick(up('ShiftLeft'));
-        tick(up(code));
+        tick(up(code), up('ShiftLeft'));
         run(ARRIVED);
         const tapped = tilt();
         expect(tapped).toBeGreaterThan(1);
@@ -380,7 +379,7 @@ describe('keyboard rod', () => {
         run(TICK_RATE / 2);
         expect(speed()).toBeCloseTo(0.15, 1);
         tick(up('ShiftLeft'));
-        run(TICK_RATE / 8);
+        run(TICK_RATE / 40);
         expect(speed()).toBeCloseTo(1, 1);
         tick(down('ShiftLeft'));
         run(5);
@@ -389,25 +388,10 @@ describe('keyboard rod', () => {
         run(TICK_RATE / 2);
         expect(speed()).toBeCloseTo(0.15, 1);
         tick(up('ShiftLeft'));
-        run(TICK_RATE / 8);
+        run(TICK_RATE / 40);
         expect(speed()).toBeCloseTo(1, 1);
       }
     }
-  });
-
-  test('a tilt still ends where it is when Shift comes up a moment before the key', () => {
-    const { tick, run, rod } = setUp(0, 300);
-    tick(down('ShiftLeft'), down('KeyD'));
-    run(100);
-    tick(up('ShiftLeft'));
-    run(28);
-    tick(up('KeyD'));
-    run(ARRIVED);
-    const angle = lean(rod(MIDFIELD, R.angle));
-    expect(angle).toBeGreaterThan(5);
-    expect(angle).toBeLessThan(25);
-    run(ARRIVED);
-    expect(lean(rod(MIDFIELD, R.angle))).toBe(angle);
   });
 
   test('holding A or D turns the rod around at the speed of the flick, and it ends upright', () => {
