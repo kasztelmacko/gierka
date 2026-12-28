@@ -16,6 +16,16 @@ bun dev        # http://localhost:3000
 `bun run build` makes the optimised version in `dist`, and `bun run start` runs it: one Node
 program on port 3000 with the page and the rooms. `bun test` and `bun run typecheck` check the code.
 
+For hosting there is a `Dockerfile`:
+
+```bash
+docker build -t table-football .
+docker run -p 3000:3000 table-football
+```
+
+Rooms live in the memory of that one program, so run a single copy of it. A restart ends the matches.
+Put it behind HTTPS: without it, browsers do not give the page the exact mouse samples.
+
 The mouse acceleration of the system stays off. That needs Chrome or Edge on Windows or macOS.
 
 ## Controls
