@@ -34,7 +34,7 @@ interface Actions {
   swap(): void;
   ready(ready: boolean): void;
   begin(): void;
-  /** The host chose other colours or another ball. */
+  /** The host chose other colours, another ball or another arena. */
   decorate(look: TableLook): void;
   /** The player typed another name. */
   rename(name: string): void;
@@ -116,7 +116,7 @@ export class Lobby {
     this.picker.show(readLook(JSON.parse(state.look)), host);
 
     byId('local-link').hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-    byId('who-picks').textContent = host ? '' : `${state.members.get(state.host)?.name} picks the colors and the ball.`;
+    byId('who-picks').textContent = host ? '' : `${state.members.get(state.host)?.name} picks the colors, the ball and the arena.`;
 
     const players = seatedIn(state);
     // Two lines for each team, in the order the players came, so nobody jumps when positions change.

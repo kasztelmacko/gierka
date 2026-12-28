@@ -79,6 +79,7 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
         if (!this.inSeat(otherPlace(member.seat))) member.seat -= member.seat % 2;
       }
       this.world = new World();
+      this.world.arena = readLook(JSON.parse(this.state.look)).arena;
       this.world.seed = randomSeed();
       // Nobody has an advantage from the first ball.
       this.world.toss(randomSeed());

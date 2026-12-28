@@ -1,3 +1,4 @@
+export { type Arena, ARENA_IDS, type ArenaId, ARENAS, isOutside } from './arena.ts';
 export * from './constants.ts';
 export * from './hash.ts';
 export * from './input.ts';

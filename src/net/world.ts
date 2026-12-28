@@ -1,5 +1,5 @@
 import {
-  createInput, createState, I, R, ROD_COUNT, rodBase, S, type SimState, START_LAYOUT, step, TICK_RATE,
+  type ArenaId, createInput, createState, I, R, ROD_COUNT, rodBase, S, type SimState, START_LAYOUT, step, TICK_RATE,
   type TickInput, tossBall,
 } from '../core/index.ts';
 
@@ -27,6 +27,7 @@ const MOVE_ONE = 16;
 export class World {
   readonly state: SimState = createState(START_LAYOUT);
   seed = 0;
+  arena: ArenaId = 'standard';
   private readonly moves = new Float64Array(ROD_COUNT * 2);
   private readonly guess = createInput();
 
@@ -59,7 +60,7 @@ export class World {
       }
     }
     const paused = this.state[S.goalTimer] > 0;
-    step(this.state, input);
+    step(this.state, input, this.arena);
     // The pause after a goal, or after the ball left play, is over.
     const thrown = paused && this.state[S.goalTimer] === 0;
     if (thrown) this.toss(this.seed);

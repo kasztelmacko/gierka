@@ -287,7 +287,19 @@ em[data-block] {
   height: var(--block);
 }
 
-#choose-ball input {
+#choose-arena {
+  display: flex;
+  gap: calc(var(--block) * 0.3);
+}
+
+#choose-arena label {
+  position: relative;
+  flex: 1;
+  height: var(--block);
+}
+
+#choose-ball input,
+#choose-arena input {
   position: absolute;
   opacity: 0;
   pointer-events: none;

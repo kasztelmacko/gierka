@@ -1,3 +1,4 @@
+import { ARENA_IDS, type ArenaId } from '../core/index.ts';
 import { BALL_LOOKS, type BallLook, colorOfBall, readLook, type TableLook, takenBallColors, TEAM_COLORS } from '../net/look.ts';
 import { COLOR_LIST } from './palette.ts';
 
@@ -7,11 +8,14 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getEl
 type Owner = 0 | 1 | 'ball';
 const HOSTS: readonly [Owner, string][] = [[0, 'colors-team-1'], [1, 'colors-team-2'], ['ball', 'colors-ball']];
 
-/** The colours of the teams and the ball in the lobby. */
+const ARENA_NAMES: Record<ArenaId, string> = { standard: 'standard', backyard: 'backyard', mine: 'gold mine' };
+
+/** The colours of the teams, the ball and the arena in the lobby. */
 export class LookPicker {
   private look: TableLook = readLook(null);
   private readonly swatches: { owner: Owner; hex: string; input: HTMLInputElement }[] = [];
   private readonly balls: { ball: BallLook; input: HTMLInputElement; preview: HTMLElement }[];
+  private readonly arenas: { arena: ArenaId; input: HTMLInputElement }[];
 
   constructor(private readonly choose: (look: TableLook) => void) {
     for (const [owner, host] of HOSTS) {
@@ -36,6 +40,16 @@ export class LookPicker {
       label.append(preview, input, name);
       byId('choose-ball').append(label);
       return { ball, input, preview };
+    });
+    this.arenas = ARENA_IDS.map((arena) => {
+      const label = document.createElement('label');
+      label.dataset.block = 'dark';
+      const input = this.radio('choose-arena', () => this.change({ arena }));
+      const name = document.createElement('span');
+      name.textContent = ARENA_NAMES[arena];
+      label.append(input, name);
+      byId('choose-arena').append(label);
+      return { arena, input };
     });
   }
 
@@ -71,7 +85,8 @@ export class LookPicker {
       input.checked = other === ball;
       preview.dataset.color = colorOfBall(other, look);
     }
+    for (const { arena, input } of this.arenas) input.checked = arena === look.arena;
     byId('colors-ball').hidden = ball !== 'plain' && ball !== 'dice';
-    for (const host of [...HOSTS.map(([, id]) => id), 'choose-ball']) byId(host).inert = !mayChange;
+    for (const host of [...HOSTS.map(([, id]) => id), 'choose-ball', 'choose-arena']) byId(host).inert = !mayChange;
   }
 }

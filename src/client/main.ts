@@ -140,6 +140,7 @@ sensitivitySlider.addEventListener('input', () => {
 function refresh(): void {
   refreshSensitivity();
   const look = currentLook();
+  scene.setArena(look.arena);
   scene.setTeamColors(look.colors);
   scene.setBall(look.ball, colorOfBall(look.ball, look));
   const seat = currentSeat();

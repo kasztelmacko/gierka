@@ -40,7 +40,6 @@ import {
   RODS,
   ROLL_FRICTION,
   ROLLING_SLIP,
-  ROOM_FLOOR,
   SHAFT_INERTIA,
   SHAFT_MASS,
   SLIDE_INPUT_ONE,
@@ -48,21 +47,17 @@ import {
   SPIN_INPUT_SHIFT,
   STILL_SPEED,
   STRANDED_TICKS,
-  TABLE_BOTTOM,
   TABLE_FRICTION,
-  TABLE_HALF_X,
-  TABLE_HALF_Y,
   TURN,
   WALL_FRICTION,
 } from './constants.ts';
+import { type Arena, type ArenaId, ARENAS, isOutside, placeScore } from './arena.ts';
 import {
   barContact,
   createContact,
   LEG_PARTS,
   PART_COUNT,
   partContact,
-  placeScore,
-  SOLIDS,
   solidContact,
 } from './collision.ts';
 import { pushPerRadian } from './foot-front.ts';
@@ -232,6 +227,9 @@ function setMotion(rod: number, vy: number, spin: number, t: number): void {
 /** Ball position, velocity and spin while a tick is being solved, in mm, mm/tick and rad/tick. */
 const ball = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 
+/** The arena of the tick being solved. */
+let arena: Arena = ARENAS.standard;
+
 /** Shapes on a rod: the bar comes first, then the parts of each figure. */
 const BAR_SHAPES = 1;
 const shapeCount = (rod: number) => BAR_SHAPES + RODS[rod].count * PART_COUNT;
@@ -250,10 +248,9 @@ function touchShape(rod: number, shape: number, t: number): void {
   partContact(part, ball.x - x, ball.y - figY, ball.z - ROD_HEIGHT, sin(angle), cos(angle), contact);
 }
 
-/** Height of the surface under the ball: the pitch, or the floor of the room beside the table. */
+/** Height of the surface under the ball: the pitch, or the ground around the arena. */
 function groundHeight(): number {
-  const over = Math.abs(ball.x) <= TABLE_HALF_X && Math.abs(ball.y) <= TABLE_HALF_Y;
-  return over && ball.z > TABLE_BOTTOM ? 0 : ROOM_FLOOR;
+  return ball.z > arena.bottom && !isOutside(arena, ball.x, ball.y) ? 0 : arena.ground;
 }
 
 function touchGround(): void {
@@ -476,7 +473,7 @@ function resolveTouching(s: SimState, t: number): boolean {
       }
     }
   }
-  for (const solid of SOLIDS) {
+  for (const solid of arena.solids) {
     solidContact(solid, ball.x, ball.y, ball.z, contact);
     if (contact.gap < TOUCH) addTouch(-1, WALL_FRICTION, solid.bounce);
   }
@@ -538,7 +535,7 @@ function clearOverlap({ gap, nx, ny, nz }: Pick<Touch, 'gap' | 'nx' | 'ny' | 'nz
 
 /** The table wins over a figure that squeezes the ball into it. */
 function keepOutOfTable(): void {
-  for (const solid of SOLIDS) {
+  for (const solid of arena.solids) {
     solidContact(solid, ball.x, ball.y, ball.z, contact);
     clearOverlap(contact);
   }
@@ -577,7 +574,7 @@ function safeAdvance(t: number): number {
       if (closing > 0) advance = Math.min(advance, contact.gap / closing);
     }
   }
-  for (const solid of SOLIDS) {
+  for (const solid of arena.solids) {
     solidContact(solid, ball.x, ball.y, ball.z, contact);
     const closing = -(ball.vx * contact.nx + ball.vy * contact.ny + ball.vz * contact.nz);
     if (closing > 0) advance = Math.min(advance, contact.gap / closing);
@@ -646,7 +643,7 @@ function moveBall(s: SimState): void {
   ball.wx = s[S.ballWX] / POS_ONE;
   ball.wy = s[S.ballWY] / POS_ONE;
   ball.wz = s[S.ballWZ] / POS_ONE;
-  placeScore(s[S.score_team_1], s[S.score_team_2]);
+  placeScore(arena, s[S.score_team_1], s[S.score_team_2]);
   supported = false;
   applyGravity();
 
@@ -698,8 +695,7 @@ function updateGoal(s: SimState): void {
     return;
   }
   const x = toMm(s[S.ballX]);
-  const outside = Math.abs(x) > TABLE_HALF_X || Math.abs(toMm(s[S.ballY])) > TABLE_HALF_Y;
-  if (outside || s[S.stranded] >= STRANDED_TICKS) {
+  if (isOutside(arena, x, toMm(s[S.ballY])) || s[S.stranded] >= STRANDED_TICKS) {
     // Out of play: no goal, the ball just comes back to its spot.
     s[S.stranded] = 0;
     s[S.goalTimer] = GOAL_PAUSE_TICKS;
@@ -711,8 +707,9 @@ function updateGoal(s: SimState): void {
   s[S.goalTimer] = GOAL_PAUSE_TICKS;
 }
 
-/** Advances the state by one tick, in place. */
-export function step(s: SimState, input: TickInput): void {
+/** Advances the state by one tick, in place. The arena stays the same for a whole match. */
+export function step(s: SimState, input: TickInput, place: ArenaId = 'standard'): void {
+  arena = ARENAS[place];
   s[S.tick]++;
   moveRods(s, input);
   moveBall(s);

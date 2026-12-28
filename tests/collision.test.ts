@@ -38,8 +38,9 @@ import {
   TOE_HALF_THICKNESS,
   TORSO_BOTTOM,
   TORSO_HALF_THICKNESS,
+  ARENAS,
 } from '../src/core/index.ts';
-import { createContact, SOLIDS, solidContact } from '../src/core/collision.ts';
+import { createContact, solidContact } from '../src/core/collision.ts';
 import {
   ballSpeed,
   ballX,
@@ -67,7 +68,7 @@ function sunk(s: SimState): number {
   const z = toMm(s[S.ballZ]);
   const beside = Math.abs(ballX(s)) > TABLE_HALF_X || Math.abs(ballY(s)) > TABLE_HALF_Y;
   let depth = (beside || z < TABLE_BOTTOM ? ROOM_FLOOR : 0) + BALL_R - z;
-  for (const shape of SOLIDS) {
+  for (const shape of ARENAS.standard.solids) {
     solidContact(shape, ballX(s), ballY(s), z, solid);
     depth = Math.max(depth, -solid.gap);
   }

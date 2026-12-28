@@ -31,9 +31,9 @@ export function parseSettings(text: string | null): Settings {
   } catch {
     // Broken text; the defaults stay.
   }
-  const { name, mouseSensitivity, ball, palette } = saved;
+  const { name, mouseSensitivity, ball, arena, palette } = saved;
   return {
-    ...readLook(palette === PALETTE_NOW ? saved : { ball }),
+    ...readLook(palette === PALETTE_NOW ? saved : { ball, arena }),
     name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '',
     mouseSensitivity: Number.isFinite(mouseSensitivity) ? readSensitivity(mouseSensitivity as number) : 0.5,
   };

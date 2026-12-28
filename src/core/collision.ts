@@ -1,45 +1,23 @@
 import {
   BALL_R,
-  BAR_BOTTOM,
   BAR_R,
-  BAR_THICKNESS,
-  FIELD_HALF_X,
-  FIELD_HALF_Y,
   FOOT_EDGE,
   FOOT_HALF_THICKNESS,
   FOOT_HALF_WIDTH,
   FOOT_SHOULDER,
   FOOT_TOP,
-  GOAL_BACK_BOUNCE,
-  GOAL_DEPTH,
-  GOAL_HALF_Y,
   HEAD_HEIGHT,
   HEAD_R,
   LEG_LENGTH,
-  MAX_SCORE,
   NECK_EDGE,
   NECK_HALF_THICKNESS,
   NECK_HALF_WIDTH,
-  NET_BOUNCE,
-  RAIL_TOP,
-  SCORE_CUBE,
-  SCORE_GAP,
-  SCORE_HEIGHT,
-  SCORE_POST,
-  SCORE_POST_TOP,
-  SCORE_POST_Y,
-  SCORE_SPAN,
-  SCORE_X,
-  TABLE_BOTTOM,
-  TABLE_HALF_X,
-  TABLE_HALF_Y,
   TOE_HALF_THICKNESS,
   TORSO_BOTTOM,
   TORSO_EDGE,
   TORSO_HALF_THICKNESS,
   TORSO_HALF_WIDTH,
   TORSO_TOP,
-  WALL_BOUNCE,
 } from './constants.ts';
 import { sqrt } from './math.ts';
 
@@ -284,7 +262,7 @@ export interface Solid {
   bounce: number;
 }
 
-function block(
+export function block(
   xa: number,
   xb: number,
   ya: number,
@@ -302,52 +280,6 @@ function block(
     z1,
     bounce,
   };
-}
-
-const BACK_X = FIELD_HALF_X + GOAL_DEPTH;
-const TABLE: readonly Solid[] = [1, -1].flatMap((side) => [
-  block(-TABLE_HALF_X, TABLE_HALF_X, side * FIELD_HALF_Y, side * TABLE_HALF_Y, TABLE_BOTTOM, RAIL_TOP, WALL_BOUNCE),
-  // The end of the table on either side of the goal. Its inner edges are the posts.
-  ...[1, -1].map((s) =>
-    block(side * FIELD_HALF_X, side * TABLE_HALF_X, s * GOAL_HALF_Y, s * FIELD_HALF_Y, TABLE_BOTTOM, RAIL_TOP, WALL_BOUNCE),
-  ),
-  block(side * BACK_X, side * TABLE_HALF_X, -GOAL_HALF_Y, GOAL_HALF_Y, TABLE_BOTTOM, RAIL_TOP, GOAL_BACK_BOUNCE),
-  // The crossbar is hard, the net behind it is not.
-  block(side * (FIELD_HALF_X - BAR_THICKNESS / 2), side * (FIELD_HALF_X + BAR_THICKNESS / 2), -GOAL_HALF_Y, GOAL_HALF_Y, BAR_BOTTOM, BAR_BOTTOM + BAR_THICKNESS, WALL_BOUNCE),
-  block(side * (FIELD_HALF_X + BAR_THICKNESS / 2), side * BACK_X, -GOAL_HALF_Y, GOAL_HALF_Y, BAR_BOTTOM, BAR_BOTTOM + BAR_THICKNESS, NET_BOUNCE),
-  // The posts that hold the scoreboard stick.
-  ...[1, -1].map((s) =>
-    block(side * SCORE_X - SCORE_POST / 2, side * SCORE_X + SCORE_POST / 2, s * SCORE_POST_Y - SCORE_POST / 2, s * SCORE_POST_Y + SCORE_POST / 2, RAIL_TOP, SCORE_POST_TOP, WALL_BOUNCE),
-  ),
-]);
-
-/** Everything solid: the table, then the scored and unused cubes behind either goal. */
-export const SOLIDS: Solid[] = [
-  ...TABLE,
-  ...[0, 1, 2, 3].map(() => block(0, 0, 0, 0, 0, 0, WALL_BOUNCE)),
-];
-
-/** Puts the rows of score cubes where they are at this score, as the table shows them. */
-export function placeScore(team1: number, team2: number): void {
-  for (let team = 0; team < 2; team++) {
-    const x = team === 0 ? -SCORE_X : SCORE_X;
-    const left = team === 0 ? 1 : -1;
-    const scored = team === 0 ? team1 : team2;
-    for (let row = 0; row < 2; row++) {
-      const count = row === 0 ? scored : MAX_SCORE - scored;
-      const side = row === 0 ? left : -left;
-      const length = Math.max(0, count * (SCORE_CUBE + SCORE_GAP) - SCORE_GAP);
-      const outer = (side * SCORE_SPAN) / 2;
-      const inner = outer - side * length;
-      const solid = SOLIDS[TABLE.length + team * 2 + row];
-      solid.x0 = x - SCORE_CUBE / 2;
-      solid.x1 = x + SCORE_CUBE / 2;
-      solid.y0 = Math.min(outer, inner);
-      solid.y1 = Math.max(outer, inner);
-      solid.z0 = SCORE_HEIGHT - SCORE_CUBE / 2;
-      solid.z1 = count > 0 ? SCORE_HEIGHT + SCORE_CUBE / 2 : solid.z0;
-    }
-  }
 }
 
 export function solidContact(solid: Solid, x: number, y: number, z: number, out: Contact): void {

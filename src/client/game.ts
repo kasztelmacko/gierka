@@ -24,7 +24,7 @@ export class Game {
 
   constructor(
     private readonly queue: InputQueue,
-    private readonly settings: Pick<Settings, 'mouseSensitivity'>,
+    private readonly settings: Pick<Settings, 'mouseSensitivity' | 'arena'>,
     private readonly controls: RodControls,
   ) {}
 
@@ -79,7 +79,7 @@ export class Game {
       this.input,
     );
     this.before.set(this.state);
-    step(this.state, this.input);
+    step(this.state, this.input, this.settings.arena);
     // The pause after a goal, or after the ball left play, is over.
     if (this.before[S.goalTimer] > 0 && this.state[S.goalTimer] === 0) this.toss();
   }

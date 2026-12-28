@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  type ArenaId,
+  ARENAS,
   attackSign,
   BALL_R,
   BAR_BOTTOM,
@@ -16,6 +18,7 @@ import {
   FOOT_TOP,
   GOAL_DEPTH,
   GOAL_HALF_Y,
+  isOutside,
   HEAD_HEIGHT,
   HEAD_R,
   LEG_LENGTH,
@@ -34,12 +37,11 @@ import {
   S,
   SCORE_CUBE,
   SCORE_GAP,
-  SCORE_HEIGHT,
   SCORE_POST,
   SCORE_POST_TOP,
+  SCORE_HEIGHT,
   SCORE_POST_Y,
   SCORE_SPAN,
-  SCORE_X,
   TABLE_BOTTOM,
   TABLE_HALF_X,
   TABLE_HALF_Y,
@@ -60,6 +62,9 @@ import { FOOT_PROFILE } from '../core/collision.ts';
 import { type BallLook, DEFAULT_TEAM_COLORS } from '../net/look.ts';
 import { type Seat, WHOLE } from '../net/seats.ts';
 import type { HeldRod } from './input/rod-controls.ts';
+import { backyard } from './arenas/backyard.ts';
+import { mine } from './arenas/mine.ts';
+import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
 import { LOOK, mix, NEON } from './palette.ts';
 
@@ -102,6 +107,8 @@ interface RodView {
   readonly grip: THREE.MeshStandardMaterial;
   readonly plastic: THREE.MeshStandardMaterial;
   readonly trim: THREE.MeshStandardMaterial;
+  readonly bar: THREE.MeshStandardMaterial;
+  readonly rubber: THREE.MeshStandardMaterial;
   readonly team: Team;
   readonly label: THREE.Sprite;
 }
@@ -113,7 +120,19 @@ interface ScoreCube {
   readonly index: number;
 }
 
-function pitchTexture(): THREE.Texture {
+type Paint = typeof LOOK;
+
+/** The arenas besides the standard one, which is the table built here. */
+const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard, mine };
+
+/** An arena that has been built. It is kept, so that coming back to it takes no time. */
+interface ArenaView {
+  readonly paint: Paint;
+  readonly root: THREE.Group;
+  readonly scenery: ArenaScenery | null;
+}
+
+function pitchTexture(paint: Paint): THREE.Texture {
   const scale = 2.5;
   const w = FIELD_HALF_X * 2;
   const h = FIELD_HALF_Y * 2;
@@ -123,12 +142,12 @@ function pitchTexture(): THREE.Texture {
   const g = canvas.getContext('2d')!;
   g.scale(scale, scale);
   g.translate(w / 2, h / 2);
-  g.fillStyle = LOOK.pitch;
+  g.fillStyle = paint.pitch;
   g.fillRect(-w / 2, -h / 2, w, h);
 
   const tileW = w / TILES_X;
   const tileH = h / TILES_Y;
-  g.fillStyle = LOOK.pitchTile;
+  g.fillStyle = paint.pitchTile;
   for (let i = 0; i < TILES_X; i++) {
     for (let j = i % 2; j < TILES_Y; j += 2) {
       g.beginPath();
@@ -137,7 +156,7 @@ function pitchTexture(): THREE.Texture {
     }
   }
 
-  g.fillStyle = LOOK.pitchCorner;
+  g.fillStyle = paint.pitchCorner;
   for (const sx of [1, -1]) {
     for (const sy of [1, -1]) {
       g.beginPath();
@@ -148,7 +167,7 @@ function pitchTexture(): THREE.Texture {
     }
   }
 
-  g.strokeStyle = g.fillStyle = LOOK.lines;
+  g.strokeStyle = g.fillStyle = paint.lines;
   g.lineWidth = 6;
   const outline = (x: number, y: number, width: number, height: number, corner: number | number[]) => {
     g.beginPath();
@@ -251,7 +270,7 @@ function plateGeometry(): THREE.BufferGeometry {
 }
 
 /** A rounded block with a number marks a rod. Only its filling is transparent. */
-function labelTexture(text: string, color: string): THREE.Texture {
+function labelTexture(text: string, color: string, ink: string): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d')!;
@@ -262,10 +281,10 @@ function labelTexture(text: string, color: string): THREE.Texture {
   g.fill();
   g.globalAlpha = 1;
   // A light border would not show on the light table. The main row has the darkest one.
-  g.strokeStyle = color === NEON.first ? LOOK.dark : mix(color, LOOK.dark, 0.35);
+  g.strokeStyle = color === NEON.first ? ink : mix(color, ink, 0.35);
   g.lineWidth = 9;
   g.stroke();
-  g.fillStyle = LOOK.dark;
+  g.fillStyle = ink;
   g.font = '96px "Jersey 25", system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -423,14 +442,25 @@ export class TableScene {
   /** The rows that this player can pick. */
   private slots: readonly number[] = WHOLE[0].slots;
   private colors = DEFAULT_TEAM_COLORS;
+  private readonly sky = new THREE.Color();
+  /** Light from below, in the colour of the ground. */
+  private readonly bounce = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.3);
+  /** From the front, for the walls of the arenas. The table does without. */
+  private readonly front = new THREE.DirectionalLight(0xffffff, 0.9);
+  private readonly arenas = new Map<ArenaId, ArenaView>();
+  private arena: ArenaId = 'standard';
+  private view: ArenaView;
+  private ink = LOOK.dark;
+  /** The end of the last goal, 1 or -1, and when it was. */
+  private goalEnd = 1;
+  private goalAt = -Infinity;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.scene.background = new THREE.Color(LOOK.room);
+    this.scene.background = this.sky;
     this.addLights();
-    this.addTable();
     RODS.forEach((_, i) => {
       this.rods.push(this.addRod(i));
     });
@@ -442,7 +472,8 @@ export class TableScene {
     this.ball.add(this.ballOutline);
     this.scene.add(this.ball);
 
-    this.addScoreboard();
+    this.addScoreCubes();
+    this.view = this.enter('standard');
     // The numbers are drawn again once their font has arrived.
     document.fonts.load('96px "Jersey 25"').then(() => this.labels.clear(), () => {});
     window.addEventListener('resize', () => this.resize());
@@ -451,26 +482,77 @@ export class TableScene {
 
   private addLights(): void {
     // Together the lights show a surface that faces up in its own colour.
-    this.scene.add(new THREE.HemisphereLight(0xffffff, mix(LOOK.dark, LOOK.light, 0.4), 1.3));
-    const { sun } = this;
+    const { sun, front } = this;
+    front.position.set(0, 0, 1000);
     sun.position.set(-350, 1500, 250);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    const c = sun.shadow.camera;
-    c.left = -820;
-    c.right = 820;
-    c.top = 620;
-    c.bottom = -620;
-    c.near = 600;
-    c.far = 2400;
+    sun.shadow.camera.near = 600;
+    sun.shadow.camera.far = 2400;
     sun.shadow.bias = -0.0006;
-    this.scene.add(sun);
+    this.scene.add(this.bounce, sun, front);
   }
 
-  private addTable(): void {
+  setArena(arena: ArenaId): void {
+    if (arena === this.arena) return;
+    this.view.root.visible = false;
+    this.arena = arena;
+    this.goalAt = -Infinity;
+    this.view = this.enter(arena);
+    this.setTeamColors(this.colors);
+  }
+
+  /** Shows an arena, and builds it if this is the first time. */
+  private enter(arena: ArenaId): ArenaView {
+    const theme = THEMES[arena];
+    let view = this.arenas.get(arena);
+    if (!view) this.arenas.set(arena, (view = this.buildArena(arena, theme)));
+    const { paint, root, scenery } = view;
+    root.visible = true;
+    // It may have been left in the middle of a goal.
+    scenery?.celebrate(1, Infinity);
+
+    this.sky.set(theme?.sky ?? LOOK.room);
+    this.bounce.groundColor.set(theme?.bounce ?? mix(LOOK.dark, LOOK.light, 0.4));
+    this.sun.color.set(theme?.sun ?? 0xffffff);
+    this.front.visible = theme !== undefined;
+    // The shadows reach as far as there is something to cast them.
+    const c = this.sun.shadow.camera;
+    const [x, y] = theme ? [1080, 780] : [820, 620];
+    [c.left, c.right, c.top, c.bottom] = [-x, x, y, -y];
+    c.updateProjectionMatrix();
+
+    for (const { bar, rubber } of this.rods) {
+      bar.color.set(paint.bar);
+      rubber.color.set(paint.bumper);
+    }
+    (this.ballOutline.material as THREE.ShaderMaterial).uniforms.color.value.set(paint.lines);
+    this.ink = theme?.ink ?? LOOK.dark;
+    this.labels.clear();
+    return view;
+  }
+
+  private buildArena(arena: ArenaId, theme: ArenaLook | undefined): ArenaView {
+    const paint: Paint = { ...LOOK, ...theme?.paint };
+    const scenery = theme?.build() ?? null;
+    const root = scenery?.root ?? new THREE.Group();
+    const pitch = new THREE.Mesh(
+      new THREE.PlaneGeometry(FIELD_HALF_X * 2, FIELD_HALF_Y * 2),
+      new THREE.MeshStandardMaterial({ map: pitchTexture(paint), roughness: 0.85 }),
+    );
+    pitch.rotation.x = -Math.PI / 2;
+    pitch.receiveShadow = true;
+    root.add(pitch);
+    if (!scenery) this.addTable(root);
+    this.addScoreSticks(root, arena, paint);
+    this.scene.add(root);
+    return { paint, root, scenery };
+  }
+
+  private addTable(root: THREE.Group): void {
     const add = (mesh: THREE.Mesh, x: number, y: number, z: number) => {
       mesh.position.set(x, y, z);
-      this.scene.add(mesh);
+      root.add(mesh);
     };
     const flat = (width: number, depth: number, material: THREE.Material) => {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
@@ -482,7 +564,7 @@ export class TableScene {
     const table = new THREE.Mesh(tableGeometry(), standard(LOOK.frame));
     table.castShadow = table.receiveShadow = true;
     table.renderOrder = TABLE_ORDER;
-    this.scene.add(table);
+    root.add(table);
 
     const plate = plateGeometry();
     const plateMaterial = standard(LOOK.plate);
@@ -497,18 +579,7 @@ export class TableScene {
       }
     }
     joinParts(plates);
-    this.scene.add(plates);
-
-    add(
-      flat(
-        FIELD_HALF_X * 2,
-        FIELD_HALF_Y * 2,
-        new THREE.MeshStandardMaterial({ map: pitchTexture(), roughness: 0.85 }),
-      ),
-      0,
-      0,
-      0,
-    );
+    root.add(plates);
 
     const frame = standard(LOOK.goal, 0.4);
     const net = new THREE.MeshStandardMaterial({ color: LOOK.goal, transparent: true, opacity: 0.18 });
@@ -525,23 +596,30 @@ export class TableScene {
     }
   }
 
-  private addScoreboard(): void {
-    const geometry = new RoundedBoxGeometry(SCORE_CUBE, SCORE_CUBE, SCORE_CUBE, 3, SCORE_EDGE);
-    const rodMaterial = standard(LOOK.bar);
-    const rodLength = SCORE_POST_Y * 2;
+  /** The sticks behind the goals that the score cubes slide on. */
+  private addScoreSticks(root: THREE.Group, arena: ArenaId, paint: Paint): void {
+    const { scoreX, scoreHeight } = ARENAS[arena];
+    const material = standard(paint.bar);
     const postHeight = SCORE_POST_TOP - RAIL_TOP;
-    for (const team of [team_1, team_2] as const) {
-      const x = (team === team_1 ? -1 : 1) * SCORE_X;
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, rodLength, 12), rodMaterial);
-      rod.rotation.x = Math.PI / 2;
-      rod.position.set(x, SCORE_HEIGHT, 0);
-      rod.castShadow = true;
-      this.scene.add(rod);
+    const postTop = scoreHeight + SCORE_POST_TOP - SCORE_HEIGHT;
+    for (const end of [1, -1]) {
+      const x = end * scoreX;
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, SCORE_POST_Y * 2, 12), material);
+      stick.rotation.x = Math.PI / 2;
+      stick.position.set(x, scoreHeight, 0);
+      stick.castShadow = true;
+      root.add(stick);
       for (const side of [1, -1]) {
-        const post = roundedBox(SCORE_POST, postHeight, SCORE_POST, 2.5, rodMaterial);
-        post.position.set(x, RAIL_TOP + postHeight / 2, side * SCORE_POST_Y);
-        this.scene.add(post);
+        const post = roundedBox(SCORE_POST, postHeight, SCORE_POST, 2.5, material);
+        post.position.set(x, postTop - postHeight / 2, side * SCORE_POST_Y);
+        root.add(post);
       }
+    }
+  }
+
+  private addScoreCubes(): void {
+    const geometry = new RoundedBoxGeometry(SCORE_CUBE, SCORE_CUBE, SCORE_CUBE, 3, SCORE_EDGE);
+    for (const team of [team_1, team_2] as const) {
       for (let index = 0; index < MAX_SCORE; index++) {
         const material = standard(LOOK.scoreUnused, 0.45);
         const mesh = new THREE.Mesh(geometry, material);
@@ -561,6 +639,8 @@ export class TableScene {
   }
 
   private placeScoreCubes(): void {
+    const { scoreX, scoreHeight } = ARENAS[this.arena];
+    const { scoreUnused } = this.view.paint;
     for (const cube of this.scoreCubes) {
       const score = this.scoreShown[cube.team];
       const scored = cube.index < score;
@@ -574,9 +654,9 @@ export class TableScene {
         const eased = 1 - (1 - t) * (1 - t);
         z = from + (target - from) * eased;
       }
-      const x = (cube.team === team_1 ? -1 : 1) * SCORE_X;
-      cube.mesh.position.set(x, SCORE_HEIGHT, z);
-      cube.material.color.set(scored ? this.colors[cube.team] : LOOK.scoreUnused);
+      const x = (cube.team === team_1 ? -1 : 1) * scoreX;
+      cube.mesh.position.set(x, scoreHeight, z);
+      cube.material.color.set(scored ? this.colors[cube.team] : scoreUnused);
     }
   }
 
@@ -588,6 +668,8 @@ export class TableScene {
     this.lastScoreTick = now;
     for (const team of [team_1, team_2] as const) {
       if (next[team] > this.scoreShown[team]) {
+        // More than one at once is the score of a match that was already on.
+        if (next[team] === this.scoreShown[team] + 1) [this.goalEnd, this.goalAt] = [attackSign(team), now];
         this.scoreShown[team] = next[team];
         this.scoreSlide[team] = 0;
       } else if (next[team] < this.scoreShown[team]) {
@@ -666,13 +748,13 @@ export class TableScene {
     label.position.set(x, ROD_HEIGHT + 62, near * (wall - 26));
     label.visible = false;
     this.scene.add(root, label);
-    return { root, spinner, grip, plastic, trim, team, label };
+    return { root, spinner, grip, plastic, trim, bar, rubber, team, label };
   }
 
   private label(text: string, color: string): THREE.Texture {
     const key = text + color;
     let texture = this.labels.get(key);
-    if (!texture) this.labels.set(key, (texture = labelTexture(text, color)));
+    if (!texture) this.labels.set(key, (texture = labelTexture(text, color, this.ink)));
     return texture;
   }
 
@@ -747,6 +829,15 @@ export class TableScene {
     });
   }
 
+  /** Shows the goal effect of the arena, and puts everything back once it is over. */
+  private celebrate(): void {
+    const { scenery } = this.view;
+    if (!scenery || this.goalAt === -Infinity) return;
+    const since = (performance.now() - this.goalAt) / 1000;
+    scenery.celebrate(this.goalEnd, since);
+    if (since >= GOAL_SECONDS) this.goalAt = -Infinity;
+  }
+
   /** Draws the state between two ticks. alpha 0 is the earlier one, 1 the later one. */
   render(before: ArrayLike<number>, after: ArrayLike<number>, alpha: number): void {
     const mix = (i: number) => before[i] + (after[i] - before[i]) * alpha;
@@ -775,7 +866,8 @@ export class TableScene {
     }
     this.ball.position.set(x, toMm(mix(S.ballZ)), y);
     // A ball that fell off the table is out of play and needs no outline.
-    this.ballOutline.visible = Math.abs(x) < TABLE_HALF_X && Math.abs(y) < TABLE_HALF_Y;
+    this.ballOutline.visible = !isOutside(ARENAS[this.arena], x, y);
+    this.celebrate();
     this.renderer.render(this.scene, this.camera);
   }
 }

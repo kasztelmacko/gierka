@@ -1,3 +1,4 @@
+import { ARENA_IDS, type ArenaId } from '../core/index.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from '../client/palette.ts';
 
 // How a table looks, as players may choose it. A room has one look for everyone in it.
@@ -14,6 +15,7 @@ export interface TableLook {
   ballColor: string;
   /** Colour of the blocks on a dice ball, by the same rule. */
   diceColor: string;
+  arena: ArenaId;
 }
 
 export const DEFAULT_TEAM_COLORS: readonly [string, string] = mostContrast(ACCENTS, LOOK.pitch);
@@ -42,7 +44,7 @@ export function freeBallColor(look: BallLook, wanted: unknown, teams: readonly s
 
 /** The look in anything that was saved or sent. What is missing or not allowed gets its default. */
 export function readLook(from: unknown): TableLook {
-  const { colors: wanted, ball, ballColor, diceColor } = (from ?? {}) as Record<string, unknown>;
+  const { colors: wanted, ball, ballColor, diceColor, arena } = (from ?? {}) as Record<string, unknown>;
   const [one, two] = Array.isArray(wanted) ? wanted : [];
   const colors: [string, string] =
     forTeams(one) && forTeams(two) && one !== two ? [one, two] : [...DEFAULT_TEAM_COLORS];
@@ -51,6 +53,7 @@ export function readLook(from: unknown): TableLook {
     ball: BALL_LOOKS.find((look) => look === ball) ?? 'checkers',
     ballColor: freeBallColor('plain', ballColor, colors),
     diceColor: freeBallColor('dice', diceColor, colors),
+    arena: ARENA_IDS.find((id) => id === arena) ?? 'standard',
   };
 }
 

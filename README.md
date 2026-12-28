@@ -102,7 +102,10 @@ The page opens with a start menu: create a game, practise alone with team 1, or 
 The settings have two tabs, every key and the mouse sensitivity from 0 to 1. The team colours and
 the ball are picked in the lobby of a game, and practice looks like the last game you created. A
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
-dice, any that no team has; the rules are in `src/net/look.ts`. All colours are set at the top of
+dice, any that no team has; the rules are in `src/net/look.ts`. The arena is the plain table,
+a backyard or a gold mine. In all of them the pitch, the walls and the goals are the same for a ball
+that stays low, and a ball that flies out lands on what stands there: `src/core/arena.ts` has the
+solid shapes, and `src/client/arenas` draws the scenery in its own colours. All other colours are set at the top of
 `src/client/palette.ts`, and so is the list of those that players can pick. The key list is in `src/client/keybinds.ts`.
 `src/client/menu-blocks.ts` draws a 3D block behind each menu element. The font, Jersey 25,
 comes from Google Fonts, so without a connection the menu falls back to a system font.
@@ -117,10 +120,10 @@ first, everyone picks one of the two teams, and the teams decide what is played:
 player who is alone in a team has all four rows. With two, one is the goalie, with rows 1 and 2 and a
 view from above them, and the other is the attacker, with rows 3 and 4. A click on the own position
 trades it with the teammate, and one on the own name changes it. Up to four more people can watch.
-The second tab, the game settings, has the link, the colours and the ball.
+The second tab, the game settings, has the link, the colours, the ball and the arena.
 
 Everyone marks themselves ready with the cube next to their name, and again after changing the team
-or position. The host, who has been there longest, picks the colours and the ball for everyone. Once all players are ready, the host
+or position. The host, who has been there longest, picks the colours, the ball and the arena for everyone. Once all players are ready, the host
 starts the game. In the settings, the host can take everyone back to the lobby, and anyone can leave
 the game.
 

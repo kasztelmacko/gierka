@@ -1,6 +1,6 @@
 import type { InputHandle, Predict, Room } from '@colyseus/sdk';
 import {
-  createInput, createState, I, POS_ONE, R, RAD_PER_UNIT, ROD_COUNT, rodBase, S, type SimState, SPIN_INPUT_SHIFT,
+  type ArenaId, createInput, createState, I, POS_ONE, R, RAD_PER_UNIT, ROD_COUNT, rodBase, S, type SimState, SPIN_INPUT_SHIFT,
   START_LAYOUT, TEAM_RODS, TICK_RATE, type TickInput, toMm,
 } from '../core/index.ts';
 import { clearRows, type HandsInput, packStep, unpackStep } from '../net/hands.ts';
@@ -39,6 +39,14 @@ interface Listener {
   back(): void;
   /** The player is out of the room, or never got in. */
   failed(reason: 'closed' | 'lost' | 'unreachable'): void;
+}
+
+let lastLook = '';
+let lastArena: ArenaId = 'standard';
+/** The arena in the look of a room, which is only read again when it changed. */
+function arenaIn(look: string): ArenaId {
+  if (look !== lastLook) [lastLook, lastArena] = [look, readLook(JSON.parse(look)).arena];
+  return lastArena;
 }
 
 type TableRoom = Room<unknown, RoomState>;
@@ -187,6 +195,7 @@ export class Online {
       world: { match: world },
       step: (_, { match }, message) => this.play(match, message, room.state),
       adopt: ({ match }) => {
+        match.arena = arenaIn(room.state.look);
         if (room.state.world.length > 0) match.read(room.state.world);
       },
       pose: ({ match }) => poseOf(match.state),

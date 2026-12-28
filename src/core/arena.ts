@@ -1,0 +1,167 @@
+import { block, type Solid } from './collision.ts';
+import {
+  BAR_BOTTOM,
+  BAR_THICKNESS,
+  FIELD_HALF_X,
+  FIELD_HALF_Y,
+  GOAL_BACK_BOUNCE,
+  GOAL_DEPTH,
+  GOAL_HALF_Y,
+  MAX_SCORE,
+  NET_BOUNCE,
+  RAIL_TOP,
+  ROOM_FLOOR,
+  SCORE_CUBE,
+  SCORE_GAP,
+  SCORE_HEIGHT,
+  SCORE_POST,
+  SCORE_POST_TOP,
+  SCORE_POST_Y,
+  SCORE_SPAN,
+  SCORE_X,
+  TABLE_BOTTOM,
+  TABLE_HALF_X,
+  TABLE_HALF_Y,
+  WALL_BOUNCE,
+} from './constants.ts';
+
+// The places to play. The pitch, the rows, the inside of the walls and the goals are the same in
+// all of them, so play on the ground does not depend on the arena. They differ in what a ball
+// meets that flies higher than the walls.
+
+export const ARENA_IDS = ['standard', 'backyard', 'mine'] as const;
+export type ArenaId = (typeof ARENA_IDS)[number];
+
+export interface Arena {
+  /** Everything solid. The last four are the rows of score cubes, which `placeScore` moves. */
+  readonly solids: readonly Solid[];
+  /** Outer face of the long walls. A ball past it is out of play. */
+  readonly halfY: number;
+  /** Outer end of what stands behind the goals, which is out of play too. */
+  readonly halfX: number;
+  /** Half the width of what stands behind the goals. Beside it is the ground, behind a thin wall. */
+  readonly endHalfY: number;
+  /** Outer face of that thin wall. */
+  readonly endX: number;
+  /** Height of the ground around the pitch, and how far down a ball counts as over the arena. */
+  readonly ground: number;
+  readonly bottom: number;
+  /** Where the score cubes of team 2 are. Those of team 1 are across from them. */
+  readonly scoreX: number;
+  readonly scoreHeight: number;
+}
+
+const BACK_X = FIELD_HALF_X + GOAL_DEPTH;
+const SCORE_BLOCKS = 4;
+
+/** The crossbar is hard, the net behind it is not. Neither is seen in every arena. */
+const bar = (side: number): Solid[] => [
+  block(side * (FIELD_HALF_X - BAR_THICKNESS / 2), side * (FIELD_HALF_X + BAR_THICKNESS / 2), -GOAL_HALF_Y, GOAL_HALF_Y, BAR_BOTTOM, BAR_BOTTOM + BAR_THICKNESS, WALL_BOUNCE),
+  block(side * (FIELD_HALF_X + BAR_THICKNESS / 2), side * BACK_X, -GOAL_HALF_Y, GOAL_HALF_Y, BAR_BOTTOM, BAR_BOTTOM + BAR_THICKNESS, NET_BOUNCE),
+];
+
+/** The posts that hold the scoreboard stick. */
+const scorePosts = (side: number, x: number, z0: number, z1: number): Solid[] =>
+  [1, -1].map((s) =>
+    block(side * x - SCORE_POST / 2, side * x + SCORE_POST / 2, s * SCORE_POST_Y - SCORE_POST / 2, s * SCORE_POST_Y + SCORE_POST / 2, z0, z1, WALL_BOUNCE),
+  );
+
+const withScore = (solids: Solid[]): Solid[] => [
+  ...solids,
+  ...Array.from({ length: SCORE_BLOCKS }, () => block(0, 0, 0, 0, 0, 0, WALL_BOUNCE)),
+];
+
+/** The same block at both ends of the pitch, mirrored. */
+type Both = (x0: number, x1: number, y0: number, y1: number, z1: number, z0?: number) => Solid;
+
+/** An arena that stands on the ground: long walls, and something behind either goal. */
+function onGround(
+  shape: Pick<Arena, 'halfY' | 'halfX' | 'endHalfY' | 'endX'>,
+  behindGoal: (at: Both) => Solid[],
+): Arena {
+  const { halfY, halfX, endHalfY, endX } = shape;
+  const scoreX = SCORE_X - 58;
+  const scoreHeight = SCORE_HEIGHT + 64;
+  const solids = [1, -1].flatMap((side) => {
+    const at: Both = (x0, x1, y0, y1, z1, z0 = 0) => block(side * x0, side * x1, y0, y1, z0, z1, WALL_BOUNCE);
+    return [
+      block(-endX, endX, side * FIELD_HALF_Y, side * halfY, 0, RAIL_TOP, WALL_BOUNCE),
+      ...[1, -1].flatMap((s) => [
+        at(FIELD_HALF_X, halfX, s * GOAL_HALF_Y, s * Math.min(endHalfY, FIELD_HALF_Y), RAIL_TOP),
+        ...(endHalfY < FIELD_HALF_Y ? [at(FIELD_HALF_X, endX, s * endHalfY, s * FIELD_HALF_Y, RAIL_TOP)] : []),
+      ]),
+      block(side * BACK_X, side * halfX, -GOAL_HALF_Y, GOAL_HALF_Y, 0, RAIL_TOP, GOAL_BACK_BOUNCE),
+      ...bar(side),
+      ...behindGoal(at),
+      ...scorePosts(side, scoreX, RAIL_TOP, scoreHeight + SCORE_POST_TOP - SCORE_HEIGHT),
+    ];
+  });
+  return { ...shape, solids: withScore(solids), ground: 0, bottom: 0, scoreX, scoreHeight };
+}
+
+const OVER_GOAL = BAR_BOTTOM + BAR_THICKNESS;
+
+export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
+  /** A table in a room. Past its edges, the ball falls to the floor. */
+  standard: {
+    solids: withScore(
+      [1, -1].flatMap((side) => [
+        block(-TABLE_HALF_X, TABLE_HALF_X, side * FIELD_HALF_Y, side * TABLE_HALF_Y, TABLE_BOTTOM, RAIL_TOP, WALL_BOUNCE),
+        // The end of the table on either side of the goal. Its inner edges are the posts.
+        ...[1, -1].map((s) =>
+          block(side * FIELD_HALF_X, side * TABLE_HALF_X, s * GOAL_HALF_Y, s * FIELD_HALF_Y, TABLE_BOTTOM, RAIL_TOP, WALL_BOUNCE),
+        ),
+        block(side * BACK_X, side * TABLE_HALF_X, -GOAL_HALF_Y, GOAL_HALF_Y, TABLE_BOTTOM, RAIL_TOP, GOAL_BACK_BOUNCE),
+        ...bar(side),
+        ...scorePosts(side, SCORE_X, RAIL_TOP, SCORE_POST_TOP),
+      ]),
+    ),
+    halfY: TABLE_HALF_Y,
+    halfX: TABLE_HALF_X,
+    endHalfY: TABLE_HALF_Y,
+    endX: TABLE_HALF_X,
+    ground: ROOM_FLOOR,
+    bottom: TABLE_BOTTOM,
+    scoreX: SCORE_X,
+    scoreHeight: SCORE_HEIGHT,
+  },
+  /** A fence, and a farmhouse with a sloped roof behind either goal. */
+  backyard: onGround({ halfY: 362, halfX: 838, endHalfY: 202, endX: 618 }, (at) => [
+    at(FIELD_HALF_X, 838, -202, 202, 145, OVER_GOAL),
+    at(645, 810, -202, 202, 174, 145),
+    at(690, 766, -202, 202, 204, 174),
+  ]),
+  /** Log walls, and a rock hill behind either goal. */
+  mine: onGround({ halfY: 376, halfX: 900, endHalfY: 376, endX: 640 }, (at) => [
+    at(FIELD_HALF_X, 900, -FIELD_HALF_Y, FIELD_HALF_Y, 128, OVER_GOAL),
+    at(632, 880, -FIELD_HALF_Y, FIELD_HALF_Y, 166, 128),
+    at(770, 860, -FIELD_HALF_Y, FIELD_HALF_Y, 225, 166),
+  ]),
+};
+
+/** Whether a ball at this place has left the arena, or lies on the ground beside it. */
+export const isOutside = ({ halfX, halfY, endX, endHalfY }: Arena, x: number, y: number): boolean =>
+  Math.abs(y) > halfY || Math.abs(x) > halfX || (Math.abs(x) > endX && Math.abs(y) > endHalfY);
+
+/** Puts the rows of score cubes where they are at this score, as the arena shows them. */
+export function placeScore({ solids, scoreX, scoreHeight }: Arena, team1: number, team2: number): void {
+  for (let team = 0; team < 2; team++) {
+    const x = team === 0 ? -scoreX : scoreX;
+    const left = team === 0 ? 1 : -1;
+    const scored = team === 0 ? team1 : team2;
+    for (let row = 0; row < 2; row++) {
+      const count = row === 0 ? scored : MAX_SCORE - scored;
+      const side = row === 0 ? left : -left;
+      const length = Math.max(0, count * (SCORE_CUBE + SCORE_GAP) - SCORE_GAP);
+      const outer = (side * SCORE_SPAN) / 2;
+      const inner = outer - side * length;
+      const solid = solids[solids.length - SCORE_BLOCKS + team * 2 + row];
+      solid.x0 = x - SCORE_CUBE / 2;
+      solid.x1 = x + SCORE_CUBE / 2;
+      solid.y0 = Math.min(outer, inner);
+      solid.y1 = Math.max(outer, inner);
+      solid.z0 = scoreHeight - SCORE_CUBE / 2;
+      solid.z1 = count > 0 ? scoreHeight + SCORE_CUBE / 2 : solid.z0;
+    }
+  }
+}
