@@ -326,18 +326,18 @@ describe('keyboard rod', () => {
     // Letting go of everything at once does not change the shot.
     tick(down('KeyD'), up('ShiftLeft'), up('KeyA'), up('KeyD'));
     let top = 0;
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 200; i++) {
       tick();
       top = Math.max(top, (ballSpeed(s) * TICK_RATE) / 1000);
     }
     return { s, top };
   };
 
-  test('a flick shoots at about 2 m/s, with Shift at about 1 m/s, wound up or not', () => {
+  test('a flick shoots at about 1 m/s, with Shift at about 0.5 m/s, wound up or not', () => {
     for (const team of [0, 1] as const) {
       for (const ahead of [27, 35, 45]) {
         for (const windUp of [false, true]) {
-          for (const [slow, speed] of [[false, 2], [true, 1]] as const) {
+          for (const [slow, speed] of [[false, 1], [true, 0.5]] as const) {
             const { top } = shot(team, ahead, slow, windUp);
             expect(top).toBeGreaterThan(speed * 0.95);
             expect(top).toBeLessThan(speed * 1.1);

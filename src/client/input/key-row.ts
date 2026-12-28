@@ -32,11 +32,9 @@ export class KeySlide {
 /** How far a flick leans the leg. The ball passes under a foot that is held there. */
 const FLICK_LEAN = (70 * Math.PI) / 180;
 /** Speed of the foot in a flick, and so of the ball it hits. Winding up does not add to it. */
-const FLICK_FAST = perTick(2);
+const FLICK_NORMAL = perTick(1);
 /** The same while Shift is held. */
-const FLICK_SLOW = perTick(1);
-/** The foot comes back upright at this speed once the key is let go. */
-const RETURN_SPEED = perTick(1);
+const FLICK_SLOW = perTick(0.5);
 /** The foot trails the hand a little, so it gets this long to arrive before it turns back. */
 const ARRIVE_TICKS = 0.02 * TICK_RATE;
 
@@ -50,11 +48,11 @@ export class Swing {
   /** The speed is settled here, so letting go of Shift during the swing changes nothing. */
   flick(direction: 1 | -1, slow: boolean): void {
     this.direction = direction;
-    this.speed = slow ? FLICK_SLOW : FLICK_FAST;
+    this.speed = slow ? FLICK_SLOW : FLICK_NORMAL;
     this.arrived = 0;
   }
 
-  /** Goes back upright from wherever the leg is. */
+  /** Goes back upright from wherever the leg is, as fast as it was flicked. */
   finish(): void {
     this.arrived = ARRIVE_TICKS;
   }
@@ -74,9 +72,8 @@ export class Swing {
       if ((goal - angle) * this.direction < 0) goal = angle;
     }
     const distance = angleToTravel(goal) - angleToTravel(angle);
-    const speed = flicking ? this.speed : RETURN_SPEED;
-    if (flicking && Math.abs(distance) <= speed) this.arrived++;
-    return Math.sign(distance) * Math.min(Math.abs(distance), speed);
+    if (flicking && Math.abs(distance) <= this.speed) this.arrived++;
+    return Math.sign(distance) * Math.min(Math.abs(distance), this.speed);
   }
 
   /** Whether the flick is over and the leg, at this angle, is upright again. */
