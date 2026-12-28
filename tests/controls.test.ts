@@ -332,7 +332,7 @@ describe('saved settings', () => {
 
   test('keep two different palette colors and replace any others with the defaults', () => {
     expect(read({ colors: [second, first] }).colors).toEqual([second, first]);
-    for (const colors of [[first, first], [first, '#17181b'], ['red', second], [first], 'red']) {
+    for (const colors of [[first, first], [first, LOOK.light], [LOOK.dark, second], [first, '#17181b'], ['red', second], [first], 'red']) {
       expect(read({ colors }).colors as string[]).toEqual([first, second]);
     }
   });

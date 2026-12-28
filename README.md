@@ -94,7 +94,8 @@ its bearings stop it.
 The page opens with a start menu: create a game, practise alone with team 1, or open the settings.
 The settings have two tabs, every key and the mouse sensitivity from 0 to 1. The team colours and
 the ball are picked in the lobby of a game, and practice looks like the last game you created. A
-plain ball, or the blocks on the dice, can have any colour that no team has; the rules are in
+team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
+dice, any that no team has; the rules are in
 `src/net/look.ts`. All colours are set at the top of `src/client/palette.ts`, and so is the list of
 those that players can pick. The key list is in `src/client/keybinds.ts`.
 `src/client/menu-blocks.ts` draws a 3D block behind each menu element. The font, Jersey 25,

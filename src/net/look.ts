@@ -7,7 +7,7 @@ export const BALL_LOOKS = ['checkers', 'blocks', 'dice', 'football', 'plain'] as
 export type BallLook = (typeof BALL_LOOKS)[number];
 
 export interface TableLook {
-  /** Figure colour of each team: two different palette colours. */
+  /** Figure colour of each team: two different ones of TEAM_COLORS. */
   colors: [string, string];
   ball: BallLook;
   /** Colour of a plain ball: a palette colour that no team has. */
@@ -18,6 +18,10 @@ export interface TableLook {
 
 export const DEFAULT_TEAM_COLORS: readonly [string, string] = mostContrast(ACCENTS, LOOK.pitch);
 
+/** Teams cannot have the two main colours, which the table and the menu are made of. */
+export const TEAM_COLORS = COLOR_LIST.filter(({ hex }) => ACCENTS.includes(hex));
+
+const forTeams = (value: unknown) => TEAM_COLORS.some(({ hex }) => hex === value);
 const inPalette = (value: unknown) => COLOR_LIST.some(({ hex }) => hex === value);
 
 /** Colours the ball cannot have: those of the teams, and for the dice also the one behind them. */
@@ -41,7 +45,7 @@ export function readLook(from: unknown): TableLook {
   const { colors: wanted, ball, ballColor, diceColor } = (from ?? {}) as Record<string, unknown>;
   const [one, two] = Array.isArray(wanted) ? wanted : [];
   const colors: [string, string] =
-    inPalette(one) && inPalette(two) && one !== two ? [one, two] : [...DEFAULT_TEAM_COLORS];
+    forTeams(one) && forTeams(two) && one !== two ? [one, two] : [...DEFAULT_TEAM_COLORS];
   return {
     colors,
     ball: BALL_LOOKS.find((look) => look === ball) ?? 'checkers',

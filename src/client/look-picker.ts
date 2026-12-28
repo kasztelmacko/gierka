@@ -1,4 +1,4 @@
-import { BALL_LOOKS, type BallLook, colorOfBall, readLook, type TableLook, takenBallColors } from '../net/look.ts';
+import { BALL_LOOKS, type BallLook, colorOfBall, readLook, type TableLook, takenBallColors, TEAM_COLORS } from '../net/look.ts';
 import { COLOR_LIST } from './palette.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -15,7 +15,7 @@ export class LookPicker {
 
   constructor(private readonly choose: (look: TableLook) => void) {
     for (const [owner, host] of HOSTS) {
-      for (const { name, hex } of COLOR_LIST) {
+      for (const { name, hex } of owner === 'ball' ? COLOR_LIST : TEAM_COLORS) {
         const input = this.radio(host, () => this.pick(owner, hex));
         input.title = name;
         input.setAttribute('aria-label', name);
