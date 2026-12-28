@@ -36,10 +36,12 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     keys: [
       { key: 'W', does: 'move second held row up', codes: ['KeyW'] },
       { key: 'S', does: 'move second held row down', codes: ['KeyS'] },
+      { key: 'A', does: 'flick second held row left', codes: ['KeyA'] },
+      { key: 'D', does: 'flick second held row right', codes: ['KeyD'] },
       {
         key: 'SHIFT',
         icon: 'shift',
-        does: 'slow second held row movement',
+        does: 'hold: slower moves and flicks',
         codes: ['ShiftLeft', 'ShiftRight'],
       },
     ],

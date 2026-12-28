@@ -16,13 +16,13 @@ import {
   toMm,
 } from '../../core/index.ts';
 import { angleToTravel, travelToAngle } from './foot-travel.ts';
-import { KeySlide } from './key-row.ts';
+import { KeySlide, Swing } from './key-row.ts';
 import type { InputEvent } from './queue.ts';
 
 export interface HeldRod {
   /** 0 goalkeeper, 1 defence, 2 midfield, 3 attack. */
   readonly slot: number;
-  /** Whether the mouse moves this rod. If not, it is the one picked before, which W and S slide. */
+  /** Whether the mouse moves this rod. If not, it is the one picked before, which the keys move. */
   readonly selected: boolean;
 }
 
@@ -37,7 +37,9 @@ interface SampleContext {
 export const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 /** Up and down the screen, as the mouse counts it. */
 export const SLIDE_KEYS: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 };
-/** Held for small adjustments. */
+/** Left and right on the screen. */
+export const FLICK_KEYS: Record<string, 1 | -1> = { KeyA: -1, KeyD: 1 };
+/** Held for small adjustments and slower flicks. */
 export const SHIFT = ['ShiftLeft', 'ShiftRight'];
 
 /**
@@ -98,8 +100,8 @@ const wholeUnits = (exact: number, limit: number) =>
 /**
  * Turns keys and mouse movement into rod commands. The rod picked last with 1 to 4
  * slides with the mouse's up and down movement and turns with its left and right
- * movement. The rod picked before it belongs to the keys: W and S slide it, slowly while
- * Shift is held, and it keeps its angle. Any other rod keeps the motion it already has.
+ * movement. The rod picked before it belongs to the keys: W and S slide it, A and D flick
+ * it, both slower while Shift is held. Any other rod keeps the motion it already has.
  *
  * Gets every event of a tick, then is sampled once for that tick.
  */
@@ -112,6 +114,10 @@ export class RodControls {
   private readonly spins = PICK.map(() => new Pending());
   private readonly slides = PICK.map(() => new Pending());
   private readonly keys = new KeySlide();
+  /** Rods that A or D has set in motion, by slot. */
+  private readonly swings = new Map<number, Swing>();
+  /** The flick keys pressed since the last pick and still down, the newest last. */
+  private flickKeys: string[] = [];
   private slots: readonly number[] = [0, 1, 2, 3];
   private selected = 3;
   private previous = 2;
@@ -120,6 +126,7 @@ export class RodControls {
   setSlots(slots: readonly number[]): void {
     if (slots.join() === this.slots.join()) return;
     this.release();
+    this.swings.clear();
     this.slots = slots;
     this.selected = slots[slots.length - 1];
     this.previous = slots[slots.length - 2];
@@ -128,8 +135,19 @@ export class RodControls {
   /** Slide of the keyboard rod in this tick, in mm down the screen. The newest key counts. */
   private keySlide(): number {
     const key = [...this.pressed].findLast((code) => code in SLIDE_KEYS);
-    const fine = SHIFT.some((code) => this.pressed.has(code));
-    return this.keys.ask(key ? SLIDE_KEYS[key] : 0, fine);
+    return this.keys.ask(key ? SLIDE_KEYS[key] : 0, this.shift());
+  }
+
+  private shift(): boolean {
+    return SHIFT.some((code) => this.pressed.has(code));
+  }
+
+  private flick(code: string): void {
+    this.flickKeys.push(code);
+    this.spins[this.previous].clear();
+    const swing = this.swings.get(this.previous) ?? new Swing();
+    swing.flick(FLICK_KEYS[code], this.shift());
+    this.swings.set(this.previous, swing);
   }
 
   handle(event: InputEvent): void {
@@ -140,13 +158,21 @@ export class RodControls {
     }
     if (!event.down) {
       this.pressed.delete(event.code);
+      this.flickKeys = this.flickKeys.filter((code) => code !== event.code);
       return;
     }
     this.pressed.add(event.code);
+    if (event.code in FLICK_KEYS) {
+      this.flick(event.code);
+      return;
+    }
     const slot = PICK.indexOf(event.code);
     if (!this.slots.includes(slot) || slot === this.selected) return;
     this.previous = this.selected;
     this.selected = slot;
+    // The mouse takes the rod as it is, and the rod it leaves stays put until a new flick.
+    this.swings.delete(slot);
+    this.flickKeys = [];
   }
 
   sample({ team, mmPerCount, state }: SampleContext, out: TickInput): void {
@@ -154,15 +180,19 @@ export class RodControls {
     // and moving it right kicks to the right, for both teams.
     const sign = attackSign(team);
     const keyed = this.keySlide();
+    const lastFlick = this.flickKeys.at(-1);
     this.spins.forEach((turning, slot) => {
       const rod = TEAM_RODS[team][slot];
       const base = rod * I.size;
 
       const angle = state[rodBase(rod) + R.target] * RAD_PER_UNIT;
       const travel = angleToTravel(angle);
-      const turn = sign * turning.ask(mmPerCount);
+      const swing = this.swings.get(slot);
+      const flickKey = slot === this.previous && lastFlick ? FLICK_KEYS[lastFlick] : 0;
+      const turn = sign * (swing ? swing.ask(sign * angle, flickKey) : turning.ask(mmPerCount));
       const spin = wholeUnits((travelToAngle(travel + turn) - angle) / SPIN_UNIT, SPIN_LIMIT);
-      turning.done(sign * (angleToTravel(angle + spin * SPIN_UNIT) - travel));
+      if (!swing) turning.done(sign * (angleToTravel(angle + spin * SPIN_UNIT) - travel));
+      else if (swing.over(state[rodBase(rod) + R.angle] * RAD_PER_UNIT, flickKey)) this.swings.delete(slot);
 
       const sliding = this.slides[slot];
       const byKey = slot === this.previous ? keyed : 0;
@@ -172,7 +202,7 @@ export class RodControls {
 
       const held = slot === this.selected || slot === this.previous;
       out[base + I.spin] = spin;
-      out[base + I.hold] = held || spin !== 0 ? 1 : 0;
+      out[base + I.hold] = held || swing || spin !== 0 ? 1 : 0;
       out[base + I.slide] = slide;
       const y = toMm(state[rodBase(rod) + R.y]);
       const limit = RODS[rod].travel;
@@ -187,9 +217,16 @@ export class RodControls {
     ];
   }
 
+  /** Brings flicked rods back upright, also when their key is still down. */
+  endFlicks(): void {
+    this.flickKeys = [];
+    for (const swing of this.swings.values()) swing.finish();
+  }
+
   /** Forgets pressed keys and pending movement, but not which rods are picked. */
   release(): void {
     this.pressed.clear();
+    this.endFlicks();
     for (const pending of [...this.spins, ...this.slides]) pending.clear();
   }
 }

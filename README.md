@@ -41,14 +41,19 @@ hands. No mouse button is needed.
 | Mouse up / down | Slide the rod |
 | Mouse left / right | Turn the rod |
 | `W` / `S` | Slide the keyboard rod up / down |
+| `A` / `D` | Flick the keyboard rod left / right |
 | Shift + `W` / `S` | Slide it slowly, for small adjustments |
+| Shift + `A` / `D` | Flick it slower, for a pass |
 | `R` | Throw the ball into the middle |
 | `T` | Put the ball back at the start |
 | Esc | Open or close the settings. Practice runs while they are closed |
 
-The keyboard rod keeps the angle the mouse left it at. A slide starts at 0.25 m/s and
-reaches 1.2 m/s after 0.2 s. With Shift it stays at 0.1 m/s. The numbers are in
-`src/client/input/key-row.ts`.
+The keyboard rod keeps the angle the mouse left it at until a flick. A slide starts at
+0.25 m/s and reaches 1.2 m/s after 0.2 s. With Shift it stays at 0.1 m/s. A flick swings the
+leg 70 degrees and shoots at about 2 m/s, or 1 m/s with Shift. Holding the opposite key first
+winds it up, which makes the swing longer but not faster. While the key is held the foot stays
+up and the ball passes under it. The leg comes back upright when the key is let go. The numbers
+are in `src/client/input/key-row.ts`.
 
 The foot goes where the mouse puts it, and the ball leaves at the speed of the
 foot. There is no speed boost. Pushing at 1 m/s gives a ball at 1 m/s, sideways or

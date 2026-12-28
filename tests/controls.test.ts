@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
-import { PICK, RodControls, SHIFT, SLIDE_KEYS } from '../src/client/input/rod-controls.ts';
+import { FLICK_KEYS, PICK, RodControls, SHIFT, SLIDE_KEYS } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { KEY_GROUPS } from '../src/client/keybinds.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from '../src/client/palette.ts';
@@ -24,6 +24,7 @@ import {
   toMm,
 } from '../src/core/index.ts';
 import { DEFAULT_TEAM_COLORS, freeBallColor } from '../src/net/look.ts';
+import { ballSpeed } from './helpers.ts';
 
 const DEFENCE = 1;
 const MIDFIELD = 2;
@@ -247,18 +248,109 @@ describe('keyboard rod', () => {
     }
   });
 
-  test('keeps its angle, and A and D do nothing', () => {
+  const lean = (angle: number) => (angle * RAD_PER_UNIT * 180) / Math.PI;
+
+  test('keeps the angle the mouse gave it while it slides', () => {
     const { tick, run, rod } = setUp(0, 300);
     tick(down('Digit3'));
     run(20, move(-20));
     run(ARRIVED);
     const angle = rod(MIDFIELD, R.angle);
-    tick(down('Digit4'), down('KeyW'), down('KeyD'));
-    run(100);
-    tick(up('KeyD'), down('KeyA'));
+    tick(down('Digit4'), down('KeyW'));
     run(100);
     expect(angle).toBeLessThan(0);
     expect(rod(MIDFIELD, R.angle)).toBe(angle);
+  });
+
+  test('a tap flicks fully and comes back upright, right for D and left for A', () => {
+    for (const team of [0, 1] as const) {
+      for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
+        for (const before of [[], [down('ShiftLeft')]]) {
+          const { tick, rod } = setUp(team, 300);
+          const way = right * (team === 0 ? 1 : -1);
+          tick(...before, down(code), up(code));
+          let furthest = 0;
+          for (let i = 0; i < 480; i++) {
+            tick();
+            furthest = Math.max(furthest, way * lean(rod(MIDFIELD, R.angle)));
+          }
+          expect(furthest).toBeCloseTo(70, 0);
+          expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
+          expect(rod(ATTACK, R.angle)).toBe(0);
+        }
+      }
+    }
+  });
+
+  test('stays up while the key is held, and the newest key wins', () => {
+    const { tick, run, rod } = setUp(0, 300);
+    tick(down('KeyA'));
+    run(240);
+    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(-70, 0);
+    tick(down('KeyD'));
+    run(120);
+    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(70, 0);
+    tick(up('KeyD'));
+    run(120);
+    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(-70, 0);
+  });
+
+  test('the mouse takes over a flicked rod, and the rod it leaves does not move', () => {
+    const { tick, run, rod } = setUp(0, 300);
+    tick(down('KeyA'));
+    run(240);
+    tick(down('Digit3'));
+    run(240);
+    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(-70, 0);
+    expect(rod(ATTACK, R.angle)).toBe(0);
+  });
+
+  test('a flicked rod still comes back upright when it is no longer picked, or the keys are forgotten', () => {
+    for (const leave of ['pick', 'release'] as const) {
+      const { controls, tick, run, rod } = setUp(0, 300);
+      tick(down('KeyD'));
+      run(60);
+      if (leave === 'pick') tick(down('Digit2'));
+      else controls.release();
+      run(480);
+      expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
+    }
+  });
+
+  /** Top ball speed in m/s of a shot with the midfield, and the state after it. */
+  const shot = (team: Team, ahead: number, slow: boolean, windUp: boolean) => {
+    const { s, tick, run } = setUp(team, (team === 0 ? 1 : -1) * (ahead - 75));
+    if (slow) tick(down('ShiftLeft'));
+    if (windUp) tick(down('KeyA'));
+    run(200);
+    // Letting go of everything at once does not change the shot.
+    tick(down('KeyD'), up('ShiftLeft'), up('KeyA'), up('KeyD'));
+    let top = 0;
+    for (let i = 0; i < 80; i++) {
+      tick();
+      top = Math.max(top, (ballSpeed(s) * TICK_RATE) / 1000);
+    }
+    return { s, top };
+  };
+
+  test('a flick shoots at about 2 m/s, with Shift at about 1 m/s, wound up or not', () => {
+    for (const team of [0, 1] as const) {
+      for (const ahead of [27, 35, 45]) {
+        for (const windUp of [false, true]) {
+          for (const [slow, speed] of [[false, 2], [true, 1]] as const) {
+            const { top } = shot(team, ahead, slow, windUp);
+            expect(top).toBeGreaterThan(speed * 0.95);
+            expect(top).toBeLessThan(speed * 1.1);
+          }
+        }
+      }
+    }
+  });
+
+  test('a flicked shot repeats exactly', () => {
+    for (const team of [0, 1] as const) {
+      expect(hashState(shot(team, 27, false, true).s)).toBe(hashState(shot(team, 27, false, true).s));
+    }
   });
 
   test('play with both rods repeats exactly', () => {
@@ -349,7 +441,7 @@ describe('saved settings', () => {
 
 test('the menu lists every key that moves or picks a row', () => {
   const listed = KEY_GROUPS.flatMap(({ keys }) => keys.flatMap(({ codes }) => codes));
-  for (const code of [...PICK, ...Object.keys(SLIDE_KEYS), ...SHIFT]) {
+  for (const code of [...PICK, ...Object.keys(SLIDE_KEYS), ...Object.keys(FLICK_KEYS), ...SHIFT]) {
     expect(listed).toContain(code);
   }
   expect(new Set(listed).size).toBe(listed.length);
