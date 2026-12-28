@@ -48,7 +48,7 @@ export class Game {
     this.state[S.score_team_1] = last[S.score_team_1];
     this.state[S.score_team_2] = last[S.score_team_2];
     this.before = this.state.slice();
-    this.controls.endFlicks();
+    this.controls.endTurns();
   }
 
   /** Throws the ball into the middle. The seed drawn here is the only randomness in the game. */

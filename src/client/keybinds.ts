@@ -41,7 +41,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       {
         key: 'SHIFT',
         icon: 'shift',
-        does: 'hold: slower moves and flicks',
+        does: 'hold: move and tilt slowly',
         codes: ['ShiftLeft', 'ShiftRight'],
       },
     ],

@@ -265,21 +265,77 @@ describe('keyboard rod', () => {
   test('a tap flicks fully and comes back upright, right for D and left for A', () => {
     for (const team of [0, 1] as const) {
       for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
-        for (const before of [[], [down('ShiftLeft')]]) {
-          const { tick, rod } = setUp(team, 300);
-          const way = right * (team === 0 ? 1 : -1);
-          tick(...before, down(code), up(code));
-          let furthest = 0;
-          for (let i = 0; i < 480; i++) {
-            tick();
-            furthest = Math.max(furthest, way * lean(rod(MIDFIELD, R.angle)));
-          }
-          expect(furthest).toBeCloseTo(70, 0);
-          expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
-          expect(rod(ATTACK, R.angle)).toBe(0);
+        const { tick, rod } = setUp(team, 300);
+        const way = right * (team === 0 ? 1 : -1);
+        tick(down(code), up(code));
+        let furthest = 0;
+        for (let i = 0; i < 480; i++) {
+          tick();
+          furthest = Math.max(furthest, way * lean(rod(MIDFIELD, R.angle)));
         }
+        expect(furthest).toBeCloseTo(70, 0);
+        expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
+        expect(rod(ATTACK, R.angle)).toBe(0);
       }
     }
+  });
+
+  test('with Shift a tap tilts by a few degrees and holding goes on smoothly, and the leg stays there', () => {
+    for (const team of [0, 1] as const) {
+      for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
+        const { tick, run, rod } = setUp(team, 300);
+        const way = right * (team === 0 ? 1 : -1);
+        const tilt = () => way * lean(rod(MIDFIELD, R.angle));
+        // 80 ms, and Shift comes up first.
+        tick(down('ShiftLeft'), down(code));
+        run(38);
+        tick(up('ShiftLeft'));
+        tick(up(code));
+        run(ARRIVED);
+        const tapped = tilt();
+        expect(tapped).toBeGreaterThan(1);
+        expect(tapped).toBeLessThan(4);
+        run(ARRIVED);
+        expect(tilt()).toBe(tapped);
+
+        tick(down('ShiftLeft'), down(code));
+        let [last, step] = [tilt(), 0];
+        for (let i = 0; i < TICK_RATE / 2; i++) {
+          tick();
+          step = Math.max(step, tilt() - last);
+          expect(tilt()).toBeGreaterThanOrEqual(last);
+          last = tilt();
+        }
+        // Never faster than 0.15 m/s at the foot.
+        expect(step).toBeLessThan(0.4);
+        expect(last).toBeGreaterThan(30);
+        run(TICK_RATE);
+        expect(tilt()).toBeCloseTo(70, 0);
+        tick(up(code), up('ShiftLeft'));
+        run(ARRIVED);
+        expect(tilt()).toBeCloseTo(70, 0);
+        expect(rod(ATTACK, R.angle)).toBe(0);
+      }
+    }
+  });
+
+  test('a flick and a tilt take over from each other, whichever is pressed last', () => {
+    const { tick, run, rod } = setUp(0, 300);
+    tick(down('KeyD'));
+    run(120);
+    tick(down('ShiftLeft'), down('KeyA'));
+    run(60);
+    tick(up('KeyA'), up('ShiftLeft'));
+    run(ARRIVED);
+    const tilted = lean(rod(MIDFIELD, R.angle));
+    expect(tilted).toBeGreaterThan(40);
+    expect(tilted).toBeLessThan(69);
+    tick(up('KeyD'));
+    run(ARRIVED);
+    expect(lean(rod(MIDFIELD, R.angle))).toBe(tilted);
+    tick(down('KeyA'), up('KeyA'));
+    run(ARRIVED);
+    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
   });
 
   test('stays up while the key is held, and the newest key wins', () => {
@@ -318,13 +374,12 @@ describe('keyboard rod', () => {
   });
 
   /** Top ball speed in m/s of a shot with the midfield, and the state after it. */
-  const shot = (team: Team, ahead: number, slow: boolean, windUp: boolean) => {
+  const shot = (team: Team, ahead: number, windUp: boolean) => {
     const { s, tick, run } = setUp(team, (team === 0 ? 1 : -1) * (ahead - 75));
-    if (slow) tick(down('ShiftLeft'));
     if (windUp) tick(down('KeyA'));
     run(200);
     // Letting go of everything at once does not change the shot.
-    tick(down('KeyD'), up('ShiftLeft'), up('KeyA'), up('KeyD'));
+    tick(down('KeyD'), up('KeyA'), up('KeyD'));
     let top = 0;
     for (let i = 0; i < 200; i++) {
       tick();
@@ -333,15 +388,13 @@ describe('keyboard rod', () => {
     return { s, top };
   };
 
-  test('a flick shoots at about 1 m/s, with Shift at about 0.5 m/s, wound up or not', () => {
+  test('a flick shoots at about 1 m/s, wound up or not', () => {
     for (const team of [0, 1] as const) {
       for (const ahead of [27, 35, 45]) {
         for (const windUp of [false, true]) {
-          for (const [slow, speed] of [[false, 1], [true, 0.5]] as const) {
-            const { top } = shot(team, ahead, slow, windUp);
-            expect(top).toBeGreaterThan(speed * 0.95);
-            expect(top).toBeLessThan(speed * 1.1);
-          }
+          const { top } = shot(team, ahead, windUp);
+          expect(top).toBeGreaterThan(0.95);
+          expect(top).toBeLessThan(1.1);
         }
       }
     }
@@ -349,7 +402,7 @@ describe('keyboard rod', () => {
 
   test('a flicked shot repeats exactly', () => {
     for (const team of [0, 1] as const) {
-      expect(hashState(shot(team, 27, false, true).s)).toBe(hashState(shot(team, 27, false, true).s));
+      expect(hashState(shot(team, 27, true).s)).toBe(hashState(shot(team, 27, true).s));
     }
   });
 

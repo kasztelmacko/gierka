@@ -1,8 +1,8 @@
 import { BALL_ARM, TICK_RATE } from '../../core/index.ts';
 import { angleToTravel } from './foot-travel.ts';
 
-// How the keys move a row: W and S slide it, A and D flick it. Only whole ticks count,
-// so the same key presses always give the same movement.
+// How the keys move a row: W and S slide it, A and D flick it, or tilt it
+// with Shift. Only whole ticks count, so the same key presses always give the same movement.
 
 /** Converts m/s to mm per tick. */
 const perTick = (metres: number) => (metres * 1000) / TICK_RATE;
@@ -29,26 +29,21 @@ export class KeySlide {
   }
 }
 
-/** How far a flick leans the leg. The ball passes under a foot that is held there. */
-const FLICK_LEAN = (70 * Math.PI) / 180;
+/** How far the keys lean the leg. The ball passes under a foot that is held there. */
+const KEY_LEAN = (70 * Math.PI) / 180;
 /** Speed of the foot in a flick, and so of the ball it hits. Winding up does not add to it. */
-const FLICK_NORMAL = perTick(1);
-/** The same while Shift is held. */
-const FLICK_SLOW = perTick(0.5);
+const FLICK_SPEED = perTick(1);
 /** The foot trails the hand a little, so it gets this long to arrive before it turns back. */
 const ARRIVE_TICKS = 0.02 * TICK_RATE;
 
 /** A row that A or D has set in motion, until it is upright again. */
 export class Swing {
   private direction: 1 | -1 = 1;
-  private speed = 0;
   /** Ticks since the hand reached the end of the flick. Even a short tap gets there. */
   private arrived = 0;
 
-  /** The speed is settled here, so letting go of Shift during the swing changes nothing. */
-  flick(direction: 1 | -1, slow: boolean): void {
+  flick(direction: 1 | -1): void {
     this.direction = direction;
-    this.speed = slow ? FLICK_SLOW : FLICK_NORMAL;
     this.arrived = 0;
   }
 
@@ -67,19 +62,42 @@ export class Swing {
     const flicking = !done || key !== 0;
     let goal = uprightNear(angle);
     if (flicking) {
-      goal += this.direction * FLICK_LEAN;
+      goal += this.direction * KEY_LEAN;
       // A leg that already leans further stays there. A flick never swings the other way.
       if ((goal - angle) * this.direction < 0) goal = angle;
     }
     const distance = angleToTravel(goal) - angleToTravel(angle);
-    if (flicking && Math.abs(distance) <= this.speed) this.arrived++;
-    return Math.sign(distance) * Math.min(Math.abs(distance), this.speed);
+    if (flicking && Math.abs(distance) <= FLICK_SPEED) this.arrived++;
+    return Math.sign(distance) * Math.min(Math.abs(distance), FLICK_SPEED);
   }
 
   /** Whether the flick is over and the leg, at this angle, is upright again. */
   over(angle: number, key: 1 | -1 | 0): boolean {
     const lean = Math.abs(angle - uprightNear(angle));
     return this.arrived >= ARRIVE_TICKS && key === 0 && lean * BALL_ARM < 0.01;
+  }
+}
+
+/** A tilt starts very slowly, so that a tap changes the angle by a few degrees, and gets quicker while the key is held. */
+const TILT_START = perTick(0.02);
+const TILT_FULL = perTick(0.15);
+const TILT_RAMP_TICKS = 0.3 * TICK_RATE;
+
+/** Tilts a row while a key is down. The leg stays where the key leaves it. */
+export class KeyTilt {
+  private direction = 0;
+  private ticks = 0;
+
+  /** Foot travel in mm for this tick, for a leg that has been asked to be at this angle. */
+  ask(direction: 1 | -1 | 0, angle: number): number {
+    if (direction !== this.direction) this.ticks = 0;
+    this.direction = direction;
+    if (direction === 0) return 0;
+    const ramp = Math.min(1, this.ticks++ / TILT_RAMP_TICKS);
+    const speed = TILT_START + (TILT_FULL - TILT_START) * ramp;
+    const end = angleToTravel(uprightNear(angle) + direction * KEY_LEAN);
+    const left = Math.max(0, (end - angleToTravel(angle)) * direction);
+    return direction * Math.min(speed, left);
   }
 }
 
