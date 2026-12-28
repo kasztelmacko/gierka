@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   attackSign,
   BALL_R,
@@ -101,7 +101,7 @@ interface RodView {
   readonly spinner: THREE.Group;
   readonly grip: THREE.MeshStandardMaterial;
   readonly plastic: THREE.MeshStandardMaterial;
-  readonly trims: THREE.MeshStandardMaterial[];
+  readonly trim: THREE.MeshStandardMaterial;
   readonly team: Team;
   readonly label: THREE.Sprite;
 }
@@ -281,6 +281,35 @@ function roundedBox(w: number, h: number, d: number, radius: number, material: T
   return mesh;
 }
 
+/**
+ * Makes one mesh of all parts that look the same. Every mesh costs the processor time in each
+ * frame, twice with its shadow, and slow computers cannot keep up with hundreds of them.
+ * The parts must not move against each other, and their materials must not have a texture.
+ */
+function joinParts(group: THREE.Group): void {
+  const alike = new Map<string, THREE.Mesh[]>();
+  for (const mesh of group.children as THREE.Mesh[]) {
+    const { uuid } = mesh.material as THREE.Material;
+    const key = [uuid, mesh.castShadow, mesh.receiveShadow].join();
+    alike.set(key, [...(alike.get(key) ?? []), mesh]);
+  }
+  group.clear();
+  for (const parts of alike.values()) {
+    const shapes = parts.map((mesh) => {
+      mesh.updateMatrix();
+      const { index, attributes } = mesh.geometry;
+      const shape = new THREE.BufferGeometry().setIndex(index);
+      shape.setAttribute('position', attributes.position).setAttribute('normal', attributes.normal);
+      return (index ? shape.toNonIndexed() : shape.clone()).applyMatrix4(mesh.matrix);
+    });
+    const joined = new THREE.Mesh(mergeVertices(mergeGeometries(shapes)), parts[0].material);
+    joined.castShadow = parts[0].castShadow;
+    joined.receiveShadow = parts[0].receiveShadow;
+    joined.renderOrder = parts[0].renderOrder;
+    group.add(joined);
+  }
+}
+
 let footShape: THREE.BufferGeometry | undefined;
 
 /** The wedge of the foot with its rounded edges, hanging from the bar. Every figure shares it. */
@@ -457,14 +486,18 @@ export class TableScene {
 
     const plate = plateGeometry();
     const plateMaterial = standard(LOOK.plate);
+    const plates = new THREE.Group();
     for (const { x } of RODS) {
       for (const side of [1, -1]) {
         const mesh = new THREE.Mesh(plate, plateMaterial);
         mesh.receiveShadow = true;
         mesh.renderOrder = TABLE_ORDER;
-        add(mesh, x, ROD_HEIGHT, side * (FIELD_HALF_Y + RAIL_WIDTH / 2));
+        mesh.position.set(x, ROD_HEIGHT, side * (FIELD_HALF_Y + RAIL_WIDTH / 2));
+        plates.add(mesh);
       }
     }
+    joinParts(plates);
+    this.scene.add(plates);
 
     add(
       flat(
@@ -571,10 +604,8 @@ export class TableScene {
     parent: THREE.Group,
     z: number,
     plastic: THREE.Material,
-    trims: THREE.MeshStandardMaterial[],
+    trim: THREE.Material,
   ): void {
-    const trim = standard(LOOK.light, 0.5);
-    trims.push(trim);
     const part = (mesh: THREE.Mesh, y: number, material = plastic) => {
       mesh.material = material;
       mesh.castShadow = true;
@@ -616,9 +647,9 @@ export class TableScene {
     spinner.add(gripMesh);
 
     const plastic = standard(LOOK.light, 0.38);
-    const trims: THREE.MeshStandardMaterial[] = [];
+    const trim = standard(LOOK.light, 0.5);
     for (let i = 0; i < count; i++) {
-      this.addFigure(spinner, (i - (count - 1) / 2) * spacing, plastic, trims);
+      this.addFigure(spinner, (i - (count - 1) / 2) * spacing, plastic, trim);
     }
     const rubber = standard(LOOK.bumper, 0.9);
     const bumperSpan = ((count - 1) / 2) * spacing + 25;
@@ -628,13 +659,14 @@ export class TableScene {
       bumper.position.z = side * bumperSpan;
       spinner.add(bumper);
     }
+    joinParts(spinner);
 
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
     // The label belongs to the rod's place at the table, so it does not slide along.
     label.position.set(x, ROD_HEIGHT + 62, near * (wall - 26));
     label.visible = false;
     this.scene.add(root, label);
-    return { root, spinner, grip, plastic, trims, team, label };
+    return { root, spinner, grip, plastic, trim, team, label };
   }
 
   private label(text: string, color: string): THREE.Texture {
@@ -665,8 +697,7 @@ export class TableScene {
       const hex = this.colors[view.team];
       view.plastic.color.set(hex);
       view.grip.color.set(mix(hex, LOOK.dark, 0.22));
-      const trim = luminance(hex) < 0.45 ? mix(hex, LOOK.light, 0.82) : mix(hex, LOOK.dark, 0.72);
-      for (const material of view.trims) material.color.set(trim);
+      view.trim.color.set(luminance(hex) < 0.45 ? mix(hex, LOOK.light, 0.82) : mix(hex, LOOK.dark, 0.72));
     }
   }
 
