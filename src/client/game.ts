@@ -9,9 +9,9 @@ const TICK_MS = 1000 / TICK_RATE;
 const MAX_CATCH_UP_MS = 500;
 
 /**
- * The table for practice, where the player has team 1. Runs the simulation at its fixed rate against the wall clock. This is the only
- * place where real time meets the simulation, and it only decides how many ticks
- * to run and which input events belong to each.
+ * The table for practice, where the player has team 1. It runs the simulation at its fixed rate
+ * against the wall clock, which only decides how many ticks to run and which input events belong
+ * to each.
  */
 export class Game {
   state = createState(START_LAYOUT);

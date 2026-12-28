@@ -12,10 +12,10 @@ const TROUBLES = {
   lost: 'The connection is lost. Join again with the link.',
   unreachable: 'The server could not be reached. Try again later.',
 };
-export type Trouble = keyof typeof TROUBLES;
+type Trouble = keyof typeof TROUBLES;
 
 /** The room as one of its members sees it. */
-export interface LobbyView {
+interface LobbyView {
   readonly code: string;
   readonly you: string;
   readonly state: RoomState;

@@ -17,7 +17,7 @@ const TONES: Record<string, string> = {
   // As the scoreboard rod.
   stick: LOOK.bar,
 };
-const SELECTED = '[aria-selected=true], [aria-pressed=true], :has(:checked)';
+const SELECTED = '[aria-selected=true], :has(:checked)';
 /** Depth of a block in font sizes of the menu. */
 const DEPTH = 1.7;
 const EDGE = 4;

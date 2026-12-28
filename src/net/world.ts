@@ -15,7 +15,6 @@ const STATE_SIZE = createState(START_LAYOUT).length;
 const MOVES = STATE_SIZE;
 /** The number that the next toss after a goal is made from, so that browsers can show it at once. */
 const SEED = MOVES + ROD_COUNT * 2;
-export const WORLD_SIZE = SEED + 1;
 
 /** A hand of which nothing has been heard yet probably goes on for a moment. */
 const FADE = 0.94;

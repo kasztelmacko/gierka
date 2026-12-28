@@ -105,7 +105,6 @@ canvas[id$='-blocks'] {
 [data-block='light'],
 [data-block='second'],
 [data-block][aria-selected='true'],
-[data-block][aria-pressed='true'],
 [data-block]:has(:checked) {
   color: var(--main-dark);
 }
@@ -255,21 +254,13 @@ p {
   margin: calc(var(--block) * 0.4) 0 0;
 }
 
-.choices {
-  display: flex;
-  gap: calc(var(--block) * 0.4);
-}
-
-.choices label {
-  position: relative;
-  width: calc(var(--block) * 4);
-}
-
 #choose-ball {
+  display: flex;
   gap: calc(var(--block) * 0.3);
 }
 
 #choose-ball label {
+  position: relative;
   width: calc(var(--block) * 2.3);
   align-content: center;
   gap: calc(var(--block) * 0.16);
@@ -282,7 +273,7 @@ em[data-block] {
   height: var(--block);
 }
 
-.choices input {
+#choose-ball input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
@@ -300,10 +291,6 @@ button:disabled {
 .mark {
   flex: none;
   width: calc(var(--block) * 2.2);
-}
-
-.field {
-  width: calc(var(--block) * 4.6);
 }
 
 .field input {
@@ -341,10 +328,6 @@ button:disabled {
   min-height: 1.2em;
   margin: 0;
   text-align: center;
-}
-
-.start .field {
-  width: auto;
 }
 
 .start button {
