@@ -105,14 +105,17 @@ physics. Every 0.25 more doubles it.
 
 ## Play with friends
 
-"Create game" opens a lobby with a link, and whoever opens the link lands in it. Everyone takes a
-free place in one of the two teams, and the teams decide what is played: 1v1, 1v2 or 2v2. A player
-who is alone in a team has all four rows. With two, one has rows 1 and 2 and sees the table from
-above them, the other has rows 3 and 4, and they can swap. Up to four more people can watch.
+"Create game" opens a lobby, and whoever opens its link lands in it. The lobby has two tabs. In the
+first, everyone picks one of the two teams, and the teams decide what is played: 1v1, 1v2 or 2v2. A
+player who is alone in a team has all four rows. With two, one is the goalie, with rows 1 and 2 and a
+view from above them, and the other is the attacker, with rows 3 and 4. A click on the own position
+trades it with the teammate, and one on the own name changes it. Up to four more people can watch.
+The second tab, the game settings, has the link, the colours and the ball.
 
-Everyone marks themselves ready, and again after changing places. The host, who has been there
-longest, picks the colours and the ball for everyone. Once all players are ready, the host starts the
-game. In the settings, the host can take everyone back to the lobby, and anyone can leave the game.
+Everyone marks themselves ready, and again after changing the team or position. The host, who has
+been there longest, picks the colours and the ball for everyone. Once all players are ready, the host
+starts the game. In the settings, the host can take everyone back to the lobby, and anyone can leave
+the game.
 
 A match starts with a toss. It goes on while a player has the settings open, and waits while one is
 missing. A broken connection repairs itself, and loading the page again leads back into the match.

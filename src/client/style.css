@@ -300,7 +300,7 @@ button[data-block]:disabled {
 
 .mark {
   flex: none;
-  width: calc(var(--block) * 2.4);
+  width: calc(var(--block) * 2.2);
 }
 
 .field {
@@ -359,37 +359,38 @@ button[data-block]:disabled {
 }
 
 .lobby {
-  width: var(--lobby);
   padding: calc(var(--block) * 0.4) 0;
 }
 
-.lobby h2 {
-  margin-top: 0;
+.lobby .board {
+  width: var(--lobby);
 }
 
-.top,
+/* As high in both tabs, so the tabs stay in place. */
+.lobby-panels {
+  min-height: calc(var(--block) * 11);
+}
+
 .teams {
   display: flex;
   gap: calc(var(--block) * 0.8);
-}
-
-.teams {
-  margin: calc(var(--block) * 0.6) 0 calc(var(--block) * 0.7);
+  padding-top: calc(var(--block) * 1.2);
 }
 
 .team {
   display: grid;
   flex: 1;
-  gap: calc(var(--block) * 0.45);
+  gap: calc(var(--block) * 0.6);
+  min-width: 0;
 }
 
-.lobby .row {
+.team .row {
   margin: 0;
 }
 
-/* Free, or taken by someone else. */
-button.free {
-  color: var(--main-second);
+.team .field input {
+  min-width: 0;
+  cursor: text;
 }
 
 button[aria-disabled='true'] {
@@ -398,7 +399,8 @@ button[aria-disabled='true'] {
 
 .swatches {
   display: flex;
-  justify-content: space-between;
+  gap: calc(var(--block) * 0.4);
+  margin-left: calc(var(--block) * 0.3);
 }
 
 .swatches input {
@@ -427,7 +429,7 @@ button[aria-disabled='true'] {
 .actions {
   display: flex;
   gap: calc(var(--block) * 0.5);
-  margin-top: calc(var(--block) * 0.75);
+  margin-top: calc(var(--block) * 1.2);
 }
 
 .actions button {
@@ -439,10 +441,6 @@ button[aria-disabled='true'] {
   width: calc(var(--block) * 4.6);
 }
 
-.lobby p {
-  min-height: 2.4em;
-}
-
 .exits {
   display: flex;
   gap: calc(var(--block) * 0.5);
@@ -451,4 +449,14 @@ button[aria-disabled='true'] {
 
 #esc-note {
   text-align: center;
+}
+
+/* The name that the room gave is as good as any other. */
+.team .field input::placeholder {
+  color: inherit;
+}
+
+.team button.fill,
+.team .field input {
+  font-size: 1.15em;
 }

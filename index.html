@@ -27,73 +27,90 @@
       </main>
 
       <main id="screen-lobby" hidden>
-        <div class="board lobby">
-          <canvas id="lobby-blocks"></canvas>
-          <div class="top">
-            <div>
-              <h2>your name</h2>
-              <label class="field" data-block="light"><input class="player-name" type="text" maxlength="12" placeholder="Player" autocomplete="off" spellcheck="false" aria-label="Your name" /></label>
+        <div class="lobby">
+          <div class="board tabs" role="tablist" aria-label="Lobby">
+            <canvas id="lobby-tab-blocks"></canvas>
+            <button type="button" role="tab" id="tab-lobby" aria-controls="panel-lobby" aria-selected="true" data-block="dark"><span>lobby</span></button>
+            <i data-block="stick"></i>
+            <button type="button" role="tab" id="tab-game" aria-controls="panel-game" aria-selected="false" tabindex="-1" data-block="dark"><span>game settings</span></button>
+          </div>
+
+          <div class="board lobby-panels">
+            <canvas id="lobby-blocks"></canvas>
+            <div role="tabpanel" id="panel-lobby" aria-labelledby="tab-lobby">
+              <div class="teams">
+                <div class="team" role="group" aria-label="Team 1">
+                  <div class="row">
+                    <button type="button" class="fill" id="player-0" data-block="dark"><span></span></button>
+                    <label class="fill field" id="nick-0" data-block="light"><input class="player-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your name" title="Click to change your name" /></label>
+                    <i data-block="stick" id="position-stick-0"></i>
+                    <button type="button" class="mark" id="position-0" data-block="dark"><span></span></button>
+                    <i data-block="stick" id="ready-stick-0"></i>
+                    <div class="mark" data-block="dark" id="ready-0"></div>
+                  </div>
+                  <div class="row">
+                    <button type="button" class="fill" id="player-1" data-block="dark"><span></span></button>
+                    <label class="fill field" id="nick-1" data-block="light"><input class="player-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your name" title="Click to change your name" /></label>
+                    <i data-block="stick" id="position-stick-1"></i>
+                    <button type="button" class="mark" id="position-1" data-block="dark"><span></span></button>
+                    <i data-block="stick" id="ready-stick-1"></i>
+                    <div class="mark" data-block="dark" id="ready-1"></div>
+                  </div>
+                </div>
+                <div class="team" role="group" aria-label="Team 2">
+                  <div class="row">
+                    <button type="button" class="fill" id="player-2" data-block="dark"><span></span></button>
+                    <label class="fill field" id="nick-2" data-block="light"><input class="player-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your name" title="Click to change your name" /></label>
+                    <i data-block="stick" id="position-stick-2"></i>
+                    <button type="button" class="mark" id="position-2" data-block="dark"><span></span></button>
+                    <i data-block="stick" id="ready-stick-2"></i>
+                    <div class="mark" data-block="dark" id="ready-2"></div>
+                  </div>
+                  <div class="row">
+                    <button type="button" class="fill" id="player-3" data-block="dark"><span></span></button>
+                    <label class="fill field" id="nick-3" data-block="light"><input class="player-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your name" title="Click to change your name" /></label>
+                    <i data-block="stick" id="position-stick-3"></i>
+                    <button type="button" class="mark" id="position-3" data-block="dark"><span></span></button>
+                    <i data-block="stick" id="ready-stick-3"></i>
+                    <div class="mark" data-block="dark" id="ready-3"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="actions">
+                <button type="button" id="be-ready" data-block="dark"><span></span></button>
+                <button type="button" class="fill" id="start-game" data-block="second"><span></span></button>
+                <button type="button" id="leave-lobby" data-block="dark"><span>leave lobby</span></button>
+              </div>
+              <p id="lobby-status" role="status"></p>
             </div>
-            <div class="fill">
+
+            <div role="tabpanel" id="panel-game" aria-labelledby="tab-game" hidden>
               <h2>link for your friends</h2>
               <div class="row">
                 <div class="link" id="room-link" data-block="light"></div>
                 <i data-block="stick"></i>
                 <button type="button" class="mark" id="copy-link" data-block="dark"><span>copy</span></button>
               </div>
+              <p id="local-link">This link starts with localhost, so it only works on this computer.</p>
+              <h2>team colors</h2>
+              <div class="row">
+                <b data-block="light">Team 1</b>
+                <i data-block="stick"></i>
+                <div class="swatches" id="colors-team-1" role="radiogroup" aria-label="Team 1 color"></div>
+              </div>
+              <div class="row">
+                <b data-block="light">Team 2</b>
+                <i data-block="stick"></i>
+                <div class="swatches" id="colors-team-2" role="radiogroup" aria-label="Team 2 color"></div>
+              </div>
+              <h2>ball</h2>
+              <div class="ball">
+                <div class="choices" id="choose-ball" role="radiogroup" aria-label="Ball"></div>
+                <div class="swatches" id="colors-ball" role="radiogroup" aria-label="Ball color"></div>
+              </div>
+              <p id="who-picks"></p>
             </div>
           </div>
-          <div class="teams">
-          <div class="team">
-            <div class="row">
-              <b data-block="light">Team 1</b>
-              <i data-block="stick"></i>
-              <div class="fill" data-block="dark" id="size-1"></div>
-              <button type="button" class="fill" id="swap-1" data-block="dark"><span>swap rows</span></button>
-            </div>
-            <div class="swatches" id="colors-team-1" role="radiogroup" aria-label="Team 1 color"></div>
-            <div class="row">
-              <button type="button" class="fill" id="place-0" data-block="dark"><span></span></button>
-              <i data-block="stick" id="ready-stick-0"></i>
-              <div class="mark" data-block="dark" id="ready-0"></div>
-            </div>
-            <div class="row">
-              <button type="button" class="fill" id="place-1" data-block="dark"><span></span></button>
-              <i data-block="stick" id="ready-stick-1"></i>
-              <div class="mark" data-block="dark" id="ready-1"></div>
-            </div>
-          </div>
-          <div class="team">
-            <div class="row">
-              <b data-block="light">Team 2</b>
-              <i data-block="stick"></i>
-              <div class="fill" data-block="dark" id="size-2"></div>
-              <button type="button" class="fill" id="swap-2" data-block="dark"><span>swap rows</span></button>
-            </div>
-            <div class="swatches" id="colors-team-2" role="radiogroup" aria-label="Team 2 color"></div>
-            <div class="row">
-              <button type="button" class="fill" id="place-2" data-block="dark"><span></span></button>
-              <i data-block="stick" id="ready-stick-2"></i>
-              <div class="mark" data-block="dark" id="ready-2"></div>
-            </div>
-            <div class="row">
-              <button type="button" class="fill" id="place-3" data-block="dark"><span></span></button>
-              <i data-block="stick" id="ready-stick-3"></i>
-              <div class="mark" data-block="dark" id="ready-3"></div>
-            </div>
-          </div>
-          </div>
-          <h2>ball</h2>
-          <div class="ball">
-            <div class="choices" id="choose-ball" role="radiogroup" aria-label="Ball"></div>
-            <div class="swatches" id="colors-ball" role="radiogroup" aria-label="Ball color"></div>
-          </div>
-          <div class="actions">
-            <button type="button" id="be-ready" data-block="dark"><span></span></button>
-            <button type="button" class="fill" id="start-game" data-block="second"><span></span></button>
-            <button type="button" id="leave-lobby" data-block="dark"><span>leave lobby</span></button>
-          </div>
-          <p id="lobby-status" role="status"></p>
         </div>
       </main>
 

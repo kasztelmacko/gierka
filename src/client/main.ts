@@ -100,10 +100,9 @@ for (const name of ['light', 'second', 'dark', 'text'] as const) {
 
 byId('panel-keys').append(...KEY_GROUPS.map(keyGroup));
 
-const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')];
-
+/** The other tabs in the same list close. */
 function openTab(tab: HTMLButtonElement): void {
-  for (const other of tabs) {
+  for (const other of tabsBeside(tab)) {
     const open = other === tab;
     other.setAttribute('aria-selected', String(open));
     other.tabIndex = open ? 0 : -1;
@@ -111,16 +110,21 @@ function openTab(tab: HTMLButtonElement): void {
   }
 }
 
-tabs.forEach((tab, i) => {
+const tabsBeside = (tab: HTMLButtonElement) => [
+  ...tab.closest('[role=tablist]')!.querySelectorAll<HTMLButtonElement>('[role=tab]'),
+];
+
+for (const tab of document.querySelectorAll<HTMLButtonElement>('[role=tab]')) {
   tab.addEventListener('click', () => openTab(tab));
   tab.addEventListener('keydown', (event) => {
     const by = event.code === 'ArrowRight' ? 1 : event.code === 'ArrowLeft' ? -1 : 0;
     if (by === 0) return;
-    const next = tabs[(i + by + tabs.length) % tabs.length];
+    const tabs = tabsBeside(tab);
+    const next = tabs[(tabs.indexOf(tab) + by + tabs.length) % tabs.length];
     openTab(next);
     next.focus();
   });
-});
+}
 
 /** The look of the room, or that of practice. */
 const currentLook = (): TableLook => (room ? readLook(JSON.parse(room.look)) : settings);
@@ -328,6 +332,7 @@ function followRoom(next: RoomState | null): void {
     }, 500);
   } else if (!room?.playing && (inMatch || arrived || left)) {
     // Still as part of the match, if there was one, so that it lets go of the rows.
+    openTab(byId<HTMLButtonElement>('tab-lobby'));
     openMenu(room ? 'lobby' : 'start');
     hideToast();
     inMatch = false;
@@ -412,7 +417,7 @@ function frame(): void {
 refresh();
 const invited = Online.invited();
 if (invited) enterRoom(invited);
-const blocks = ['start-blocks', 'lobby-blocks', 'tab-blocks', 'panel-blocks', 'exit-blocks'].map(
+const blocks = ['start-blocks', 'lobby-tab-blocks', 'lobby-blocks', 'tab-blocks', 'panel-blocks', 'exit-blocks'].map(
   (id) => new MenuBlocks(byId<HTMLCanvasElement>(id)),
 );
 requestAnimationFrame(frame);
