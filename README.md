@@ -1,18 +1,20 @@
 # Table football
 
-A competitive table football game for the browser. This is the first playable
-prototype: one player against a still table.
+A competitive table football game for the browser, for practice alone or for matches with
+friends, 1v1 or 2v2.
 
 ## Run it
 
-Needs [Bun](https://bun.sh) 1.3 or newer and a desktop browser with a mouse.
+Needs [Bun](https://bun.sh) 1.3 or newer, [Node](https://nodejs.org) 22 or newer and a desktop
+browser with a mouse.
 
 ```bash
 bun install
-bun dev        # http://localhost:3000, set PORT to change it
+bun dev        # http://localhost:3000
 ```
 
-`bun run start` serves the optimised build. `bun test` and `bun run typecheck` check the code.
+`bun run build` makes the optimised version in `dist`, and `bun run start` runs it: one Node
+program on port 3000 with the page and the rooms. `bun test` and `bun run typecheck` check the code.
 
 The mouse acceleration of the system stays off. That needs Chrome or Edge on Windows or macOS.
 
@@ -89,13 +91,30 @@ comes from Google Fonts, so without a connection the menu falls back to a system
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.
 
+## Play with friends
+
+The online tab of the settings creates a room with a link. Whoever opens the link joins. In 1v1
+each player has all four rows. In 2v2 one player of a team has rows 1 and 2 and sees the table from
+above them, the other has rows 3 and 4. Everyone picks a free place in the lobby. The host, who has
+been in the room longest, picks 1v1 or 2v2 and starts and ends the match.
+
+A match starts with a toss. It goes on while a player has the settings open, and waits while one is
+missing. A broken connection repairs itself, and loading the page again leads back into the match.
+The place is kept for 30 seconds, but someone who watches may take it at once. `R` throws the ball
+in for everyone, `T` works only in practice.
+
+Only the rows you can pick are numbered, with one colour for your main row and one for your second.
+Every row the other team holds has a number in a third colour, so nobody sees which of them is the
+main one. The colours are `NEON` in `src/client/palette.ts`.
+
 ## How it works
 
 | Folder | What it holds |
 | --- | --- |
-| `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and in Bun |
+| `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and on the server |
+| `src/net` | What the server and the browsers share: rooms, seats, messages and the running of a match |
 | `src/client` | three.js view, input and controls |
-| `src/server` | Bun server that serves the page |
+| `src/server` | The rooms, on [Colyseus](https://colyseus.io) |
 
 **Ticks.** The simulation advances at 480 Hz from the previous state and one
 `TickInput`: slide, spin and hold for each of the 8 rods, as 16-bit integers. The
@@ -131,13 +150,19 @@ the foot moves by that distance, whatever the lean.
 
 **Hashes.** Tests lock the simulation with hashes of finished runs. Raise `PHYSICS_VERSION` when a change alters results.
 
-## Room for online play
+## Online play
 
-The controls (`src/client/input/rod-controls.ts`) turn keys and mouse movement into a
-slide, spin and hold for each rod. The simulation takes a separate slide and spin for
-every rod in the same tick, so the mouse and the keys can move two rods together.
+[Colyseus](https://colyseus.io) keeps the rooms, the connections and the state. It is open source
+and runs inside the game's own server, so no other service is needed.
 
-Input addresses rods rather than players, so up to four players can each send the
-commands of the rods they own. The state is small (88 integers), cheap to copy and
-hashable, which is what a server-authoritative game with rollback needs. None of
-the networking exists yet.
+**One truth.** Only the server plays the match (`src/server/room.ts`). Players send the slide, spin
+and hold of their own rows, 120 messages a second with four steps of the physics in each, and the
+server ignores anything else. It sends everyone the same state 60 times a second.
+
+**No waiting for the own hand.** Each browser runs the same physics ahead of the server
+(`src/client/online.ts`). With every state that arrives, Colyseus goes back to it and plays the own
+input that is still on its way again. The other rows are expected to go on as they moved last, for a
+moment. What was guessed wrong glides to its right place.
+
+**Uneven connections.** Messages wait at the server for their tick (`src/server/hearing.ts`). When
+one is late the row stands still and catches up afterwards, so no hand movement gets lost.

@@ -95,10 +95,17 @@ export const LOOK = {
   bar: mix(light, dark, 0.25),
   bumper: dark,
   scoreUnused: mix(light, dark, 0.6),
-  picked: COLORS.pollen.hex,
-  previous: COLORS.emerald.hex,
-  enemyHeld: COLORS.pink.hex,
   notHeld: mix(dark, light, 0.55),
+};
+
+/** The neon colours of the row numbers. Pick others from COLORS here. */
+export const NEON = {
+  /** The row your mouse moves. */
+  first: COLORS.pollen.hex,
+  /** The row your keys move. */
+  second: COLORS.emerald.hex,
+  /** Every row the other team holds. Which one is the main row stays their secret. */
+  enemy: COLORS.pink.hex,
 };
 
 /** The two accents that differ most from each other and from the pitch. */

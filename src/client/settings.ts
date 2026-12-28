@@ -1,4 +1,5 @@
 import { team_1, team_2, type Team } from '../core/index.ts';
+import { NAME_LENGTH } from '../net/seats.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from './palette.ts';
 
 /** The designs of the ball. The player picks the colour of a plain ball and of the dice. */
@@ -7,6 +8,8 @@ export type BallLook = (typeof BALL_LOOKS)[number];
 
 export interface Settings {
   team: Team;
+  /** What friends see in an online room. Empty for the usual "Player 1". */
+  name: string;
   /** From 0, slow and precise, to 1, fast. */
   mouseSensitivity: number;
   /** Figure colour of each team: two different palette colours. */
@@ -52,6 +55,7 @@ function defaults(): Settings {
   const colors: [string, string] = [...DEFAULT_TEAM_COLORS];
   return {
     team: team_1,
+    name: '',
     mouseSensitivity: 0.5,
     colors,
     ball: 'checkers',
@@ -69,6 +73,7 @@ export function parseSettings(text: string | null): Settings {
   try {
     const saved = JSON.parse(text ?? '{}') ?? {};
     if (saved.team === team_1 || saved.team === team_2) settings.team = saved.team;
+    if (typeof saved.name === 'string') settings.name = saved.name.slice(0, NAME_LENGTH);
     if (Number.isFinite(saved.mouseSensitivity)) {
       settings.mouseSensitivity = readSensitivity(saved.mouseSensitivity);
     }

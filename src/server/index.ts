@@ -1,13 +1,9 @@
-import page from '../client/index.html';
+import { defineRoom, defineServer } from 'colyseus';
+import { ROOM_NAME } from '../net/state.ts';
+import { TableRoom } from './room.ts';
 
-const server = Bun.serve({
-  port: Number(process.env.PORT ?? 3000),
-  // Without hot reloading every page load is built from the files on disk. With it, the server
-  // missed changes now and then and served a mix of old and new files.
-  development: process.env.NODE_ENV !== 'production' && { hmr: false },
-  routes: {
-    '/': page,
-  },
+/** Vite runs this next to the page, and builds it as a program of its own for a real server. */
+export const server = defineServer({
+  rooms: { [ROOM_NAME]: defineRoom(TableRoom) },
+  greet: false,
 });
-
-console.log(`The game is running at ${server.url}`);

@@ -40,7 +40,6 @@ import {
   SCORE_POST_Y,
   SCORE_SPAN,
   SCORE_X,
-  type SimState,
   TABLE_BOTTOM,
   TABLE_HALF_X,
   TABLE_HALF_Y,
@@ -58,9 +57,10 @@ import {
   TURN,
 } from '../core/index.ts';
 import { FOOT_PROFILE } from '../core/collision.ts';
+import { type Seat, SEATS } from '../net/seats.ts';
 import type { HeldRod } from './input/rod-controls.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
-import { LOOK, mix } from './palette.ts';
+import { LOOK, mix, NEON } from './palette.ts';
 import { type BallLook, DEFAULT_TEAM_COLORS } from './settings.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
@@ -73,6 +73,8 @@ const TABLE_CORNER = 34;
 const PLATE_SIZE = 36;
 const PLATE_CORNER = 9;
 const PLATE_OUT = 2;
+/** Middle of the goalkeeper and the defence, from the halfway line. */
+const BACK_ROWS_X = 450;
 /** Rounding of the pitch markings and tiles. */
 const MARK_CORNER = 26;
 const TILES_X = 12;
@@ -97,10 +99,7 @@ function luminance(hex: string): number {
 interface RodView {
   readonly root: THREE.Group;
   readonly spinner: THREE.Group;
-  readonly bar: THREE.MeshStandardMaterial;
   readonly grip: THREE.MeshStandardMaterial;
-  /** Colour of the grip while nobody holds the rod. */
-  gripColor: string;
   readonly plastic: THREE.MeshStandardMaterial;
   readonly trims: THREE.MeshStandardMaterial[];
   readonly team: Team;
@@ -262,8 +261,8 @@ function labelTexture(text: string, color: string): THREE.Texture {
   g.globalAlpha = 0.35;
   g.fill();
   g.globalAlpha = 1;
-  // A light border would not show on the light table. The picked rod has the darkest one.
-  g.strokeStyle = color === LOOK.picked ? LOOK.dark : mix(color, LOOK.dark, 0.35);
+  // A light border would not show on the light table. The main row has the darkest one.
+  g.strokeStyle = color === NEON.first ? LOOK.dark : mix(color, LOOK.dark, 0.35);
   g.lineWidth = 9;
   g.stroke();
   g.fillStyle = LOOK.dark;
@@ -392,6 +391,8 @@ export class TableScene {
   private lastTime = 0;
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1.9);
   private team: Team = team_1;
+  /** The rows that this player can pick. */
+  private slots: readonly number[] = SEATS['1v1'][0].slots;
   private colors = DEFAULT_TEAM_COLORS;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -601,7 +602,6 @@ export class TableScene {
     root.add(spinner);
 
     const bar = standard(LOOK.bar);
-    bar.emissiveIntensity = 0.3;
     const wall = FIELD_HALF_Y + RAIL_WIDTH;
     const barEnd = wall + travel + 12;
     const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(BAR_R, BAR_R, barEnd * 2, 16), bar);
@@ -630,12 +630,11 @@ export class TableScene {
     }
 
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
-    label.scale.setScalar(46);
     // The label belongs to the rod's place at the table, so it does not slide along.
     label.position.set(x, ROD_HEIGHT + 62, near * (wall - 26));
     label.visible = false;
     this.scene.add(root, label);
-    return { root, spinner, bar, grip, gripColor: '', plastic, trims, team, label };
+    return { root, spinner, grip, plastic, trims, team, label };
   }
 
   private label(text: string, color: string): THREE.Texture {
@@ -645,9 +644,10 @@ export class TableScene {
     return texture;
   }
 
-  /** Puts the camera where that team's player stands. */
-  setTeam(team: Team): void {
+  /** Puts the camera where the player with these rows of that team stands. */
+  setSeat({ team, slots }: Seat): void {
     this.team = team;
+    this.slots = slots;
     this.resize();
   }
 
@@ -664,7 +664,7 @@ export class TableScene {
     for (const view of this.rods) {
       const hex = this.colors[view.team];
       view.plastic.color.set(hex);
-      view.gripColor = mix(hex, LOOK.dark, 0.22);
+      view.grip.color.set(mix(hex, LOOK.dark, 0.22));
       const trim = luminance(hex) < 0.45 ? mix(hex, LOOK.light, 0.82) : mix(hex, LOOK.dark, 0.72);
       for (const material of view.trims) material.color.set(trim);
     }
@@ -680,39 +680,44 @@ export class TableScene {
     const halfHeight = Math.max(halfWidth / this.camera.aspect, 0.335);
     this.camera.fov = (2 * Math.atan(halfHeight) * 180) / Math.PI;
     const near = attackSign(this.team);
-    this.camera.position.set(0, 1090, near * 800);
-    this.camera.lookAt(0, 0, near * 105);
+    // Whoever has only the back rows stands beside them. The view is moved instead of turned, so
+    // the rows still run straight up the screen, as the mouse does, and the table stays in view.
+    const aside = this.slots.includes(3) ? 0 : -near * BACK_ROWS_X;
+    this.camera.position.set(aside, 1090, near * 800);
+    this.camera.lookAt(aside, 0, near * 105);
+    const eye = this.camera.position.distanceTo(new THREE.Vector3(aside, 0, near * 105));
+    const pixelsPerMm = h / (2 * halfHeight * eye);
+    this.camera.setViewOffset(w, h, BACK_ROWS_X * pixelsPerMm * (aside === 0 ? 0 : 1), 0, w, h);
     this.camera.updateProjectionMatrix();
   }
 
-  /** Marks the picked rod, the rod picked before it, and any held rod of the other team. */
-  setHeld(held: readonly HeldRod[], state: SimState): void {
-    this.rods.forEach((view, index) => {
-      const slot = TEAM_RODS[view.team].indexOf(index);
-      const own = view.team === this.team;
+  /**
+   * Numbers the rows this player can pick, with colours for the two in hand, and those the other
+   * team holds, without telling which of them is the main one.
+   */
+  setHeld(held: readonly HeldRod[], state: ArrayLike<number>): void {
+    this.rods.forEach(({ label, team }, index) => {
+      const slot = TEAM_RODS[team].indexOf(index);
+      const own = team === this.team;
+      const inHand = state[rodBase(index) + R.held] !== 0;
       const mine = own ? held.find((h) => h.slot === slot) : undefined;
-      const enemyHeld = !own && state[rodBase(index) + R.held] !== 0;
       let color = LOOK.notHeld;
-      if (enemyHeld) color = LOOK.enemyHeld;
-      else if (mine) color = mine.selected ? LOOK.picked : LOOK.previous;
+      if (mine) color = mine.selected ? NEON.first : NEON.second;
+      else if (!own && inHand) color = NEON.enemy;
 
-      const { label } = view;
-      label.visible = own || enemyHeld;
-      label.scale.setScalar(enemyHeld ? 56 : 46);
+      label.visible = own ? this.slots.includes(slot) : inHand;
+      // The far ones look smaller.
+      label.scale.setScalar(own ? 46 : 56);
       const texture = this.label(String(slot + 1), color);
       if (label.material.map !== texture) {
         label.material.map = texture;
         label.material.needsUpdate = true;
       }
-      const lit = enemyHeld || mine?.selected;
-      view.bar.color.set(lit ? color : LOOK.bar);
-      view.bar.emissive.set(lit ? color : 0);
-      view.grip.color.set(enemyHeld || mine ? color : view.gripColor);
     });
   }
 
   /** Draws the state between two ticks. alpha 0 is the earlier one, 1 the later one. */
-  render(before: SimState, after: SimState, alpha: number): void {
+  render(before: ArrayLike<number>, after: ArrayLike<number>, alpha: number): void {
     const mix = (i: number) => before[i] + (after[i] - before[i]) * alpha;
     for (let rod = 0; rod < this.rods.length; rod++) {
       const b = rodBase(rod);

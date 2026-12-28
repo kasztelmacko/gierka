@@ -112,8 +112,18 @@ export class RodControls {
   private readonly spins = PICK.map(() => new Pending());
   private readonly slides = PICK.map(() => new Pending());
   private readonly keys = new KeySlide();
+  private slots: readonly number[] = [0, 1, 2, 3];
   private selected = 3;
   private previous = 2;
+
+  /** Which rows this player has, two at least. The front two are picked first. */
+  setSlots(slots: readonly number[]): void {
+    if (slots.join() === this.slots.join()) return;
+    this.release();
+    this.slots = slots;
+    this.selected = slots[slots.length - 1];
+    this.previous = slots[slots.length - 2];
+  }
 
   /** Slide of the keyboard rod in this tick, in mm down the screen. The newest key counts. */
   private keySlide(): number {
@@ -134,7 +144,7 @@ export class RodControls {
     }
     this.pressed.add(event.code);
     const slot = PICK.indexOf(event.code);
-    if (slot < 0 || slot === this.selected) return;
+    if (!this.slots.includes(slot) || slot === this.selected) return;
     this.previous = this.selected;
     this.selected = slot;
   }
