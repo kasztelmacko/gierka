@@ -29,7 +29,7 @@ export class KeySlide {
   }
 }
 
-/** How far a flick leans the leg. The ball passes under a foot that is held there. */
+/** How far a tap leans the leg. Holding the key turns it further, all the way around. */
 const FLICK_LEAN = (70 * Math.PI) / 180;
 /** Speed of the foot in a flick, and so of the ball it hits. Winding up does not add to it. */
 const FLICK_SPEED = perTick(1);
@@ -57,18 +57,16 @@ export class Swing {
    * the leg has been asked to be, in the same direction, and `key` the flick key that is down.
    */
   ask(angle: number, key: 1 | -1 | 0): number {
+    if (this.arrived >= ARRIVE_TICKS && key !== 0) this.direction = key;
+    const upright = angleToTravel(uprightNear(angle)) - angleToTravel(angle);
+    const lean = angleToTravel(uprightNear(angle) + this.direction * FLICK_LEAN) - angleToTravel(angle);
+    // Below zero when the leg already leans further.
+    const left = Math.max(0, lean * this.direction);
     const done = this.arrived >= ARRIVE_TICKS;
-    if (done && key !== 0) this.direction = key;
-    const flicking = !done || key !== 0;
-    let goal = uprightNear(angle);
-    if (flicking) {
-      goal += this.direction * FLICK_LEAN;
-      // A leg that already leans further stays there. A flick never swings the other way.
-      if ((goal - angle) * this.direction < 0) goal = angle;
-    }
-    const distance = angleToTravel(goal) - angleToTravel(angle);
-    if (flicking && Math.abs(distance) <= FLICK_SPEED) this.arrived++;
-    return Math.sign(distance) * Math.min(Math.abs(distance), FLICK_SPEED);
+    if (left <= FLICK_SPEED) this.arrived++;
+    if (key === this.direction) return this.direction * FLICK_SPEED;
+    if (!done) return this.direction * Math.min(left, FLICK_SPEED);
+    return Math.sign(upright) * Math.min(Math.abs(upright), FLICK_SPEED);
   }
 
   /** Whether the flick is over and the leg, at this angle, is upright again. */

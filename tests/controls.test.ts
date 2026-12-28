@@ -353,7 +353,7 @@ describe('keyboard rod', () => {
   test('a flick and a tilt take over from each other, whichever is pressed last', () => {
     const { tick, run, rod } = setUp(0, 300);
     tick(down('KeyD'));
-    run(120);
+    run(36);
     tick(down('ShiftLeft'), down('KeyA'));
     run(60);
     tick(up('KeyA'), up('ShiftLeft'));
@@ -369,26 +369,59 @@ describe('keyboard rod', () => {
     expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(0, 1);
   });
 
-  test('stays up while the key is held, and the newest key wins', () => {
-    const { tick, run, rod } = setUp(0, 300);
+  test('holding A or D turns the rod around at the speed of the flick, and it ends upright', () => {
+    for (const team of [0, 1] as const) {
+      for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
+        for (const extra of [0, 30, 60, 90]) {
+          const { tick, run, rod } = setUp(team, 300);
+          const way = right * (team === 0 ? 1 : -1);
+          tick(down(code));
+          run(20);
+          let last = way * lean(rod(MIDFIELD, R.angle));
+          let turned = 0;
+          for (let i = 0; i < 2 * TICK_RATE + extra; i++) {
+            tick();
+            const now = way * lean(rod(MIDFIELD, R.angle));
+            const step = (((now - last) % 360) + 360) % 360;
+            // 1 m/s at the height of the ball, without a stop at 70 degrees.
+            expect(step).toBeGreaterThan(1.5);
+            expect(step).toBeLessThan(2.5);
+            turned += step;
+            last = now;
+          }
+          expect(turned).toBeGreaterThan(4 * 360);
+          tick(up(code));
+          run(ARRIVED);
+          const rest = Math.abs(lean(rod(MIDFIELD, R.angle))) % 360;
+          expect(Math.min(rest, 360 - rest)).toBeCloseTo(0, 1);
+        }
+      }
+    }
+  });
+
+  test('the newest key wins', () => {
+    const { tick, run, command } = setUp(0, 300);
     tick(down('KeyA'));
-    run(240);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(-70, 0);
+    run(100);
+    expect(command(MIDFIELD, I.spin)).toBeLessThan(0);
     tick(down('KeyD'));
-    run(120);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(70, 0);
+    run(200);
+    expect(command(MIDFIELD, I.spin)).toBeGreaterThan(0);
     tick(up('KeyD'));
-    run(120);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(-70, 0);
+    run(200);
+    expect(command(MIDFIELD, I.spin)).toBeLessThan(0);
   });
 
   test('the mouse takes over a flicked rod, and the rod it leaves does not move', () => {
     const { tick, run, rod } = setUp(0, 300);
     tick(down('KeyA'));
-    run(240);
+    run(36);
     tick(down('Digit3'));
+    run(20);
+    const angle = rod(MIDFIELD, R.angle);
+    expect(lean(angle)).toBeLessThan(-60);
     run(240);
-    expect(lean(rod(MIDFIELD, R.angle))).toBeCloseTo(-70, 0);
+    expect(rod(MIDFIELD, R.angle)).toBe(angle);
     expect(rod(ATTACK, R.angle)).toBe(0);
   });
 
@@ -407,8 +440,9 @@ describe('keyboard rod', () => {
   /** Top ball speed in m/s of a shot with the midfield, and the state after it. */
   const shot = (team: Team, ahead: number, windUp: boolean) => {
     const { s, tick, run } = setUp(team, (team === 0 ? 1 : -1) * (ahead - 75));
-    if (windUp) tick(down('KeyA'));
     run(200);
+    if (windUp) tick(down('KeyA'));
+    run(36);
     // Letting go of everything at once does not change the shot.
     tick(down('KeyD'), up('KeyA'), up('KeyD'));
     let top = 0;
