@@ -29,7 +29,7 @@ import {
 // all of them, so play on the ground does not depend on the arena. They differ in what a ball
 // meets that flies higher than the walls.
 
-export const ARENA_IDS = ['standard', 'backyard', 'mine', 'castle'] as const;
+export const ARENA_IDS = ['standard', 'backyard', 'mine', 'castle', 'factory'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 
 export interface Arena {
@@ -147,6 +147,14 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
       at(738, 798, s * 148, s * 208, 260, 200),
       at(606, 690, s * 344, s * 428, 124),
     ]),
+  ]),
+  /** Steel walls, and a brick hall with a toothed roof and two chimneys behind either goal. */
+  factory: onGround({ halfY: 380, halfX: 866, endHalfY: 252, endX: 635 }, (at) => [
+    at(FIELD_HALF_X, 866, -252, 252, 165, OVER_GOAL),
+    at(FIELD_HALF_X, 612, -252, 252, 174, 165),
+    at(707, 863, -252, 252, 200, 165),
+    at(775, 825, -197, -147, 300, 200),
+    at(793, 831, -123, -85, 250, 200),
   ]),
 };
 

@@ -104,7 +104,7 @@ one for the team colours, the ball and the arena of practice. For a game they ar
 lobby. A new game starts with your last choice, wherever you made it, and so does practice. A
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
 dice, any that no team has; the rules are in `src/net/look.ts`. The arena is the plain table,
-a backyard, a gold mine or a castle. In all of them the pitch, the walls and the goals are the same for a ball
+a backyard, a gold mine, a castle or a factory. In all of them the pitch, the walls and the goals are the same for a ball
 that stays low, and a ball that flies out lands on what stands there: `src/core/arena.ts` has the
 solid shapes, and `src/client/arenas` draws the scenery in its own colours. All other colours are set at the top of
 `src/client/palette.ts`, and so is the list of those that players can pick. The key list is in `src/client/keybinds.ts`.
