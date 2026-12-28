@@ -1,4 +1,4 @@
-import { createInput, createState, S, START_LAYOUT, step, TICK_RATE, tossBall } from '../core/index.ts';
+import { createInput, createState, S, START_LAYOUT, step, team_1, TICK_RATE, tossBall } from '../core/index.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import { mmPerCount } from './input/sensitivity.ts';
@@ -9,7 +9,7 @@ const TICK_MS = 1000 / TICK_RATE;
 const MAX_CATCH_UP_MS = 500;
 
 /**
- * Runs the simulation at its fixed rate against the wall clock. This is the only
+ * The table for practice, where the player has team 1. Runs the simulation at its fixed rate against the wall clock. This is the only
  * place where real time meets the simulation, and it only decides how many ticks
  * to run and which input events belong to each.
  */
@@ -24,7 +24,7 @@ export class Game {
 
   constructor(
     private readonly queue: InputQueue,
-    private readonly settings: Settings,
+    private readonly settings: Pick<Settings, 'mouseSensitivity'>,
     private readonly controls: RodControls,
   ) {}
 
@@ -72,7 +72,7 @@ export class Game {
     this.input.fill(0);
     this.controls.sample(
       {
-        team: this.settings.team,
+        team: team_1,
         mmPerCount: mmPerCount(this.settings.mouseSensitivity),
         state: this.state,
       },

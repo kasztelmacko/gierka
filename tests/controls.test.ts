@@ -5,12 +5,7 @@ import { PICK, RodControls, SHIFT, SLIDE_KEYS } from '../src/client/input/rod-co
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { KEY_GROUPS } from '../src/client/keybinds.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from '../src/client/palette.ts';
-import {
-  DEFAULT_TEAM_COLORS,
-  freeBallColor,
-  parseSettings,
-  writeSettings,
-} from '../src/client/settings.ts';
+import { parseSettings, writeSettings } from '../src/client/settings.ts';
 import {
   createInput,
   createState,
@@ -28,6 +23,7 @@ import {
   TICK_RATE,
   toMm,
 } from '../src/core/index.ts';
+import { DEFAULT_TEAM_COLORS, freeBallColor } from '../src/net/look.ts';
 
 const DEFENCE = 1;
 const MIDFIELD = 2;
@@ -296,15 +292,15 @@ describe('saved settings', () => {
       const settings = parseSettings(
         JSON.stringify({ scheme, team: 1, rowAcceleration: true, mouseDpi: 1600 }),
       );
+      expect(settings).not.toHaveProperty('team');
       expect(settings).not.toHaveProperty('scheme');
       expect(settings).not.toHaveProperty('rowAcceleration');
       expect(settings).not.toHaveProperty('graphics');
       expect(settings).not.toHaveProperty('mouseRaw');
       expect(settings).not.toHaveProperty('mouseDpi');
       expect(settings).toMatchObject({
-        team: 1,
         mouseSensitivity: 0.5,
-        colors: DEFAULT_TEAM_COLORS,
+        colors: [...DEFAULT_TEAM_COLORS],
       });
     }
   });
@@ -343,9 +339,9 @@ describe('saved settings', () => {
 
   test('go back to the default colors when the palette has changed, and keep the rest', () => {
     const free = COLOR_LIST.find(({ hex }) => hex !== first && hex !== second)!.hex;
-    const old = { colors: [second, first], ballColor: free, team: 1, ball: 'dice' };
+    const old = { colors: [second, first], ballColor: free, name: 'Ala', ball: 'dice' };
     for (const palette of [undefined, '#17181b']) {
-      expect(read({ ...old, palette })).toEqual({ ...parseSettings(null), team: 1, ball: 'dice' });
+      expect(read({ ...old, palette })).toEqual({ ...parseSettings(null), name: 'Ala', ball: 'dice' });
     }
     expect(read(old)).toMatchObject(old);
   });

@@ -4,8 +4,9 @@ import {
   START_LAYOUT, TEAM_RODS, TICK_RATE, type TickInput, toMm,
 } from '../core/index.ts';
 import { clearRows, type HandsInput, packStep, unpackStep } from '../net/hands.ts';
-import { type Mode, type Seat, SEATS } from '../net/seats.ts';
-import { ROOM_NAME, type RoomState } from '../net/state.ts';
+import { readLook, type TableLook } from '../net/look.ts';
+import { type Seat, seatAt, WHOLE } from '../net/seats.ts';
+import { ROOM_NAME, type RoomState, sizesOf } from '../net/state.ts';
 import { STEPS, World } from '../net/world.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
@@ -66,7 +67,7 @@ export class Online {
 
   constructor(
     private readonly queue: InputQueue,
-    private readonly settings: Pick<Settings, 'mouseSensitivity' | 'name'>,
+    private readonly settings: Settings,
     private readonly controls: RodControls,
     private readonly listener: Listener,
   ) {}
@@ -98,8 +99,8 @@ export class Online {
 
   get seat(): Seat | null {
     if (!this.visit) return null;
-    const { mode, members } = this.visit.room.state;
-    return SEATS[mode][members.get(this.visit.room.sessionId)?.seat ?? -1] ?? null;
+    const { state, sessionId } = this.visit.room;
+    return seatAt(state.members.get(sessionId)?.seat ?? -1, sizesOf(state));
   }
 
   /** The numbers of the server, which nobody can take back: for the score. */
@@ -119,7 +120,7 @@ export class Online {
       let room: TableRoom | null = null;
       // After a reload the seat is still there. If not, the player comes in like anyone else.
       if (pass) room = await client.reconnect<RoomState>(pass).catch(() => null);
-      if (!room && code === null) room = await client.create<RoomState>(ROOM_NAME, options);
+      if (!room && code === null) room = await client.create<RoomState>(ROOM_NAME, { ...options, look: readLook(this.settings) });
       if (!room) room = await client.joinById<RoomState>(code!, options);
       if (attempt !== this.attempt) {
         void room.leave();
@@ -144,7 +145,7 @@ export class Online {
       savePass(room);
       update();
       const callbacks = sdk.Callbacks.get(room);
-      for (const field of ['mode', 'host', 'playing', 'waiting'] as const) callbacks.listen(field, later(update), false);
+      for (const field of ['size1', 'size2', 'look', 'host', 'playing', 'waiting'] as const) callbacks.listen(field, later(update), false);
       callbacks.onAdd('members', (member) => {
         callbacks.onChange(member, later(update));
         later(update)();
@@ -212,8 +213,10 @@ export class Online {
     this.visit?.room.send(type, message);
   }
 
-  sit = (seat: number) => this.say('seat', seat);
-  choose = (mode: Mode) => this.say('mode', mode);
+  sit = (place: number) => this.say('seat', place);
+  swap = () => this.say('swap');
+  ready = (ready: boolean) => this.say('ready', ready);
+  decorate = (look: TableLook) => this.say('look', look);
   begin = () => this.say('start');
   end = () => this.say('stop');
   toss = () => this.say('toss');
@@ -256,7 +259,7 @@ export class Online {
       this.clock += STEP_MS;
       this.own.fill(0);
       if (active) this.useHands(seat);
-      packStep(this.own, seat ?? SEATS['1v1'][0], step, input.data);
+      packStep(this.own, seat ?? WHOLE[0], step, input.data);
     }
     input.send();
   }

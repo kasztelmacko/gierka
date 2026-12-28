@@ -1,6 +1,7 @@
-import { S, team_1, team_2, type Team } from '../core/index.ts';
-import { type Seat, SEATS } from '../net/seats.ts';
-import type { RoomState } from '../net/state.ts';
+import { S } from '../core/index.ts';
+import { colorOfBall, readLook, type TableLook } from '../net/look.ts';
+import { type Seat, WHOLE } from '../net/seats.ts';
+import { freePlace, type RoomState } from '../net/state.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
@@ -10,15 +11,8 @@ import { Lobby } from './lobby.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { Online } from './online.ts';
 import { TableScene } from './scene.ts';
-import { COLOR_LIST, LOOK } from './palette.ts';
-import {
-  BALL_LOOKS,
-  freeBallColor,
-  loadSettings,
-  readSensitivity,
-  saveSettings,
-  takenBallColors,
-} from './settings.ts';
+import { LOOK } from './palette.ts';
+import { loadSettings, readSensitivity, saveSettings } from './settings.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -46,11 +40,17 @@ const online: Online = new Online(queue, settings, controls, {
     lobby.trouble(trouble);
   },
 });
+/** The room this player is in, in its lobby or its match. */
+let room: RoomState | null = null;
 let inMatch = false;
 /** Whether a note about waiting is on the screen. */
 let waited = false;
 
-/** The game runs exactly while the settings are closed. */
+type Screen = 'start' | 'lobby' | 'settings' | 'play';
+let screen: Screen = 'start';
+/** Where Esc leads from the settings. */
+let behind: Exclude<Screen, 'settings'> = 'start';
+/** The game runs exactly while no menu is open. */
 let playing = false;
 /**
  * When the browser last let go of the mouse. It does so on Esc by itself, and some browsers
@@ -122,80 +122,8 @@ tabs.forEach((tab, i) => {
   });
 });
 
-/** A block that is one of several to choose from. */
-function blockChoice(host: string, text: string, choose: () => void) {
-  const label = document.createElement('label');
-  label.dataset.block = 'dark';
-  const input = document.createElement('input');
-  input.type = 'radio';
-  input.name = host;
-  input.addEventListener('change', choose);
-  const name = document.createElement('span');
-  name.textContent = text;
-  label.append(input, name);
-  byId(host).append(label);
-  return { label, input };
-}
-
-const ballChoices = BALL_LOOKS.map((look) => {
-  const { label, input } = blockChoice('choose-ball', look, () => {
-    settings.ball = look;
-    applyColors();
-    saveSettings(settings);
-  });
-  const preview = document.createElement('em');
-  preview.dataset.block = 'ball';
-  preview.dataset.look = look;
-  label.prepend(preview);
-  return { look, input, preview };
-});
-
-const swatches: { owner: Team | 'ball'; hex: string; input: HTMLInputElement }[] = [];
-
-/** Shows the colours and the ball in the menu and on the table. A taken colour is off for the others. */
-function applyColors(): void {
-  const { colors, ball } = settings;
-  settings.ballColor = freeBallColor('plain', settings.ballColor, colors);
-  settings.diceColor = freeBallColor('dice', settings.diceColor, colors);
-  const ballColor = ball === 'dice' ? settings.diceColor : settings.ballColor;
-  for (const { owner, hex, input } of swatches) {
-    input.checked = hex === (owner === 'ball' ? ballColor : colors[owner]);
-    const taken = owner === 'ball' ? takenBallColors(ball, colors) : colors;
-    input.disabled = !input.checked && taken.includes(hex);
-  }
-  for (const { look, input, preview } of ballChoices) {
-    input.checked = look === ball;
-    preview.dataset.color = look === 'dice' ? settings.diceColor : settings.ballColor;
-  }
-  byId('ball-color').hidden = ball !== 'plain' && ball !== 'dice';
-  byId('ball-color-name').textContent = ball === 'dice' ? 'Dice' : 'Ball';
-  scene.setTeamColors(colors);
-  scene.setBall(ball, ballColor);
-}
-
-function addSwatches(owner: Team | 'ball', host: string): void {
-  for (const { name, hex } of COLOR_LIST) {
-    const input = document.createElement('input');
-    input.type = 'radio';
-    input.name = host;
-    input.title = name;
-    input.setAttribute('aria-label', name);
-    input.dataset.block = hex;
-    input.addEventListener('change', () => {
-      if (owner !== 'ball') settings.colors[owner] = hex;
-      else if (settings.ball === 'dice') settings.diceColor = hex;
-      else settings.ballColor = hex;
-      applyColors();
-      saveSettings(settings);
-    });
-    swatches.push({ owner, hex, input });
-    byId(host).append(input);
-  }
-}
-
-addSwatches(team_1, 'colors-team-1');
-addSwatches(team_2, 'colors-team-2');
-addSwatches('ball', 'colors-ball');
+/** The look of the room, or that of practice. */
+const currentLook = (): TableLook => (room ? readLook(JSON.parse(room.look)) : settings);
 
 sensitivitySlider.addEventListener('input', () => {
   settings.mouseSensitivity = readSensitivity(sensitivitySlider.valueAsNumber);
@@ -203,24 +131,24 @@ sensitivitySlider.addEventListener('input', () => {
   refreshSensitivity();
 });
 
-const teamChoices = ([team_1, team_2] as const).map((team) => {
-  const { input } = blockChoice('choose-team', team === team_1 ? 'team 1' : 'team 2', () => {
-    settings.team = team;
-    practice.reset();
-    refresh();
-  });
-  return { team, input };
-});
-
 function refresh(): void {
   refreshSensitivity();
-  applyColors();
-  for (const { team, input } of teamChoices) input.checked = settings.team === team;
-  byId('own-team').hidden = inMatch;
+  const look = currentLook();
+  scene.setTeamColors(look.colors);
+  scene.setBall(look.ball, colorOfBall(look.ball, look));
   const seat = currentSeat();
   scene.setSeat(seat);
   controls.setSlots(seat.slots);
-  saveSettings(settings);
+  refreshExits();
+}
+
+/** The buttons under the settings, which depend on where the player came from. */
+function refreshExits(): void {
+  byId('take-place').hidden = !(watching() && room!.waiting);
+  byId('end-match').hidden = !(inMatch && room!.host === online.id);
+  byId('exit').querySelector('span')!.textContent = inMatch ? 'leave game' : room ? 'lobby' : 'start menu';
+  const back = { start: 'the start menu', lobby: 'the lobby', play: inMatch ? 'the game' : 'practice' }[behind];
+  byId('esc-note').textContent = `Esc goes back to ${back}.`;
 }
 
 let toastTimer = 0;
@@ -261,10 +189,19 @@ function tryCapture(): void {
   if (!escapeDown && !mouseCaptured()) captureMouse().catch(() => {});
 }
 
-function closeSettings(): void {
+function show(next: Screen): void {
+  if (next === 'settings' && screen !== 'settings') behind = screen;
+  screen = next;
+  byId('menu').hidden = next === 'play';
+  for (const name of ['start', 'lobby', 'settings'] as const) byId(`screen-${name}`).hidden = name !== next;
+  refresh();
+}
+
+/** Closes the menu. The game runs from here on. */
+function play(): void {
   if (playing) return;
   playing = true;
-  byId('menu').hidden = true;
+  show('play');
   document.body.classList.add('playing');
   (document.activeElement as HTMLElement | null)?.blur();
   if (inMatch) online.start();
@@ -272,25 +209,34 @@ function closeSettings(): void {
   tryCapture();
 }
 
-function openSettings(): void {
+/** Opens a menu, and stops the game if it was running. */
+function openMenu(next: Exclude<Screen, 'play'>): void {
+  show(next);
   if (!playing) return;
   playing = false;
-  byId('menu').hidden = false;
   document.body.classList.remove('playing');
   if (inMatch) online.pause();
   else practice.pause();
-  refresh();
   if (mouseCaptured()) document.exitPointerLock();
+  // A note about the mouse is of no use in a menu.
+  if (!waited) hideToast();
+}
+
+/** Esc opens the settings from anywhere, and leads back from there. */
+function toggleSettings(): void {
+  if (screen !== 'settings') openMenu('settings');
+  else if (behind === 'play') play();
+  else openMenu(behind);
 }
 
 document.addEventListener('pointerlockchange', () => {
   if (mouseCaptured()) {
-    // The settings may have opened again before the browser answered.
+    // A menu may have opened again before the browser answered.
     if (!playing) document.exitPointerLock();
     if (!waited) hideToast();
   } else if (playing) {
     releasedAt = performance.now();
-    openSettings();
+    openMenu('settings');
   }
 });
 
@@ -312,8 +258,7 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     if (event.repeat) return;
     escapeDown = true;
-    if (playing) openSettings();
-    else if (event.timeStamp - releasedAt > SAME_PRESS_MS) closeSettings();
+    if (playing || event.timeStamp - releasedAt > SAME_PRESS_MS) toggleSettings();
     return;
   }
   if (!playing || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -340,7 +285,7 @@ document.addEventListener('keyup', (event) => {
 });
 window.addEventListener('blur', () => {
   escapeDown = false;
-  openSettings();
+  if (playing) openMenu('settings');
 });
 
 /** Goals plus the pause of the last frame, to notice a ball that left play without a goal. */
@@ -359,13 +304,15 @@ const watching = () => inMatch && online.seat === null;
 
 /** Whose rows this player has and sees the table from. Watchers stand with team 1. */
 function currentSeat(): Seat {
-  if (inMatch) return online.seat ?? SEATS['1v1'][0];
-  return SEATS['1v1'][settings.team];
+  return (inMatch && online.seat) || WHOLE[0];
 }
 
-/** Goes from practice to the match and back, as the room says. */
-function followRoom(room: RoomState | null): void {
+/** Goes to the lobby, the match or the start menu, as the room says. */
+function followRoom(next: RoomState | null): void {
   const { code, id } = online;
+  const arrived = next !== null && room === null;
+  const left = next === null && room !== null;
+  room = next;
   lobby.show(room && { code: code!, you: id!, state: room });
   if (room) history.replaceState(null, '', Online.link(code!));
 
@@ -374,20 +321,19 @@ function followRoom(room: RoomState | null): void {
     inMatch = true;
     lastGoals = 0;
     if (playing) online.start();
-    else closeSettings();
+    else play();
     // The browser gives the mouse away only after a click, which guests may not have made yet.
     window.setTimeout(() => {
       if (playing && inMatch && !mouseCaptured()) toast('Click to take the mouse', true);
     }, 500);
-  } else if (!room?.playing && inMatch) {
-    inMatch = false;
-    online.pause();
+  } else if (!room?.playing && (inMatch || arrived || left)) {
+    // Still as part of the match, if there was one, so that it lets go of the rows.
+    openMenu(room ? 'lobby' : 'start');
     hideToast();
-    if (playing) openSettings();
-    openTab(byId<HTMLButtonElement>('tab-online'));
+    inMatch = false;
   }
   const waiting = inMatch && room!.waiting;
-  if (waiting) toast('Waiting for a player', true);
+  if (waiting) toast(watching() ? 'Waiting for a player. Press Esc to take the place' : 'Waiting for a player', true);
   else if (inMatch && waited) hideToast();
   waited = waiting;
   refresh();
@@ -396,26 +342,52 @@ function followRoom(room: RoomState | null): void {
 const forgetRoom = () => history.replaceState(null, '', location.pathname);
 
 function enterRoom(code: string | null): void {
-  lobby.say(code === null ? 'Opening a room...' : 'Joining the room...');
+  lobby.say(code === null ? 'Opening the lobby...' : 'Joining the lobby...');
   void online.enter(code);
 }
 
-const lobby = new Lobby(settings.name, {
+function leaveRoom(): void {
+  online.leave();
+  followRoom(null);
+  forgetRoom();
+}
+
+const lobby: Lobby = new Lobby(settings.name, {
   create: () => enterRoom(null),
-  leave() {
-    online.leave();
-    followRoom(null);
-    forgetRoom();
-  },
+  leave: leaveRoom,
   sit: online.sit,
-  choose: online.choose,
+  swap: online.swap,
+  ready: online.ready,
   begin: online.begin,
-  end: online.end,
+  decorate(look) {
+    // The next room of this player, and practice, look the same.
+    Object.assign(settings, look);
+    saveSettings(settings);
+    online.decorate(look);
+  },
   rename(name) {
     settings.name = name.trim();
     saveSettings(settings);
     online.rename();
   },
+});
+
+byId('practice').addEventListener('click', () => {
+  // A room that is still opening would interrupt.
+  online.leave();
+  lobby.say('');
+  play();
+});
+byId('open-settings').addEventListener('click', () => openMenu('settings'));
+byId('end-match').addEventListener('click', online.end);
+byId('take-place').addEventListener('click', () => {
+  const place = room && freePlace(room);
+  if (place !== null) online.sit(place);
+  play();
+});
+byId('exit').addEventListener('click', () => {
+  if (inMatch) leaveRoom();
+  else openMenu(room ? 'lobby' : 'start');
 });
 
 function frame(): void {
@@ -439,11 +411,8 @@ function frame(): void {
 
 refresh();
 const invited = Online.invited();
-if (invited) {
-  openTab(byId<HTMLButtonElement>('tab-online'));
-  enterRoom(invited);
-}
-const blocks = ['tab-blocks', 'panel-blocks'].map(
+if (invited) enterRoom(invited);
+const blocks = ['start-blocks', 'lobby-blocks', 'tab-blocks', 'panel-blocks', 'exit-blocks'].map(
   (id) => new MenuBlocks(byId<HTMLCanvasElement>(id)),
 );
 requestAnimationFrame(frame);

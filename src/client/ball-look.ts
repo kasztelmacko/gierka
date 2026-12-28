@@ -1,6 +1,6 @@
 import * as THREE from 'three';
+import type { BallLook } from '../net/look.ts';
 import { LOOK } from './palette.ts';
-import type { BallLook } from './settings.ts';
 
 // The ball is a cube blown up to a sphere, so a design is one square that is drawn on all six sides.
 

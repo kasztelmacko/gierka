@@ -14,21 +14,100 @@
 
     <div id="menu">
       <div class="veil"></div>
-      <main>
-        <div class="sheet">
-          <div class="tabs" role="tablist" aria-label="Settings">
+      <main id="screen-start">
+        <div class="board start">
+          <canvas id="start-blocks"></canvas>
+          <h2>your name</h2>
+          <label class="field" data-block="light"><input class="player-name" type="text" maxlength="12" placeholder="Player" autocomplete="off" spellcheck="false" aria-label="Your name" /></label>
+          <button type="button" id="create-game" data-block="second"><span>create game</span></button>
+          <button type="button" id="practice" data-block="dark"><span>practice</span></button>
+          <button type="button" id="open-settings" data-block="dark"><span>settings</span></button>
+          <p id="start-status" role="status"></p>
+        </div>
+      </main>
+
+      <main id="screen-lobby" hidden>
+        <div class="board lobby">
+          <canvas id="lobby-blocks"></canvas>
+          <div class="top">
+            <div>
+              <h2>your name</h2>
+              <label class="field" data-block="light"><input class="player-name" type="text" maxlength="12" placeholder="Player" autocomplete="off" spellcheck="false" aria-label="Your name" /></label>
+            </div>
+            <div class="fill">
+              <h2>link for your friends</h2>
+              <div class="row">
+                <div class="link" id="room-link" data-block="light"></div>
+                <i data-block="stick"></i>
+                <button type="button" class="mark" id="copy-link" data-block="dark"><span>copy</span></button>
+              </div>
+            </div>
+          </div>
+          <div class="teams">
+          <div class="team">
+            <div class="row">
+              <b data-block="light">Team 1</b>
+              <i data-block="stick"></i>
+              <div class="fill" data-block="dark" id="size-1"></div>
+              <button type="button" class="fill" id="swap-1" data-block="dark"><span>swap rows</span></button>
+            </div>
+            <div class="swatches" id="colors-team-1" role="radiogroup" aria-label="Team 1 color"></div>
+            <div class="row">
+              <button type="button" class="fill" id="place-0" data-block="dark"><span></span></button>
+              <i data-block="stick" id="ready-stick-0"></i>
+              <div class="mark" data-block="dark" id="ready-0"></div>
+            </div>
+            <div class="row">
+              <button type="button" class="fill" id="place-1" data-block="dark"><span></span></button>
+              <i data-block="stick" id="ready-stick-1"></i>
+              <div class="mark" data-block="dark" id="ready-1"></div>
+            </div>
+          </div>
+          <div class="team">
+            <div class="row">
+              <b data-block="light">Team 2</b>
+              <i data-block="stick"></i>
+              <div class="fill" data-block="dark" id="size-2"></div>
+              <button type="button" class="fill" id="swap-2" data-block="dark"><span>swap rows</span></button>
+            </div>
+            <div class="swatches" id="colors-team-2" role="radiogroup" aria-label="Team 2 color"></div>
+            <div class="row">
+              <button type="button" class="fill" id="place-2" data-block="dark"><span></span></button>
+              <i data-block="stick" id="ready-stick-2"></i>
+              <div class="mark" data-block="dark" id="ready-2"></div>
+            </div>
+            <div class="row">
+              <button type="button" class="fill" id="place-3" data-block="dark"><span></span></button>
+              <i data-block="stick" id="ready-stick-3"></i>
+              <div class="mark" data-block="dark" id="ready-3"></div>
+            </div>
+          </div>
+          </div>
+          <h2>ball</h2>
+          <div class="ball">
+            <div class="choices" id="choose-ball" role="radiogroup" aria-label="Ball"></div>
+            <div class="swatches" id="colors-ball" role="radiogroup" aria-label="Ball color"></div>
+          </div>
+          <div class="actions">
+            <button type="button" id="be-ready" data-block="dark"><span></span></button>
+            <button type="button" class="fill" id="start-game" data-block="second"><span></span></button>
+            <button type="button" id="leave-lobby" data-block="dark"><span>leave lobby</span></button>
+          </div>
+          <p id="lobby-status" role="status"></p>
+        </div>
+      </main>
+
+      <main id="screen-settings" hidden>
+        <div>
+          <div class="board tabs" role="tablist" aria-label="Settings">
             <canvas id="tab-blocks"></canvas>
             <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" data-block="dark"><span>keybinds</span></button>
             <i data-block="stick"></i>
             <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
-            <i data-block="stick"></i>
-            <button type="button" role="tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1" data-block="dark"><span>other</span></button>
-            <i data-block="stick"></i>
-            <button type="button" role="tab" id="tab-online" aria-controls="panel-online" aria-selected="false" tabindex="-1" data-block="dark"><span>online</span></button>
           </div>
 
           <div class="scroller">
-            <div class="panels">
+            <div class="board panels">
               <canvas id="panel-blocks"></canvas>
               <div class="panel" role="tabpanel" id="panel-keys" aria-labelledby="tab-keys"></div>
 
@@ -45,74 +124,16 @@
                 </div>
                 <p>Lower is more precise, higher is faster. The hardest shot is the same at any setting.</p>
               </div>
-
-              <div class="panel" role="tabpanel" id="panel-other" aria-labelledby="tab-other" hidden>
-                <div id="own-team">
-                  <h2>your team</h2>
-                  <div class="choices" id="choose-team" role="radiogroup" aria-label="Your team"></div>
-                </div>
-                <h2>team colors</h2>
-                <div class="row">
-                  <b data-block="light">Team 1</b>
-                  <i data-block="stick"></i>
-                  <div class="swatches" id="colors-team-1" role="radiogroup" aria-label="Team 1 color"></div>
-                </div>
-                <div class="row">
-                  <b data-block="light">Team 2</b>
-                  <i data-block="stick"></i>
-                  <div class="swatches" id="colors-team-2" role="radiogroup" aria-label="Team 2 color"></div>
-                </div>
-                <h2>ball</h2>
-                <div class="choices" id="choose-ball" role="radiogroup" aria-label="Ball"></div>
-                <div class="row" id="ball-color">
-                  <b data-block="light" id="ball-color-name">Ball</b>
-                  <i data-block="stick"></i>
-                  <div class="swatches" id="colors-ball" role="radiogroup" aria-label="Ball color"></div>
-                </div>
-              </div>
-
-              <div class="panel" role="tabpanel" id="panel-online" aria-labelledby="tab-online" hidden>
-                <h2>your name</h2>
-                <label class="field" data-block="light"><input id="player-name" type="text" maxlength="12" placeholder="Player" autocomplete="off" spellcheck="false" aria-label="Your name" /></label>
-                <div id="outside-room">
-                  <h2>play with friends</h2>
-                  <button type="button" class="wide" id="create-room" data-block="dark"><span>create a room</span></button>
-                </div>
-                <div id="inside-room">
-                  <h2>link for your friends</h2>
-                  <div class="row">
-                    <div class="link" id="room-link" data-block="light"></div>
-                    <i data-block="stick"></i>
-                    <button type="button" class="small" id="copy-link" data-block="dark"><span>copy</span></button>
-                  </div>
-                  <p id="local-link">This link starts with localhost, so it only works on this computer.</p>
-                  <h2>players</h2>
-                  <div class="choices" role="radiogroup" aria-label="Players">
-                    <label data-block="dark"><input type="radio" name="mode" id="mode-1v1" /><span>1v1</span></label>
-                    <label data-block="dark"><input type="radio" name="mode" id="mode-2v2" /><span>2v2</span></label>
-                  </div>
-                  <h2>your place</h2>
-                  <div class="row seats">
-                    <b data-block="light">Team 1</b>
-                    <i data-block="stick"></i>
-                    <button type="button" id="seat-0" data-block="dark"><span></span></button>
-                    <button type="button" id="seat-1" data-block="dark"><span></span></button>
-                  </div>
-                  <div class="row seats">
-                    <b data-block="light">Team 2</b>
-                    <i data-block="stick"></i>
-                    <button type="button" id="seat-2" data-block="dark"><span></span></button>
-                    <button type="button" id="seat-3" data-block="dark"><span></span></button>
-                  </div>
-                  <div class="row actions">
-                    <button type="button" class="wide" id="start-match" data-block="second"><span></span></button>
-                    <button type="button" class="wide" id="leave-room" data-block="dark"><span>leave room</span></button>
-                  </div>
-                </div>
-                <p id="online-status" role="status"></p>
-              </div>
             </div>
           </div>
+
+          <div class="board exits">
+            <canvas id="exit-blocks"></canvas>
+            <button type="button" class="fill" id="take-place" data-block="second"><span>take the free place</span></button>
+            <button type="button" class="fill" id="end-match" data-block="second"><span>back to lobby (everyone)</span></button>
+            <button type="button" class="fill" id="exit" data-block="dark"><span></span></button>
+          </div>
+          <p id="esc-note"></p>
         </div>
       </main>
     </div>

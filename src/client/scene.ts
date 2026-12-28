@@ -57,11 +57,11 @@ import {
   TURN,
 } from '../core/index.ts';
 import { FOOT_PROFILE } from '../core/collision.ts';
-import { type Seat, SEATS } from '../net/seats.ts';
+import { type BallLook, DEFAULT_TEAM_COLORS } from '../net/look.ts';
+import { type Seat, WHOLE } from '../net/seats.ts';
 import type { HeldRod } from './input/rod-controls.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
 import { LOOK, mix, NEON } from './palette.ts';
-import { type BallLook, DEFAULT_TEAM_COLORS } from './settings.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.
@@ -392,7 +392,7 @@ export class TableScene {
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1.9);
   private team: Team = team_1;
   /** The rows that this player can pick. */
-  private slots: readonly number[] = SEATS['1v1'][0].slots;
+  private slots: readonly number[] = WHOLE[0].slots;
   private colors = DEFAULT_TEAM_COLORS;
 
   constructor(canvas: HTMLCanvasElement) {

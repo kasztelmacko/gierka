@@ -1,8 +1,9 @@
 import { type Client, Room } from 'colyseus';
-import { createInput } from '../core/index.ts';
+import { createInput, team_1, team_2 } from '../core/index.ts';
 import { HandsInput } from '../net/hands.ts';
-import { type Mode, NAME_LENGTH, type Seat, SEATS } from '../net/seats.ts';
-import { Member, RoomState } from '../net/state.ts';
+import { readLook } from '../net/look.ts';
+import { inPlay, NAME_LENGTH, otherPlace, PLACES, seatAt, type Sizes, teamAt } from '../net/seats.ts';
+import { canStart, freePlace, Member, RoomState, seatedIn, sizesOf } from '../net/state.ts';
 import { NET_RATE, STEPS, World } from '../net/world.ts';
 import { Hearing } from './hearing.ts';
 
@@ -43,36 +44,53 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       member.name = '';
       member.name = cleanName(name) || this.usualName();
     },
-    seat: (client: Client, seat: unknown) => {
+    seat: (client: Client, place: unknown) => {
       const member = this.member(client);
       // In a match, only someone who watches may step in for a player who left.
       if (this.state.playing && member.seat >= 0) return;
-      if (!Number.isInteger(seat) || !this.seats[seat as number]) return;
-      const there = this.inSeat(seat as number);
+      if (!this.places.includes(place as number) || place === member.seat) return;
+      const there = this.inSeat(place as number);
       if (there?.here) return;
       // Whoever is away has to come back in time.
       if (there) there.seat = -1;
-      member.seat = seat as number;
-      this.checkWaiting();
+      member.seat = place as number;
+      member.ready = false;
+      this.checkTeams();
     },
-    mode: (client: Client, mode: unknown) => {
-      if (!this.isHost(client) || this.state.playing) return;
-      if (mode === '1v1' || mode === '2v2') this.changeMode(mode);
+    swap: (client: Client) => {
+      const member = this.member(client);
+      if (this.state.playing || member.seat < 0) return;
+      const mate = this.inSeat(otherPlace(member.seat));
+      if (!mate) return;
+      [member.seat, mate.seat] = [mate.seat, member.seat];
+      member.ready = mate.ready = false;
+    },
+    ready: (client: Client, ready: unknown) => {
+      const member = this.member(client);
+      if (!this.state.playing && member.seat >= 0) member.ready = ready === true;
+    },
+    look: (client: Client, look: unknown) => {
+      if (this.isHost(client) && !this.state.playing) this.state.look = JSON.stringify(readLook(look));
     },
     start: (client: Client) => {
-      if (!this.isHost(client) || this.state.playing || this.freeSeat() >= 0) return;
+      if (!this.isHost(client) || this.state.playing || !canStart(this.state)) return;
+      // Whoever plays alone gets the first place of the team, the only one the match has there.
+      for (const member of seatedIn(this.state)) {
+        if (!this.inSeat(otherPlace(member.seat))) member.seat -= member.seat % 2;
+      }
       this.world = new World();
       this.world.seed = randomSeed();
       // Nobody has an advantage from the first ball.
       this.world.toss(randomSeed());
       this.world.write(this.state.world);
       this.state.playing = true;
-      this.checkWaiting();
+      this.checkTeams();
     },
     stop: (client: Client) => {
       if (!this.isHost(client)) return;
       this.state.playing = false;
-      this.checkWaiting();
+      for (const member of this.members) member.ready = false;
+      this.checkTeams();
     },
     toss: (client: Client) => {
       const { name, seat } = this.member(client);
@@ -82,8 +100,9 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     },
   };
 
-  override onCreate(): void {
+  override onCreate(options?: { look?: unknown }): void {
     this.roomId = createCode();
+    this.state.look = JSON.stringify(readLook(options?.look));
     // Only those with the link come in.
     void this.setPrivate();
     this.setFixedTimestep(({ tick }) => {
@@ -97,37 +116,44 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
   override onJoin(client: Client, options?: { name?: unknown }): void {
     const member = new Member();
     member.name = cleanName(options?.name) || this.usualName();
-    member.seat = this.freeSeat();
+    member.seat = this.freePlace();
     this.state.members.set(client.sessionId, member);
     this.hearing.set(client.sessionId, new Hearing());
     this.state.host ||= client.sessionId;
-    this.checkWaiting();
+    this.checkTeams();
   }
 
   override onDrop(client: Client): void {
-    this.member(client).here = false;
-    this.checkWaiting();
+    const member = this.member(client);
+    member.here = false;
+    member.ready = false;
+    this.checkTeams();
     void this.allowReconnection(client, KEEP_SEAT_S);
   }
 
   override onReconnect(client: Client): void {
     this.member(client).here = true;
-    this.checkWaiting();
+    this.checkTeams();
   }
 
   override onLeave(client: Client): void {
     this.state.members.delete(client.sessionId);
     this.hearing.delete(client.sessionId);
     if (this.state.host === client.sessionId) this.state.host = [...this.state.members.keys()][0] ?? '';
-    this.checkWaiting();
+    this.checkTeams();
   }
 
   private get running(): boolean {
     return this.state.playing && !this.state.waiting;
   }
 
-  private get seats(): readonly Seat[] {
-    return SEATS[this.state.mode];
+  private get sizes(): Sizes {
+    return sizesOf(this.state);
+  }
+
+  /** The places to sit at. A match only has those it started with. */
+  private get places(): readonly number[] {
+    return this.state.playing ? PLACES.filter((place) => inPlay(place, this.sizes)) : PLACES;
   }
 
   private get members(): Member[] {
@@ -146,9 +172,11 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     return this.members.find((member) => member.seat === seat);
   }
 
-  /** The first seat that nobody has, or -1. */
-  private freeSeat(): number {
-    return this.seats.findIndex((_, seat) => !this.inSeat(seat));
+  /** The first place that nobody has, in the smaller team if there is one, or -1. */
+  private freePlace(): number {
+    const [one, two] = this.sizes;
+    const free = this.places.filter((place) => !this.inSeat(place));
+    return free.find((place) => teamAt(place) === (two < one ? team_2 : team_1)) ?? free[0] ?? -1;
   }
 
   /** "Player 1", or the next one that nobody has. */
@@ -158,22 +186,15 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     }
   }
 
-  private checkWaiting(): void {
-    const { playing } = this.state;
-    this.state.waiting = playing && this.seats.some((_, seat) => !this.inSeat(seat)?.here);
-  }
-
-  /** Players keep their team if they can. */
-  private changeMode(mode: Mode): void {
-    if (mode === this.state.mode) return;
-    const { members } = this;
-    const teams = members.map(({ seat }) => this.seats[seat]?.team);
-    this.state.mode = mode;
-    for (const member of members) member.seat = -1;
-    members.forEach((member, i) => {
-      member.seat = this.seats.findIndex(({ team }, seat) => team === teams[i] && !this.inSeat(seat));
-    });
-    for (const member of members) if (member.seat < 0) member.seat = this.freeSeat();
+  /** Counts the teams in the lobby, and in a match looks whether everyone is there. */
+  private checkTeams(): void {
+    const { state } = this;
+    if (!state.playing) {
+      const teams = seatedIn(state).map(({ seat }) => teamAt(seat));
+      state.size1 = teams.filter((team) => team === team_1).length;
+      state.size2 = teams.length - state.size1;
+    }
+    state.waiting = state.playing && freePlace(state) !== null;
   }
 
   /** One tick, from one message of each player. */
@@ -181,7 +202,7 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     const { running } = this;
     for (const [id, member] of this.state.members) {
       const inputs = this.inputs.get(id);
-      const seat = this.seats[member.seat];
+      const seat = seatAt(member.seat, this.sizes);
       if (!running || !seat) {
         // What the hands do meanwhile does not count.
         inputs.drain();

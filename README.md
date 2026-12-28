@@ -1,7 +1,7 @@
 # Table football
 
 A competitive table football game for the browser, for practice alone or for matches with
-friends, 1v1 or 2v2.
+friends, 1v1, 1v2 or 2v2.
 
 ## Run it
 
@@ -44,7 +44,7 @@ hands. No mouse button is needed.
 | Shift + `W` / `S` | Slide it slowly, for small adjustments |
 | `R` | Throw the ball into the middle |
 | `T` | Put the ball back at the start |
-| Esc | Open or close the settings. The game runs while they are closed |
+| Esc | Open or close the settings. Practice runs while they are closed |
 
 The keyboard rod keeps the angle the mouse left it at. A slide starts at 0.25 m/s and
 reaches 1.2 m/s after 0.2 s. With Shift it stays at 0.1 m/s. The numbers are in
@@ -91,10 +91,12 @@ random number, so the same number gives the same toss.
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.
 
-The settings have three tabs: every key, the mouse sensitivity from 0 to 1, and one for your
-team, the team colours and the ball. A plain ball, or the blocks on the dice, can have any
-colour that no team has. All colours are set at the top of `src/client/palette.ts`, and so is
-the list of those that players can pick. The key list is in `src/client/keybinds.ts`.
+The page opens with a start menu: create a game, practise alone with team 1, or open the settings.
+The settings have two tabs, every key and the mouse sensitivity from 0 to 1. The team colours and
+the ball are picked in the lobby of a game, and practice looks like the last game you created. A
+plain ball, or the blocks on the dice, can have any colour that no team has; the rules are in
+`src/net/look.ts`. All colours are set at the top of `src/client/palette.ts`, and so is the list of
+those that players can pick. The key list is in `src/client/keybinds.ts`.
 `src/client/menu-blocks.ts` draws a 3D block behind each menu element. The font, Jersey 25,
 comes from Google Fonts, so without a connection the menu falls back to a system font.
 
@@ -103,14 +105,18 @@ physics. Every 0.25 more doubles it.
 
 ## Play with friends
 
-The online tab of the settings creates a room with a link. Whoever opens the link joins. In 1v1
-each player has all four rows. In 2v2 one player of a team has rows 1 and 2 and sees the table from
-above them, the other has rows 3 and 4. Everyone picks a free place in the lobby. The host, who has
-been in the room longest, picks 1v1 or 2v2 and starts and ends the match.
+"Create game" opens a lobby with a link, and whoever opens the link lands in it. Everyone takes a
+free place in one of the two teams, and the teams decide what is played: 1v1, 1v2 or 2v2. A player
+who is alone in a team has all four rows. With two, one has rows 1 and 2 and sees the table from
+above them, the other has rows 3 and 4, and they can swap. Up to four more people can watch.
+
+Everyone marks themselves ready, and again after changing places. The host, who has been there
+longest, picks the colours and the ball for everyone. Once all players are ready, the host starts the
+game. In the settings, the host can take everyone back to the lobby, and anyone can leave the game.
 
 A match starts with a toss. It goes on while a player has the settings open, and waits while one is
 missing. A broken connection repairs itself, and loading the page again leads back into the match.
-The place is kept for 30 seconds, but someone who watches may take it at once. `R` throws the ball
+The place is kept for 30 seconds, but someone who watches may take it at once, from the settings. `R` throws the ball
 in for everyone, `T` works only in practice.
 
 Only the rows you can pick are numbered, with one colour for your main row and one for your second.

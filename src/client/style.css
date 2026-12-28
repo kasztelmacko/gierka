@@ -4,6 +4,7 @@
   /* Height of a menu block. The rest of the menu is sized from it. */
   --block: clamp(38px, 5.4vh, 64px);
   --sheet: min(var(--block) * 15.8, 100vw - 48px);
+  --lobby: min(var(--block) * 20.4, 100vw - 48px);
   font-family: 'Jersey 25', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--main-light);
 }
@@ -63,13 +64,14 @@ main {
 }
 
 .veil {
-  background: color-mix(in srgb, var(--main-dark) 55%, transparent);
+  background: color-mix(in srgb, var(--main-dark) 76%, transparent);
   backdrop-filter: blur(6px);
 }
 
 main {
   display: grid;
   place-items: center;
+  overflow: hidden auto;
   font-size: calc(var(--block) * 0.42);
 }
 
@@ -127,8 +129,7 @@ label:has(:focus-visible),
   border-radius: 4px;
 }
 
-.tabs,
-.panels {
+.board {
   position: relative;
   z-index: 0;
   width: var(--sheet);
@@ -147,7 +148,7 @@ label:has(:focus-visible),
 /* As high in every tab, so the tabs stay in place when another one opens. */
 .scroller {
   width: calc(var(--sheet) + 48px);
-  height: min(var(--block) * 13.5, 100vh - var(--block) - 64px);
+  height: min(var(--block) * 11.5, 100vh - var(--block) * 4 - 64px);
   margin-top: calc(var(--block) * 0.35);
   overflow: hidden auto;
   scrollbar-gutter: stable both-edges;
@@ -266,20 +267,19 @@ p {
 
 #choose-ball {
   gap: calc(var(--block) * 0.3);
-  margin-bottom: calc(var(--block) * 0.42);
 }
 
 #choose-ball label {
-  flex: 1;
+  width: calc(var(--block) * 2.3);
   align-content: center;
-  gap: calc(var(--block) * 0.2);
+  gap: calc(var(--block) * 0.16);
   height: auto;
   aspect-ratio: 1;
 }
 
 em[data-block] {
-  width: calc(var(--block) * 1.2);
-  height: calc(var(--block) * 1.2);
+  width: var(--block);
+  height: var(--block);
 }
 
 .choices input {
@@ -288,22 +288,23 @@ em[data-block] {
   pointer-events: none;
 }
 
-.choices label:has(:disabled),
-button:disabled {
+button[data-block]:disabled {
   cursor: default;
+  color: var(--main-text);
 }
 
-.wide {
-  width: calc(var(--block) * 5);
+.fill {
+  flex: 1;
+  min-width: 0;
 }
 
-.small {
+.mark {
   flex: none;
   width: calc(var(--block) * 2.4);
 }
 
 .field {
-  width: calc(var(--block) * 5);
+  width: calc(var(--block) * 4.6);
 }
 
 .field input {
@@ -327,35 +328,127 @@ button:disabled {
   user-select: text;
 }
 
-.seats button {
+.start {
+  display: grid;
+  gap: calc(var(--block) * 0.6);
+  width: calc(var(--block) * 7.9);
+}
+
+.start h2 {
+  margin: 0 0 calc(var(--block) * -0.4);
+}
+
+.start p {
+  min-height: 1.2em;
+  margin: 0;
+  text-align: center;
+}
+
+.start .field {
+  width: auto;
+}
+
+.start button {
+  height: calc(var(--block) * 1.25);
+  font-size: 1.2em;
+}
+
+#create-game {
+  height: calc(var(--block) * 1.75);
+  font-size: 1.8em;
+}
+
+.lobby {
+  width: var(--lobby);
+  padding: calc(var(--block) * 0.4) 0;
+}
+
+.lobby h2 {
+  margin-top: 0;
+}
+
+.top,
+.teams {
+  display: flex;
+  gap: calc(var(--block) * 0.8);
+}
+
+.teams {
+  margin: calc(var(--block) * 0.6) 0 calc(var(--block) * 0.7);
+}
+
+.team {
+  display: grid;
   flex: 1;
+  gap: calc(var(--block) * 0.45);
 }
 
-.seats button + button {
-  margin-left: calc(var(--block) * 0.4);
+.lobby .row {
+  margin: 0;
 }
 
-.seats .free {
+/* Free, or taken by someone else. */
+button.free {
   color: var(--main-second);
 }
 
-.actions {
-  gap: calc(var(--block) * 0.4);
-  margin-top: calc(var(--block) * 0.6);
+button[aria-disabled='true'] {
+  pointer-events: none;
 }
 
 .swatches {
   display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--block) * 0.3);
+  justify-content: space-between;
 }
 
 .swatches input {
   appearance: none;
-  width: var(--block);
+  width: calc(var(--block) * 0.82);
+  height: calc(var(--block) * 0.82);
   cursor: pointer;
 }
 
 .swatches input:disabled {
   cursor: not-allowed;
+}
+
+.ball {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#colors-ball {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: calc(var(--block) * 0.45) calc(var(--block) * 0.32);
+}
+
+.actions {
+  display: flex;
+  gap: calc(var(--block) * 0.5);
+  margin-top: calc(var(--block) * 0.75);
+}
+
+.actions button {
+  height: calc(var(--block) * 1.25);
+  font-size: 1.2em;
+}
+
+.actions button:not(.fill) {
+  width: calc(var(--block) * 4.6);
+}
+
+.lobby p {
+  min-height: 2.4em;
+}
+
+.exits {
+  display: flex;
+  gap: calc(var(--block) * 0.5);
+  margin-top: calc(var(--block) * 0.4);
+}
+
+#esc-note {
+  text-align: center;
 }

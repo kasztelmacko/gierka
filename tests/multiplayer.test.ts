@@ -2,7 +2,8 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import type { Client } from 'colyseus';
 import { createInput, I, INPUT_SIZE, S, SLIDE_INPUT_ONE, TEAM_RODS } from '../src/core/index.ts';
 import { HandsInput, packStep, unpackStep } from '../src/net/hands.ts';
-import { SEATS } from '../src/net/seats.ts';
+import { readLook } from '../src/net/look.ts';
+import { PLACES, seatAt, WHOLE } from '../src/net/seats.ts';
 import { STEPS, World } from '../src/net/world.ts';
 import { Hearing } from '../src/server/hearing.ts';
 import { cleanName, TableRoom } from '../src/server/room.ts';
@@ -24,7 +25,7 @@ function wildInput(next: () => number, slide = SLIDE_INPUT_ONE, turn = 32767) {
 describe('messages with the hands', () => {
   test('bring the own rows and nothing else', () => {
     const next = random(1);
-    for (const seat of [...SEATS['1v1'], ...SEATS['2v2']]) {
+    for (const seat of [...WHOLE, ...PLACES.map((place) => seatAt(place, [2, 2])!)]) {
       const message = new HandsInput();
       const sent = Array.from({ length: STEPS }, () => wildInput(next));
       sent.forEach((input, step) => packStep(input, seat, step, message));
@@ -39,7 +40,7 @@ describe('messages with the hands', () => {
 
   test('lose no movement when they arrive unevenly, and do not pile up', () => {
     const next = random(2);
-    const seat = SEATS['1v1'][0];
+    const seat = WHOLE[0];
     const at = TEAM_RODS[seat.team][3] * I.size;
     const hearing = new Hearing();
     const steps = Array.from({ length: STEPS }, createInput);
@@ -67,7 +68,7 @@ describe('messages with the hands', () => {
   });
 
   test('let go of the rows when they stay away', () => {
-    const seat = SEATS['1v1'][0];
+    const seat = WHOLE[0];
     const at = TEAM_RODS[seat.team][3] * I.size + I.hold;
     const steps = Array.from({ length: STEPS }, createInput);
     const hands = createInput();
@@ -111,6 +112,7 @@ describe('a room', () => {
   const client = (id: string) => ({ sessionId: id }) as Client;
   const enter = (...ids: string[]) => {
     room = new TableRoom();
+    room.state.look = JSON.stringify(readLook(null));
     room.broadcast = () => {};
     room.allowReconnection = (() => {}) as never;
     for (const id of ids) room.onJoin(client(id), { name: id });
@@ -118,53 +120,107 @@ describe('a room', () => {
   const say = (id: string, type: keyof TableRoom['messages'], message?: unknown) =>
     (room.messages[type] as (from: Client, message?: unknown) => void)(client(id), message);
   const seats = () => Object.fromEntries([...room.state.members.values()].map(({ name, seat }) => [name, seat]));
+  const sizes = () => [room.state.size1, room.state.size2];
+  const readyAll = (...ids: string[]) => ids.forEach((id) => say(id, 'ready', true));
   afterEach(() => room.clock.stop());
 
-  test('gives out the seats and starts only when they are full', () => {
+  test('fills the teams evenly, and the fifth one watches', () => {
+    enter('a', 'b', 'c', 'd', 'e');
+    expect(seats()).toEqual({ a: 0, b: 2, c: 1, d: 3, e: -1 });
+    expect(sizes()).toEqual([2, 2]);
+  });
+
+  test('starts only when both teams have someone, everyone is ready and the host says so', () => {
     enter('a');
+    readyAll('a');
     say('a', 'start');
     expect(room.state.playing).toBe(false);
     room.onJoin(client('b'), { name: 'b' });
-    room.onJoin(client('c'), { name: 'c' });
-    expect(seats()).toEqual({ a: 0, b: 1, c: -1 });
+    say('a', 'start');
+    expect(room.state.playing).toBe(false);
+    readyAll('b');
     say('b', 'start');
     expect(room.state.playing).toBe(false);
     say('a', 'start');
     expect(room.state.playing).toBe(true);
+    expect(room.state.waiting).toBe(false);
     expect(room.state.world[S.score_team_1]).toBe(0);
+    say('a', 'stop');
+    expect([...room.state.members.values()].map(({ ready }) => ready)).toEqual([false, false]);
   });
 
-  test('keeps the teams when the mode changes', () => {
-    enter('a', 'b', 'c', 'd');
-    say('b', 'mode', '2v2');
-    expect(room.state.mode).toBe('1v1');
-    say('a', 'mode', '2v2');
-    expect(seats()).toEqual({ a: 0, b: 2, c: 1, d: 3 });
-    say('a', 'mode', '1v1');
-    expect(seats()).toEqual({ a: 0, b: 1, c: -1, d: -1 });
-  });
-
-  test('lets players change to a free seat, but not in a match', () => {
-    enter('a', 'b');
-    say('a', 'mode', '2v2');
-    for (const seat of [2, 9, -1, 0.5, '1', null]) say('a', 'seat', seat);
-    expect(seats()).toEqual({ a: 0, b: 2 });
-    say('a', 'seat', 3);
-    expect(seats()).toEqual({ a: 3, b: 2 });
-  });
-
-  test('waits for a player who is away, whose seat a watcher may take', () => {
+  test('plays one against two, where the one has all rows from either place', () => {
     enter('a', 'b', 'c');
+    say('a', 'seat', 3);
+    say('b', 'seat', 0);
+    expect(seats()).toEqual({ a: 3, b: 0, c: 1 });
+    expect(sizes()).toEqual([2, 1]);
+    readyAll('a', 'b', 'c');
     say('a', 'start');
-    say('c', 'seat', 1);
-    expect(seats()).toEqual({ a: 0, b: 1, c: -1 });
+    expect(room.state.playing).toBe(true);
+    expect(room.state.waiting).toBe(false);
+    expect(seats()).toEqual({ a: 2, b: 0, c: 1 });
+    expect(PLACES.map((place) => seatAt(place, [2, 1])!.slots)).toEqual([[0, 1], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3]]);
+    // The match has no place for a fourth player.
+    room.onJoin(client('d'), { name: 'd' });
+    say('d', 'seat', 3);
+    expect(seats().d).toBe(-1);
+    // Whoever leaves for good can be replaced, and the teams stay as they were.
+    room.onLeave(client('c'));
+    expect(sizes()).toEqual([2, 1]);
+    expect(room.state.waiting).toBe(true);
+    say('d', 'seat', 1);
+    expect(room.state.waiting).toBe(false);
+  });
+
+  test('lets players change places and trade rows, who then have to get ready again', () => {
+    enter('a', 'b', 'c');
+    readyAll('a', 'b', 'c');
+    for (const place of [2, 9, -1, 0.5, '1', null]) say('a', 'seat', place);
+    expect(seats()).toEqual({ a: 0, b: 2, c: 1 });
+    expect(room.state.members.get('a')!.ready).toBe(true);
+    say('a', 'swap');
+    expect(seats()).toEqual({ a: 1, b: 2, c: 0 });
+    expect(['a', 'b', 'c'].map((id) => room.state.members.get(id)!.ready)).toEqual([false, true, false]);
+    say('b', 'swap');
+    expect(seats().b).toBe(2);
+    say('a', 'seat', 3);
+    expect(seats()).toEqual({ a: 3, b: 2, c: 0 });
+    readyAll('a', 'c');
+    say('a', 'start');
+    say('a', 'seat', 1);
+    say('a', 'swap');
+    expect(seats()).toEqual({ a: 3, b: 2, c: 0 });
+  });
+
+  test('has one look, which the host picks outside of a match', () => {
+    enter('a', 'b');
+    const look = () => JSON.parse(room.state.look);
+    const usual = look();
+    const wanted = { ...usual, ball: 'dice', colors: [...usual.colors].reverse() };
+    say('b', 'look', wanted);
+    expect(look()).toEqual(usual);
+    say('a', 'look', wanted);
+    expect(look()).toEqual(wanted);
+    for (const broken of [null, 7, { colors: ['red', 'red'], ball: 'cube' }]) {
+      say('a', 'look', broken);
+      expect(look()).toEqual(usual);
+    }
+  });
+
+  test('waits for a player who is away, whose place a watcher may take', () => {
+    enter('a', 'b', 'c', 'd', 'e');
+    readyAll('a', 'b', 'c', 'd');
+    say('a', 'start');
+    say('e', 'seat', 2);
+    expect(seats().e).toBe(-1);
     room.onDrop(client('b'));
     expect(room.state.waiting).toBe(true);
     room.onReconnect(client('b'));
     expect(room.state.waiting).toBe(false);
     room.onDrop(client('b'));
-    say('c', 'seat', 1);
-    expect(seats()).toEqual({ a: 0, b: -1, c: 1 });
+    say('e', 'seat', 2);
+    expect(seats()).toEqual({ a: 0, b: -1, c: 1, d: 3, e: 2 });
     expect(room.state.waiting).toBe(false);
   });
 

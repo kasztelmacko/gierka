@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { BallLook } from '../net/look.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
 import { LOOK } from './palette.ts';
-import type { BallLook } from './settings.ts';
 
 // Draws a 3D block behind every menu element with data-block, in the look of the scoreboard
 // cubes. The page keeps the layout, the text and the clicks. One unit is one CSS pixel from the
@@ -136,7 +136,7 @@ export class MenuBlocks {
     const taken = element.matches(':disabled, :has(:disabled)');
     let height = chosen ? CHOSEN : 0;
     if (taken) height = TAKEN;
-    else if (host.matches('button, label, input')) {
+    else if (host.matches(':is(button, label, input):not([aria-disabled=true])')) {
       if (host.matches(':active')) height = PRESSED;
       else if (host.matches(':hover')) height += HOVER;
     }
@@ -185,6 +185,8 @@ export class MenuBlocks {
     const share = 1 - Math.exp(-EASE * (now - this.last));
     this.last = now;
     const canvas = this.canvas.getBoundingClientRect();
+    // Another screen is open.
+    if (canvas.width === 0) return;
     this.resize(canvas);
     for (const block of this.blocks) this.place(block, canvas, share);
     this.renderer.render(this.scene, this.camera);

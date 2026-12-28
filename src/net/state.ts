@@ -1,5 +1,5 @@
 import { schema, type SchemaType, t } from '@colyseus/schema';
-import type { Mode } from './seats.ts';
+import { inPlay, PLACES, type Sizes } from './seats.ts';
 
 // What Colyseus keeps the same on the server and in every browser of a room.
 
@@ -8,10 +8,11 @@ export const ROOM_NAME = 'table';
 export const Member = schema(
   {
     name: t.string(),
-    /** Index into the seats of the mode, or -1 for someone who only watches. */
+    /** Place in the lobby, see seats.ts, or -1 for someone who only watches. */
     seat: t.int8().default(-1),
     /** False while the connection is broken. The seat is kept for a while. */
     here: t.boolean().default(true),
+    ready: t.boolean().default(false),
   },
   'Member',
 );
@@ -19,13 +20,17 @@ export type Member = SchemaType<typeof Member>;
 
 export const RoomState = schema(
   {
-    mode: t.string<Mode>().default('1v1'),
+    /** How many play in each team. In a match this stays as it was at the start. */
+    size1: t.uint8().default(0),
+    size2: t.uint8().default(0),
+    /** Colours and ball for everyone, as JSON of a TableLook. */
+    look: t.string(),
     /** In the order they came. */
     members: t.map(Member),
-    /** Who picks the mode and starts and ends the match. The one who has been here longest. */
+    /** Who picks the look and starts and ends the match. The one who has been here longest. */
     host: t.string(),
     playing: t.boolean().default(false),
-    /** The match stands still until every seat is taken again. */
+    /** The match stands still until every place is taken again. */
     waiting: t.boolean().default(false),
     /** The numbers of the match, see world.ts. */
     world: t.array('int32'),
@@ -33,3 +38,17 @@ export const RoomState = schema(
   'RoomState',
 );
 export type RoomState = SchemaType<typeof RoomState>;
+
+export const sizesOf = ({ size1, size2 }: Pick<RoomState, 'size1' | 'size2'>): Sizes => [size1, size2];
+
+export const seatedIn = ({ members }: RoomState): Member[] => [...members.values()].filter(({ seat }) => seat >= 0);
+
+/** Both teams have someone, and everyone who plays is ready. */
+export const canStart = (state: RoomState): boolean =>
+  Math.min(...sizesOf(state)) > 0 && seatedIn(state).every(({ ready }) => ready);
+
+/** The first place that a match needs and nobody is at, or null. */
+export const freePlace = (state: RoomState): number | null =>
+  PLACES.find(
+    (place) => inPlay(place, sizesOf(state)) && !seatedIn(state).some(({ seat, here }) => seat === place && here),
+  ) ?? null;
