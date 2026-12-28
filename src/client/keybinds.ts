@@ -55,6 +55,9 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
   },
   {
     title: 'game',
-    keys: [{ key: 'Esc', does: 'open / close settings', codes: ['Escape'] }],
+    keys: [
+      { key: 'Esc', does: 'open / close settings', codes: ['Escape'] },
+      { key: 'I', does: 'with Ctrl: show FPS and ping', codes: ['KeyI'] },
+    ],
   },
 ];

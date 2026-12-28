@@ -56,6 +56,20 @@ body.playing {
   opacity: 1;
 }
 
+#meter {
+  position: fixed;
+  left: 10px;
+  bottom: 10px;
+  /* Above the menu. */
+  z-index: 1;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--main-dark);
+  font-size: 20px;
+  white-space: pre;
+  pointer-events: none;
+}
+
 #menu,
 .veil,
 main {

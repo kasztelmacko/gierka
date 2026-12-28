@@ -47,6 +47,7 @@ hands. No mouse button is needed.
 | `R` | Throw the ball into the middle |
 | `T` | Put the ball back at the start |
 | Esc | Open or close the settings. Practice runs while they are closed |
+| Ctrl + `I` | Show or hide the frames per second and the ping |
 
 The keyboard rod slides from 0.25 m/s up to 1.2 m/s after 0.2 s. With Shift it stays at
 0.1 m/s. `A` and `D` turn the leg for as long as they are held, all the way around if need

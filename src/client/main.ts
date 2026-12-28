@@ -9,6 +9,7 @@ import { KEY_ICONS } from './key-icons.ts';
 import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
 import { Lobby } from './lobby.ts';
 import { MenuBlocks } from './menu-blocks.ts';
+import { Meter } from './meter.ts';
 import { Online } from './online.ts';
 import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
@@ -40,6 +41,7 @@ const online: Online = new Online(queue, settings, controls, {
     lobby.trouble(trouble);
   },
 });
+const meter = new Meter(byId('meter'));
 /** The room this player is in, in its lobby or its match. */
 let room: RoomState | null = null;
 let inMatch = false;
@@ -265,6 +267,11 @@ document.addEventListener('keydown', (event) => {
     if (playing || event.timeStamp - releasedAt > SAME_PRESS_MS) toggleSettings();
     return;
   }
+  if (event.code === 'KeyI' && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
+    event.preventDefault();
+    if (!event.repeat) meter.toggle();
+    return;
+  }
   if (!playing || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
   if (event.repeat) return;
@@ -398,6 +405,8 @@ byId('exit').addEventListener('click', () => {
 function frame(): void {
   const now = performance.now();
   online.frame(now);
+  if (meter.shown) online.measurePing(now);
+  meter.frame(now, online.ping);
   scene.setHeld(watching() ? [] : controls.held(), inMatch ? online.state : practice.state);
   if (inMatch) {
     announceOut(online.settled);

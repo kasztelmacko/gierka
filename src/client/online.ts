@@ -18,6 +18,10 @@ const STEP_MS = 1000 / TICK_RATE;
 const SMOOTH_MS = 60;
 /** Further than this, in mm, the ball was thrown in or put back, so it is shown there at once. */
 const JUMP_MM = 100;
+/** How often the ping is measured, in ms. */
+const PING_EVERY_MS = 1000;
+/** Without an answer for this long, the ping counts as unknown and is measured again. */
+const PING_LOST_MS = 5000;
 /** Rooms are at /?room=CODE. */
 const ROOM_PARAM = 'room';
 /** The pass back into the room after the page was loaded again. */
@@ -56,6 +60,12 @@ interface Visit {
 export class Online {
   /** What to draw. The numbers lie between two steps, so there is no earlier state. */
   readonly state = Float64Array.from(createState(START_LAYOUT));
+
+  /** Time to the server and back in ms, or null if it is not known. */
+  ping: number | null = null;
+  private pingedAt = -Infinity;
+  /** Whether the answer is still on its way. A second question would spoil the time of the first. */
+  private pinging = false;
 
   private visit: Visit | null = null;
   /** Counts the attempts, so that a late answer to an earlier one is ignored. */
@@ -204,6 +214,9 @@ export class Online {
     this.attempt++;
     const { visit } = this;
     this.visit = null;
+    this.ping = null;
+    this.pingedAt = -Infinity;
+    this.pinging = false;
     if (!visit) return;
     sessionStorage.removeItem(PASS_KEY);
     void visit.room.leave();
@@ -236,6 +249,20 @@ export class Online {
   private letGo(): void {
     this.queue.clear();
     this.controls.release();
+  }
+
+  /** Asks the server for a sign of life now and then. */
+  measurePing(now: number): void {
+    const { visit } = this;
+    if (!visit || now - this.pingedAt < (this.pinging ? PING_LOST_MS : PING_EVERY_MS)) return;
+    if (this.pinging) this.ping = null;
+    this.pingedAt = now;
+    this.pinging = true;
+    visit.room.ping((ms) => {
+      if (this.visit !== visit) return;
+      this.ping = ms;
+      this.pinging = false;
+    });
   }
 
   /** Runs whenever the page draws, also in the lobby. */
