@@ -1,7 +1,7 @@
 import { readLook, type TableLook } from '../net/look.ts';
 import { type Team, team_1, team_2 } from '../core/index.ts';
 import { otherPlace, PLACES, teamAt } from '../net/seats.ts';
-import { canStart, type Member, type RoomState, seatedIn, sizesOf } from '../net/state.ts';
+import { canStart, isSolo, type Member, type RoomState, seatedIn, sizesOf } from '../net/state.ts';
 import { byId } from './dom.ts';
 import { LookPicker } from './look-picker.ts';
 import { Online } from './online.ts';
@@ -168,8 +168,9 @@ export class Lobby {
     const notes: string[] = [];
     const boss = state.members.get(state.host)?.name;
     if (state.members.size === 1) {
-      notes.push('Copy the link and send it to your friends. Each team needs a player.');
-    } else if (Math.min(...sizesOf(state)) === 0) notes.push('Each team needs at least one player.');
+      return ['Start the game alone, or copy the link and send it to your friends.'];
+    }
+    if (Math.min(...sizesOf(state)) === 0 && !isSolo(state)) notes.push('Each team needs at least one player.');
     else if (canStart(state)) notes.push(host ? 'Everyone is ready.' : `Everyone is ready. ${boss} starts the game.`);
     else notes.push(`${players.filter(({ ready }) => ready).length} of ${players.length} ready.`);
     if (this.me!.seat >= 0 && !this.me!.ready) notes.push('Click "not ready" under your name once you are.');

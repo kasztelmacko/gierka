@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { Client } from 'colyseus';
 import {
-  BALL_R, createInput, FIELD_HALF_X, GOAL_PAUSE_TICKS, I, INPUT_SIZE, S, SLIDE_INPUT_ONE, TEAM_RODS, type TickInput, toUnits,
+  BALL_R, createInput, createState, FIELD_HALF_X, GOAL_PAUSE_TICKS, I, INPUT_SIZE, S, SLIDE_INPUT_ONE, START_LAYOUT, TEAM_RODS,
+  type TickInput, toUnits,
 } from '../src/core/index.ts';
 import { HandsInput, packStep, unpackStep } from '../src/net/hands.ts';
 import { readLook } from '../src/net/look.ts';
@@ -132,12 +133,52 @@ describe('a room', () => {
     expect(sizes()).toEqual([2, 2]);
   });
 
-  test('starts only when both teams have someone, everyone is ready and the host says so', () => {
+  test('starts at once for someone who is alone, on either side', () => {
     enter('a');
-    readyAll('a');
+    say('a', 'seat', 3);
+    say('a', 'start');
+    expect(room.state.playing).toBe(true);
+    expect(room.state.waiting).toBe(false);
+    expect(seats()).toEqual({ a: 2 });
+    expect(seatAt(2, [0, 1])).toEqual(WHOLE[1]);
+    // Friends who come meanwhile watch until the host goes back to the lobby.
+    room.onJoin(client('b'), { name: 'b' });
+    say('b', 'seat', 0);
+    expect(seats()).toEqual({ a: 2, b: -1 });
+    say('a', 'stop');
+    say('b', 'seat', 0);
+    expect(sizes()).toEqual([1, 1]);
     say('a', 'start');
     expect(room.state.playing).toBe(false);
-    room.onJoin(client('b'), { name: 'b' });
+  });
+
+  test('puts the ball back only for someone who plays alone, and keeps the score', () => {
+    const inner = () => (room as unknown as { world: World }).world.state;
+    enter('a');
+    say('a', 'seat', 2);
+    say('a', 'start');
+    inner()[S.score_team_2] = 3;
+    say('a', 'reset');
+    // Mirrored, as they play in team 2.
+    expect(inner()[S.ballX]).toBe(-createState(START_LAYOUT)[S.ballX]);
+    expect(inner()[S.ballVX]).toBe(0);
+    expect(inner()[S.score_team_2]).toBe(3);
+    enter('a', 'b');
+    readyAll('a', 'b');
+    say('a', 'start');
+    const before = inner().slice();
+    say('a', 'reset');
+    expect(inner()).toEqual(before);
+  });
+
+  test('starts only when both teams have someone, everyone is ready and the host says so', () => {
+    enter('a', 'b');
+    // Two in one team have nobody to play against.
+    say('b', 'seat', 1);
+    readyAll('a', 'b');
+    say('a', 'start');
+    expect(room.state.playing).toBe(false);
+    say('b', 'seat', 2);
     say('a', 'start');
     expect(room.state.playing).toBe(false);
     readyAll('b');

@@ -2,7 +2,7 @@ import { readLook, type TableLook } from '../net/look.ts';
 import { NAME_LENGTH } from '../net/seats.ts';
 import { COLOR_LIST } from './palette.ts';
 
-/** The look is that of practice and of the rooms this player opens. */
+/** The look is that of the rooms this player opens. */
 export interface Settings extends TableLook {
   /** What friends see in an online room. Empty for the usual "Player 1". */
   name: string;

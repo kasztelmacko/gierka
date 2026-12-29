@@ -1,9 +1,9 @@
 import { type Client, Room } from 'colyseus';
-import { createInput, S, team_1, team_2, type TickInput, touchedRows } from '../core/index.ts';
+import { createInput, S, team_1, team_2, TEAM_RODS, type TickInput, touchedRows } from '../core/index.ts';
 import { HandsInput } from '../net/hands.ts';
 import { readLook } from '../net/look.ts';
 import { inPlay, NAME_LENGTH, otherPlace, PLACES, plays, seatAt, type Sizes, teamAt } from '../net/seats.ts';
-import { canStart, freePlace, Member, RoomState, seatedIn, sizesOf } from '../net/state.ts';
+import { canStart, freePlace, isSolo, Member, RoomState, seatedIn, sizesOf } from '../net/state.ts';
 import { NET_RATE, STEPS, World } from '../net/world.ts';
 import { Hearing } from './hearing.ts';
 import { Scorers } from './scorers.ts';
@@ -108,6 +108,13 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       this.startOver();
       this.broadcast('tossed', name);
     },
+    reset: (client: Client) => {
+      const { seat } = this.member(client);
+      // With an opponent it would give one team the ball. After a goal the toss comes anyway.
+      if (!this.running || seat < 0 || !isSolo(this.state) || this.world.state[S.goalTimer] > 0) return;
+      this.world.putBack(teamAt(seat));
+      this.scorers.forget();
+    },
   };
 
   override onCreate(options?: { look?: unknown }): void {
@@ -159,6 +166,16 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
 
   private get sizes(): Sizes {
     return sizesOf(this.state);
+  }
+
+  /** The rows of teams with players, as bits. Without any, a team is as good as a wall. */
+  private get playedRows(): number {
+    const { sizes } = this;
+    let rows = 0;
+    for (const team of [team_1, team_2] as const) {
+      if (sizes[team] > 0) for (const rod of TEAM_RODS[team]) rows |= 1 << rod;
+    }
+    return rows;
   }
 
   /** The places to sit at. A match only has those it started with. */
@@ -232,7 +249,7 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
   private step(input: TickInput): void {
     const { state } = this.world;
     const thrown = this.world.step(input);
-    const goal = this.scorers.follow(state, touchedRows);
+    const goal = this.scorers.follow(state, touchedRows & this.playedRows);
     if (goal) {
       const player = this.members.find(({ seat }) => plays(seat, this.sizes, goal.rod));
       if (player) player[goal.own ? 'ownGoals' : 'goals']++;

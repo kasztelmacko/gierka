@@ -1,6 +1,6 @@
 # Table football
 
-A competitive table football game for the browser, for practice alone or for matches with
+A competitive table football game for the browser, for playing alone or matches with
 friends, 1v1, 1v2 or 2v2.
 
 ## Run it
@@ -48,8 +48,8 @@ hands. No mouse button is needed.
 | Shift + `W` / `S` | Slide it slowly, for small adjustments |
 | Shift + `A` / `D` | Tilt it slowly. It stays where you let go |
 | `R` | Throw the ball into the middle |
-| `T` | Put the ball back at the start |
-| Esc | Open or close the settings. Practice runs while they are closed |
+| `T` | Playing alone: put the ball back at your attack |
+| Esc | Open or close the settings |
 | Tab | Hold it in a match to see the score and what each player did |
 | Ctrl + `I` | Show or hide the frames per second and the ping |
 
@@ -112,9 +112,9 @@ random number, so the same number gives the same toss.
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
 its bearings stop it.
 
-The page opens with a start menu: create a game, practise alone with team 1, or open the settings.
+The page opens with a start menu: create a game or open the settings.
 The settings have two tabs, every key and the mouse sensitivity from 0 to 1. The team colours and
-the ball are picked in the lobby of a game, and practice looks like the last game you created. A
+the ball are picked in the lobby of a game, and the next game you create looks the same. A
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
 dice, any that no team has; the rules are in `src/net/look.ts`. All colours are set at the top of
 `src/client/palette.ts`, and so is the list of those that players can pick. The key list is in `src/client/keybinds.ts`.
@@ -124,7 +124,7 @@ comes from Google Fonts, so without a connection the menu falls back to a system
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.
 
-## Play with friends
+## Play alone or with friends
 
 "Create game" opens a lobby, and whoever opens its link lands in it. The lobby has two tabs. In the
 first, everyone picks one of the two teams, and the teams decide what is played: 1v1, 1v2 or 2v2. A
@@ -139,10 +139,13 @@ or position. The host, who has been there longest, picks the colours and the bal
 all players are ready, the host starts the game. In the settings, the host can take everyone back to
 the lobby, and anyone can leave the game.
 
+Whoever is alone in the lobby can start at once and plays with nobody at the rows of the other team.
+Friends who open the link during such a game watch until the host takes everyone back to the lobby.
+
 A match starts with a toss. It goes on while a player has the settings open, and waits while one is
 missing. A broken connection repairs itself, and loading the page again leads back into the match.
 The place is kept for 30 seconds, but someone who watches may take it at once, from the settings.
-`R` throws the ball in for everyone, `T` works only in practice.
+`R` throws the ball in for everyone, `T` works only when one person plays alone.
 
 Tab shows the role, goals, own goals and ping of everyone. A goal belongs to the last player who
 touched the ball. If that was someone of the team that let it in, it is their own goal, unless they

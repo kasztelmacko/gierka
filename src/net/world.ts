@@ -1,6 +1,6 @@
 import {
   createInput, createState, I, R, ROD_COUNT, rodBase, S, type SimState, START_LAYOUT, step, TICK_RATE,
-  type TickInput, tossBall,
+  type Team, team_1, type TickInput, tossBall,
 } from '../core/index.ts';
 
 // The match as the server and the browsers play it. Both run this same code.
@@ -48,6 +48,15 @@ export class World {
 
   toss(seed: number): void {
     tossBall(this.state, seed);
+  }
+
+  /** Puts the ball at the attack of the team and every row upright, but keeps the score. */
+  putBack(team: Team): void {
+    const { state } = this;
+    const [x, y] = START_LAYOUT.ball!;
+    const kept = [S.tick, S.score_team_1, S.score_team_2].map((word) => [word, state[word]]);
+    state.set(createState({ ...START_LAYOUT, ball: [team === team_1 ? x : -x, y] }));
+    for (const [word, value] of kept) state[word] = value;
   }
 
   /** One step of the physics. True if the ball was thrown in, which uses up the seed. */

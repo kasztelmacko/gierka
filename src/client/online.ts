@@ -237,6 +237,7 @@ export class Online {
   begin = () => this.say('start');
   end = () => this.say('stop');
   toss = () => this.say('toss');
+  reset = () => this.say('reset');
   rename = () => this.say('name', this.settings.name);
 
   start(): void {

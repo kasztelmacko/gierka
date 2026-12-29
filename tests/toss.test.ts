@@ -23,10 +23,7 @@ import {
   TURN,
 } from '../src/core/index.ts';
 import { countAt } from '../src/client/countdown.ts';
-import { Game } from '../src/client/game.ts';
-import { InputQueue } from '../src/client/input/queue.ts';
-import { RodControls } from '../src/client/input/rod-controls.ts';
-import { parseSettings } from '../src/client/settings.ts';
+import { World } from '../src/net/world.ts';
 import { ballSpeed, ballX, ballY, holdRod, random } from './helpers.ts';
 
 const input = createInput();
@@ -105,18 +102,16 @@ test('the same seed gives the same toss', () => {
 });
 
 test('after a goal the ball is thrown into the middle, and a finished match starts over', () => {
-  const game = new Game(new InputQueue(), parseSettings(null), new RodControls());
-  game.start(0);
+  const game = new World();
   game.state[S.goalTimer] = 2;
   game.state[S.score_team_1] = MAX_SCORE;
-  game.advance(1.5 * (1000 / TICK_RATE));
+  expect(game.step(input)).toBe(false);
   expect(game.state[S.goalTimer]).toBe(1);
-  game.advance(2.5 * (1000 / TICK_RATE));
+  expect(game.step(input)).toBe(true);
   expect(game.state[S.goalTimer]).toBe(0);
   expect(game.state[S.score_team_1]).toBe(0);
   expect(Math.abs(ballX(game.state))).toBeLessThan(100);
   expect(toMm(game.state[S.ballZ])).toBeGreaterThan(100);
-  expect(game.before).toEqual(game.state);
 });
 
 test('after a goal all rows glide back to the middle, upright, before the toss, but not after the ball left play', () => {
