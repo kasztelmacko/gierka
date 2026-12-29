@@ -171,7 +171,7 @@ describe('ball and walls', () => {
   test('after a goal the ball comes back to its spot at rest', () => {
     const s = createState({ ball: [570, 60] });
     shoot(s, 40 / STEPS, 0);
-    for (let i = 0; i < 400 * STEPS; i++) step(s, createInput());
+    for (let i = 0; i < GOAL_PAUSE_TICKS + 40 * STEPS; i++) step(s, createInput());
     expect(s[S.score_team_1]).toBe(1);
     expect(s[S.goalTimer]).toBe(0);
     expect(ballX(s)).toBeCloseTo(570, 0);

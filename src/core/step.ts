@@ -43,7 +43,7 @@ import {
   ROLLING_SLIP,
   ROOM_FLOOR,
   ROWS_GLIDE_TICKS,
-  ROWS_WAIT_TICKS,
+  ROWS_STAY_TICKS,
   SHAFT_INERTIA,
   SHAFT_MASS,
   SLIDE_INPUT_ONE,
@@ -72,7 +72,7 @@ import {
 import { pushPerRadian } from './foot-front.ts';
 import { I, type TickInput } from './input.ts';
 import { clamp, cos, round, sin, sqrt } from './math.ts';
-import { clearFinishedMatch, R, resetRows, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
+import { clearFinishedMatch, R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
 /** Gaps below this count as touching, in mm. */
 const TOUCH = 0.02;
@@ -209,9 +209,11 @@ function moveRods(s: SimState, input: TickInput): void {
 /** Share of the way back to the middle that is left after this share of the time. Starts and ends gently. */
 const wayLeft = (time: number) => 1 - time * time * (3 - 2 * time);
 
-/** After a goal the rows glide back to the middle, upright, whatever the hands do. */
-function returnRods(s: SimState): void {
-  const time = 1 - (s[S.goalTimer] - ROWS_WAIT_TICKS) / ROWS_GLIDE_TICKS;
+/**
+ * After a goal the rows glide back to the middle, upright, whatever the hands do. This is one tick
+ * of it, which starts after this share of the time.
+ */
+function returnRods(s: SimState, time: number): void {
   const next = time + 1 / ROWS_GLIDE_TICKS;
   const keep = next < 1 ? wayLeft(next) / wayLeft(time) : 0;
   for (let rod = 0; rod < ROD_COUNT; rod++) {
@@ -825,7 +827,6 @@ function updateGoal(s: SimState): void {
       s[S.ballWX] = 0;
       s[S.ballWY] = 0;
       s[S.ballWZ] = 0;
-      if (s[S.stranded] !== 0) resetRows(s);
       s[S.stranded] = 0;
       clearFinishedMatch(s);
     }
@@ -850,7 +851,8 @@ function updateGoal(s: SimState): void {
 export function step(s: SimState, input: TickInput): void {
   s[S.tick]++;
   const scored = s[S.goalTimer] > 0 && s[S.stranded] !== 0;
-  if (scored && s[S.goalTimer] <= ROWS_GLIDE_TICKS + ROWS_WAIT_TICKS) returnRods(s);
+  const gliding = (GOAL_PAUSE_TICKS - s[S.goalTimer] - ROWS_STAY_TICKS) / ROWS_GLIDE_TICKS;
+  if (scored && gliding >= 0 && gliding < 1) returnRods(s, gliding);
   else moveRods(s, input);
   moveBall(s);
   updateGoal(s);

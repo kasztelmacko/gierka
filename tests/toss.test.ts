@@ -2,10 +2,14 @@ import { expect, test } from 'bun:test';
 import {
   createInput,
   createState,
+  COUNT_TICKS,
+  GOAL_PAUSE_TICKS,
   hashState,
   MAX_SCORE,
   R,
   RODS,
+  ROWS_GLIDE_TICKS,
+  ROWS_STAY_TICKS,
   rodBase,
   S,
   type SimState,
@@ -18,6 +22,7 @@ import {
   toUnits,
   TURN,
 } from '../src/core/index.ts';
+import { countAt } from '../src/client/countdown.ts';
 import { Game } from '../src/client/game.ts';
 import { InputQueue } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
@@ -115,6 +120,10 @@ test('after a goal the ball is thrown into the middle, and a finished match star
 });
 
 test('after a goal all rows glide back to the middle, upright, before the toss, but not after the ball left play', () => {
+  const gliding = (s: SimState) => {
+    const passed = GOAL_PAUSE_TICKS - s[S.goalTimer] - ROWS_STAY_TICKS;
+    return passed >= 0 && passed < ROWS_GLIDE_TICKS;
+  };
   /** The last tick of the pause, and the largest step of any row in it, in mm and turns. */
   const played = (layout: Parameters<typeof createState>[0], vx: number) => {
     const s = createState(layout);
@@ -131,7 +140,7 @@ test('after a goal all rows glide back to the middle, upright, before the toss, 
     while (s[S.goalTimer] > 1) {
       const last = s.slice();
       // Hands that go on pushing do not keep the rows away.
-      step(s, s[S.goalTimer] < 0.9 * TICK_RATE ? holdRod(5, 200, 2000) : input);
+      step(s, gliding(s) ? holdRod(5, 200, 2000) : input);
       let moved = false;
       RODS.forEach((_, rod) => {
         const y = Math.abs(s[rodBase(rod) + R.y] - last[rodBase(rod) + R.y]);
@@ -150,15 +159,31 @@ test('after a goal all rows glide back to the middle, upright, before the toss, 
   const goal = played({ ball: [570, 0] }, 6);
   expect(goal.s[S.score_team_1]).toBe(1);
   expect(goal.upright).toBe(true);
-  expect(goal.s.slice(S.rods).every((value) => value === 0)).toBe(true);
   // No jumps, and in place well before the ball.
   expect(goal.slid).toBeLessThan(0.3);
   expect(goal.turned).toBeLessThan(0.005);
-  expect(goal.waited).toBeGreaterThan(0.25 * TICK_RATE);
+  expect(goal.waited).toBeGreaterThan(1.5 * TICK_RATE);
   // Halfway between two rows no foot reaches the ball.
   const out = played({ ball: [150, 0] }, 0);
   expect(out.s[S.score_team_1]).toBe(0);
   expect(out.s[rodBase(4) + R.y]).toBe(toUnits(50));
+});
+
+test('a countdown of 3, 2, 1 ends when the new ball drops', () => {
+  const s = createState({ ball: [570, 0] });
+  s[S.ballVX] = toUnits(6);
+  while (s[S.goalTimer] === 0) step(s, input);
+  const shown: Record<number, number> = {};
+  const order: number[] = [];
+  while (s[S.goalTimer] > 0) {
+    const count = countAt(s[S.goalTimer]);
+    if (order.at(-1) !== count) order.push(count);
+    shown[count] = (shown[count] ?? 0) + 1;
+    step(s, input);
+  }
+  expect(order).toEqual([0, 3, 2, 1]);
+  expect([shown[3], shown[2], shown[1]]).toEqual([COUNT_TICKS, COUNT_TICKS, COUNT_TICKS]);
+  expect(countAt(0)).toBe(0);
 });
 
 test('a toss keeps the rows and the score, and ends the pause after a goal', () => {

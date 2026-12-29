@@ -9,6 +9,7 @@ import { KEY_ICONS } from './key-icons.ts';
 import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
 import { Lobby } from './lobby.ts';
 import { MenuBlocks } from './menu-blocks.ts';
+import { Countdown } from './countdown.ts';
 import { Meter } from './meter.ts';
 import { Online } from './online.ts';
 import { TableScene } from './scene.ts';
@@ -42,6 +43,7 @@ const online: Online = new Online(queue, settings, controls, {
   },
 });
 const meter = new Meter(byId('meter'));
+const countdown = new Countdown(byId('countdown'));
 /** The room this player is in, in its lobby or its match. */
 let room: RoomState | null = null;
 let inMatch = false;
@@ -419,6 +421,7 @@ function frame(): void {
     scene.setScore(state[S.score_team_1], state[S.score_team_2]);
     scene.render(before, state, alpha);
   }
+  countdown.show(playing ? (inMatch ? online.state : practice.state)[S.goalTimer] : 0);
   if (!playing) for (const part of blocks) part.render();
   requestAnimationFrame(frame);
 }

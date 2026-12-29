@@ -36,6 +36,18 @@ body.playing {
   cursor: none;
 }
 
+#countdown {
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  font-size: 34vh;
+  line-height: 1;
+  -webkit-text-stroke: 0.09em var(--main-dark);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
 #toast {
   position: fixed;
   left: 50%;

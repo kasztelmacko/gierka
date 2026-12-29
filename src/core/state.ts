@@ -72,11 +72,6 @@ export function clearFinishedMatch(s: SimState): void {
   s[S.score_team_2] = 0;
 }
 
-/** Puts every row back in the middle, upright and at rest. */
-export function resetRows(s: SimState): void {
-  s.fill(0, S.rods);
-}
-
 /** A ball spot and the slide offset of each rod, in mm. */
 export interface Layout {
   readonly ball: readonly [x: number, y: number];
