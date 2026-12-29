@@ -6,7 +6,7 @@ import {
 } from '../src/core/index.ts';
 import { HandsInput, packStep, unpackStep } from '../src/net/hands.ts';
 import { readLook } from '../src/net/look.ts';
-import { PLACES, seatAt, WHOLE } from '../src/net/seats.ts';
+import { coloredRows, PLACES, seatAt, WHOLE } from '../src/net/seats.ts';
 import { STEPS, World } from '../src/net/world.ts';
 import { Hearing } from '../src/server/hearing.ts';
 import { cleanName, TableRoom } from '../src/server/room.ts';
@@ -108,6 +108,15 @@ test('a match that a browser takes over goes on exactly like the one on the serv
   }
   // A goal and the toss after it are in there too.
   expect(goals).toBeGreaterThan(0);
+});
+
+test('the lobby colours only the own rows for whoever shares a team', () => {
+  const seen = (place: number, sizes: [number, number]) => ([0, 1] as const).map((team) => coloredRows(team, place, sizes));
+  const all = [0, 1, 2, 3];
+  expect(PLACES.map((place) => seen(place, [2, 2]))).toEqual([[[0, 1], []], [[2, 3], []], [[], [0, 1]], [[], [2, 3]]]);
+  expect(seen(-1, [2, 2])).toEqual([all, all]);
+  expect(seen(0, [1, 1])).toEqual([all, all]);
+  expect(seen(0, [1, 0])).toEqual([all, []]);
 });
 
 describe('a room', () => {

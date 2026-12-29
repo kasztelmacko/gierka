@@ -40,6 +40,16 @@ export function seatAt(place: number, sizes: Sizes): Seat | null {
   return sizes[team] === 2 ? PAIRS[place] : WHOLE[team];
 }
 
+/**
+ * The rows of a team that the lobby shows in its colour to someone at that place. Whoever shares a
+ * team sees only their own two in colour, and everyone else those of all who play.
+ */
+export function coloredRows(team: Team, place: number, sizes: Sizes): readonly number[] {
+  const seat = seatAt(place, sizes);
+  if (seat && sizes[seat.team] === 2) return team === seat.team ? seat.slots : [];
+  return sizes[team] > 0 ? ALL : [];
+}
+
 /** Whether a player at that place moves this row of the table. */
 export function plays(place: number, sizes: Sizes, rod: number): boolean {
   const seat = seatAt(place, sizes);

@@ -1,6 +1,6 @@
 import { readLook, type TableLook } from '../net/look.ts';
 import { type Team, team_1, team_2 } from '../core/index.ts';
-import { otherPlace, PLACES, teamAt } from '../net/seats.ts';
+import { coloredRows, otherPlace, PLACES, teamAt } from '../net/seats.ts';
 import { canStart, isSolo, type Member, type RoomState, seatedIn, sizesOf } from '../net/state.ts';
 import { byId } from './dom.ts';
 import { LookPicker } from './look-picker.ts';
@@ -129,7 +129,7 @@ export class Lobby {
     const players = seatedIn(state);
     for (const place of PLACES) this.showPlayer(place, state, me);
     for (const team of TEAMS) {
-      this.pitches[team].show(look.colors[team], sizes[team] > 0);
+      this.pitches[team].show(look.colors[team], coloredRows(team, me.seat, sizes), sizes[team] > 0);
       const free = byId(`free-${team}`);
       free.hidden = sizes[team] === 2;
       // Changing the place within the own team is what the position is for.

@@ -15,7 +15,8 @@ const part = (kind: string, block: string, rise: number): HTMLElement => {
  */
 export class Pitch {
   private readonly bars: HTMLElement[] = [];
-  private readonly figures: HTMLElement[] = [];
+  /** Those of each row. */
+  private readonly figures: HTMLElement[][] = [];
 
   constructor(host: HTMLElement, team: Team) {
     const goal = part('goal', 'dark', 3);
@@ -30,19 +31,23 @@ export class Pitch {
       bar.style.left = left;
       this.bars.push(bar);
       host.append(bar);
+      const row: HTMLElement[] = [];
+      this.figures.push(row);
       for (let i = 0; i < count; i++) {
         const figure = part('figure', LOOK.scoreUnused, 22);
         figure.style.left = left;
         figure.style.top = `${50 + ((i - (count - 1) / 2) * spacing * 50) / FIELD_HALF_Y}%`;
-        this.figures.push(figure);
+        row.push(figure);
         host.append(figure);
       }
     });
   }
 
-  /** Without a player, the team has no colour yet and nobody holds its rows. */
-  show(color: string, taken: boolean): void {
-    for (const figure of this.figures) figure.dataset.block = taken ? color : LOOK.scoreUnused;
+  /** The rows that are not listed stay grey. Without a player, nobody holds the bars. */
+  show(color: string, colored: readonly number[], taken: boolean): void {
+    this.figures.forEach((row, slot) => {
+      for (const figure of row) figure.dataset.block = colored.includes(slot) ? color : LOOK.scoreUnused;
+    });
     for (const bar of this.bars) bar.classList.toggle('held', taken);
   }
 }

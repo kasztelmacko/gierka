@@ -131,7 +131,8 @@ first, everyone picks one of the two teams, and the teams decide what is played:
 player who is alone in a team has all four rows. With two, one is the goalie, with rows 1 and 2 and a
 view from above them, and the other is the attacker, with rows 3 and 4. A click on the own position
 trades it with the teammate, and one on the own name changes it. Up to four more people can watch.
-A small pitch for each team shows who holds which rows, and below it is the link. The second tab, the
+A small pitch for each team shows who holds which rows. Whoever shares a team sees only their own two
+rows in colour. Below is the link. The second tab, the
 game settings, has the colours and the ball.
 
 Everyone marks themselves ready with the cube under their name, and again after changing the team
