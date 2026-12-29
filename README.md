@@ -28,6 +28,9 @@ Put it behind HTTPS: without it, browsers do not give the page the exact mouse s
 
 The mouse acceleration of the system stays off. That needs Chrome or Edge on Windows or macOS.
 
+Without GPU acceleration the game is slow, so the page shows such players how to turn it on when it
+opens. Firefox does not tell when it is off, so there the notice may be missing.
+
 ## Controls
 
 Both sides have their four rows. `1` to `4` pick a rod. Moving the mouse up and

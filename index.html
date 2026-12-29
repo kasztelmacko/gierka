@@ -155,6 +155,21 @@
       </main>
     </div>
 
+    <dialog id="gpu-notice" aria-labelledby="gpu-notice-title">
+      <div class="board">
+        <canvas id="notice-blocks"></canvas>
+        <h2 id="gpu-notice-title">The game may not run smoothly</h2>
+        <p id="gpu-notice-why">GPU acceleration is off in this browser, so your processor has to draw the game.</p>
+        <ol>
+          <li>Open the browser settings and search for "acceleration".</li>
+          <li>Turn on graphics or hardware acceleration.</li>
+          <li>Restart the browser and open this link again.</li>
+        </ol>
+        <p>Is it on already? Then update your graphics driver.</p>
+        <button type="button" id="gpu-notice-close" data-block="second"><span>got it</span></button>
+      </div>
+    </dialog>
+
     <div id="toast" role="status"></div>
     <div id="meter" hidden></div>
     <script type="module" src="/src/client/main.ts"></script>
