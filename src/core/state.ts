@@ -34,7 +34,10 @@ export const S = {
   /** Height of the ball's centre above the pitch. */
   ballZ: 13,
   ballVZ: 14,
-  /** Ticks the ball has been lying still off the pitch. */
+  /**
+   * Ticks the ball has been lying still off the pitch. In the pause before it returns: 1 after a
+   * goal, 0 after it left play.
+   */
   stranded: 15,
   rods: 16,
 } as const;
@@ -67,6 +70,11 @@ export function clearFinishedMatch(s: SimState): void {
   if (s[S.score_team_1] < MAX_SCORE && s[S.score_team_2] < MAX_SCORE) return;
   s[S.score_team_1] = 0;
   s[S.score_team_2] = 0;
+}
+
+/** Puts every row back in the middle, upright and at rest. */
+export function resetRows(s: SimState): void {
+  s.fill(0, S.rods);
 }
 
 /** A ball spot and the slide offset of each rod, in mm. */

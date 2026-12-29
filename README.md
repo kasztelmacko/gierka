@@ -95,6 +95,7 @@ left play. The ball drops into the middle and rolls towards one of the goals. It
 speed is random, and with it the place where it stops if nobody touches it. For each team that
 is row 3 in about 24% of the tosses, row 4 in 17%, row 2 in 7% and row 1 in 2%. The ball leaves
 in a direction that is free of figures at that moment, but players can still get in its way.
+After a goal all rows go back to the middle, upright, just before the toss.
 The curve is at the top of `src/core/toss.ts`. The simulation itself draws nothing: it gets one
 random number, so the same number gives the same toss.
 

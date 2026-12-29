@@ -113,6 +113,31 @@ test('after a goal the ball is thrown into the middle, and a finished match star
   expect(game.before).toEqual(game.state);
 });
 
+test('after a goal all rows are back in the middle and upright, but not after the ball left play', () => {
+  const played = (layout: Parameters<typeof createState>[0], vx: number) => {
+    const s = createState(layout);
+    s[S.ballVX] = toUnits(vx);
+    RODS.forEach((_, rod) => {
+      s[rodBase(rod) + R.y] = s[rodBase(rod) + R.slideTarget] = toUnits(50);
+      s[rodBase(rod) + R.angle] = s[rodBase(rod) + R.target] = 1_000_000;
+    });
+    while (s[S.goalTimer] === 0) step(s, input);
+    while (s[S.goalTimer] > 1) step(s, input);
+    // Until the ball comes back the rows stay with the players.
+    expect(s[rodBase(4) + R.y]).toBe(toUnits(50));
+    step(s, input);
+    expect(s[S.stranded]).toBe(0);
+    return s;
+  };
+  const goal = played({ ball: [570, 0] }, 6);
+  expect(goal[S.score_team_1]).toBe(1);
+  expect(goal.slice(S.rods).every((value) => value === 0)).toBe(true);
+  // Halfway between two rows no foot reaches the ball.
+  const out = played({ ball: [150, 0] }, 0);
+  expect(out[S.score_team_1]).toBe(0);
+  expect(out[rodBase(4) + R.y]).toBe(toUnits(50));
+});
+
 test('a toss keeps the rows and the score, and ends the pause after a goal', () => {
   const s = createState({ ...START_LAYOUT, rods: { 3: 40 } });
   s[S.score_team_1] = 3;

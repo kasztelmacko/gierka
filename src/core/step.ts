@@ -70,7 +70,7 @@ import {
 import { pushPerRadian } from './foot-front.ts';
 import { I, type TickInput } from './input.ts';
 import { clamp, cos, round, sin, sqrt } from './math.ts';
-import { clearFinishedMatch, R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
+import { clearFinishedMatch, R, resetRows, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
 /** Gaps below this count as touching, in mm. */
 const TOUCH = 0.02;
@@ -769,7 +769,7 @@ function moveBall(s: SimState): void {
   limitSpeed();
 
   const still = touching > 0 && ballSpeed() < STILL_SPEED;
-  s[S.stranded] = still && outOfReach() ? s[S.stranded] + 1 : 0;
+  if (s[S.goalTimer] === 0) s[S.stranded] = still && outOfReach() ? s[S.stranded] + 1 : 0;
   storeRods(s);
   s[S.ballX] = toUnits(ball.x);
   s[S.ballY] = toUnits(ball.y);
@@ -795,6 +795,8 @@ function updateGoal(s: SimState): void {
       s[S.ballWX] = 0;
       s[S.ballWY] = 0;
       s[S.ballWZ] = 0;
+      if (s[S.stranded] !== 0) resetRows(s);
+      s[S.stranded] = 0;
       clearFinishedMatch(s);
     }
     return;
@@ -810,6 +812,7 @@ function updateGoal(s: SimState): void {
   if (!inGoal()) return;
   const score = x > 0 ? S.score_team_1 : S.score_team_2;
   if (s[score] < MAX_SCORE) s[score]++;
+  s[S.stranded] = 1;
   s[S.goalTimer] = GOAL_PAUSE_TICKS;
 }
 

@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 40;
+export const PHYSICS_VERSION = 41;
 
 /**
  * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds

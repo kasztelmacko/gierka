@@ -92,6 +92,8 @@ export const LOOK = {
   pitchTile: mix(dark, grass, 0.65),
   pitchCorner: mix(dark, grass, 0.78),
   lines: light,
+  /** The rim of a ball behind the wall, which is as light as the frame. */
+  hiddenBall: COLORS.amaranth.hex,
   goal: dark,
   plate: dark,
   bar: mix(light, dark, 0.25),

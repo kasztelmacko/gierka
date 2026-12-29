@@ -164,7 +164,7 @@ const CASES: readonly LockCase[] = [
     layout: { ball: [540, 40] },
     ballV: [12, 0],
     strokes: [{ ticks: 30 }],
-    hash: '4f2e4f3a8692f4b8',
+    hash: 'e3b357e30392fe2d',
   },
   {
     name: 'corner return',
