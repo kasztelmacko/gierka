@@ -86,7 +86,8 @@ describe.each([...NEW])('the %s', (id) => {
     expect([s[S.score_team_1], s[S.score_team_2]]).toEqual([0, 0]);
   });
 
-  test('stops a ball that flies at what stands behind the goal', () => {
+  // The goals of the stadium are open above, as the test after these shows.
+  test.if(id !== 'stadium')('stops a ball that flies at what stands behind the goal', () => {
     for (const end of [1, -1]) {
       const s = launch([end * 500, 30, 115], [end * 12, 0, 1]);
       let furthest = 0;
@@ -116,6 +117,31 @@ describe.each([...NEW])('the %s', (id) => {
     expect(browser.state).toEqual(server.state);
     expect(server.state[rodBase(0) + R.held]).toBeDefined();
   });
+});
+
+test('a ball that flies over a goal of the stadium is out of play, and no goal', () => {
+  for (const end of [1, -1]) {
+    const s = launch([end * 500, 30, 115], [end * 6, 0, 3]);
+    for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput(), 'stadium');
+    expect(isOutside(ARENAS.stadium, place(s)[0], place(s)[1])).toBe(true);
+    expect([s[S.goalTimer], s[S.score_team_1], s[S.score_team_2]]).toEqual([GOAL_PAUSE_TICKS, 0, 0]);
+  }
+});
+
+test('a ball that flies into the stands of the stadium stays on top of them', () => {
+  for (const [vx, vy] of [[0, 14], [0, -14], [11, 8], [-11, -8]]) {
+    const s = launch([150, 0, 130], [vx, vy, 7]);
+    for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput(), 'stadium');
+    let reached = 0;
+    for (let i = 0; i < GOAL_PAUSE_TICKS - 1; i++) {
+      step(s, createInput(), 'stadium');
+      const [x, y, z] = place(s);
+      const inStands = Math.abs(y) > 500 && Math.abs(y) < 750 && Math.abs(x) < 640;
+      if (inStands) reached++;
+      if (inStands && z < 60) throw new Error(`under the stands at ${place(s)}`);
+    }
+    if (vx === 0) expect(reached).toBeGreaterThan(0);
+  }
 });
 
 test('the arena is part of the look, and anything unknown is the standard one', () => {

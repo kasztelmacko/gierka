@@ -5,7 +5,7 @@ import { COLOR_LIST } from './palette.ts';
 /** The part of the look that a row of colours belongs to: a team, or the ball. */
 type Owner = 0 | 1 | 'ball';
 
-const ARENA_NAMES: Record<ArenaId, string> = { standard: 'standard', backyard: 'backyard', mine: 'gold mine', castle: 'castle', factory: 'factory' };
+const ARENA_NAMES: Record<ArenaId, string> = { standard: 'standard', backyard: 'backyard', mine: 'gold mine', castle: 'castle', factory: 'factory', stadium: 'stadium' };
 
 function element(tag: string, className = '', text = ''): HTMLElement {
   const made = document.createElement(tag);

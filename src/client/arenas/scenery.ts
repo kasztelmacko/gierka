@@ -12,6 +12,8 @@ export interface ArenaLook {
   /** Light from below. */
   readonly bounce: string;
   readonly sun: string;
+  /** Straight mown stripes and round markings, as on a football pitch. */
+  readonly football?: boolean;
   build(): ArenaScenery;
 }
 

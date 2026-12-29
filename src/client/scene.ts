@@ -67,6 +67,7 @@ import { castle } from './arenas/castle.ts';
 import { factory } from './arenas/factory.ts';
 import { mine } from './arenas/mine.ts';
 import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
+import { stadium } from './arenas/stadium.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
 import { LOOK, mix, NEON } from './palette.ts';
 
@@ -125,7 +126,7 @@ interface ScoreCube {
 type Paint = typeof LOOK;
 
 /** The arenas besides the standard one, which is the table built here. */
-const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard, mine, castle, factory };
+const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard, mine, castle, factory, stadium };
 
 /** An arena that has been built. It is kept, so that coming back to it takes no time. */
 interface ArenaView {
@@ -134,7 +135,7 @@ interface ArenaView {
   readonly scenery: ArenaScenery | null;
 }
 
-function pitchTexture(paint: Paint): THREE.Texture {
+function pitchTexture(paint: Paint, football = false): THREE.Texture {
   const scale = 2.5;
   const w = FIELD_HALF_X * 2;
   const h = FIELD_HALF_Y * 2;
@@ -151,6 +152,10 @@ function pitchTexture(paint: Paint): THREE.Texture {
   const tileH = h / TILES_Y;
   g.fillStyle = paint.pitchTile;
   for (let i = 0; i < TILES_X; i++) {
+    if (football) {
+      if (i % 2 === 0) g.fillRect(i * tileW - w / 2, -h / 2, tileW, h);
+      continue;
+    }
     for (let j = i % 2; j < TILES_Y; j += 2) {
       g.beginPath();
       g.roundRect(i * tileW - w / 2 + 2, j * tileH - h / 2 + 2, tileW - 4, tileH - 4, 14);
@@ -188,14 +193,22 @@ function pitchTexture(paint: Paint): THREE.Texture {
   g.moveTo(0, -side);
   g.lineTo(0, side);
   g.stroke();
-  outline(-85, -85, 170, 170, MARK_CORNER * 1.6);
+  const arc = (x: number, half: number) => {
+    g.beginPath();
+    g.arc(x, 0, 88, Math.PI - half, Math.PI + half);
+    g.stroke();
+  };
+  if (football) arc(0, Math.PI);
+  else outline(-85, -85, 170, 170, MARK_CORNER * 1.6);
   spot(0, 20);
   for (const end of [1, -1]) {
     g.save();
     g.scale(end, 1);
     outline(edge - 160, -190, 160, 380, [MARK_CORNER, 0, 0, MARK_CORNER]);
     outline(edge - 70, -125, 70, 250, [MARK_CORNER, 0, 0, MARK_CORNER]);
-    outline(edge - 212, -58, 52, 116, [MARK_CORNER, 0, 0, MARK_CORNER]);
+    // The part of the circle around the spot that is outside of the box.
+    if (football) arc(edge - 115, Math.acos(45 / 88));
+    else outline(edge - 212, -58, 52, 116, [MARK_CORNER, 0, 0, MARK_CORNER]);
     spot(edge - 115, 12);
     g.restore();
   }
@@ -540,7 +553,7 @@ export class TableScene {
     const root = scenery?.root ?? new THREE.Group();
     const pitch = new THREE.Mesh(
       new THREE.PlaneGeometry(FIELD_HALF_X * 2, FIELD_HALF_Y * 2),
-      new THREE.MeshStandardMaterial({ map: pitchTexture(paint), roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ map: pitchTexture(paint, theme?.football), roughness: 0.85 }),
     );
     pitch.rotation.x = -Math.PI / 2;
     pitch.receiveShadow = true;

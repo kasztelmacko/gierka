@@ -29,7 +29,7 @@ import {
 // all of them, so play on the ground does not depend on the arena. They differ in what a ball
 // meets that flies higher than the walls.
 
-export const ARENA_IDS = ['standard', 'backyard', 'mine', 'castle', 'factory'] as const;
+export const ARENA_IDS = ['standard', 'backyard', 'mine', 'castle', 'factory', 'stadium'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 
 export interface Arena {
@@ -78,10 +78,9 @@ type Both = (x0: number, x1: number, y0: number, y1: number, z1: number, z0?: nu
 function onGround(
   shape: Pick<Arena, 'halfY' | 'halfX' | 'endHalfY' | 'endX'>,
   behindGoal: (at: Both) => Solid[],
+  { scoreX, scoreHeight }: Pick<Arena, 'scoreX' | 'scoreHeight'> = { scoreX: SCORE_X - 58, scoreHeight: SCORE_HEIGHT + 64 },
 ): Arena {
   const { halfY, halfX, endHalfY, endX } = shape;
-  const scoreX = SCORE_X - 58;
-  const scoreHeight = SCORE_HEIGHT + 64;
   const solids = [1, -1].flatMap((side) => {
     const at: Both = (x0, x1, y0, y1, z1, z0 = 0) => block(side * x0, side * x1, y0, y1, z0, z1, WALL_BOUNCE);
     return [
@@ -98,6 +97,23 @@ function onGround(
   });
   return { ...shape, solids: withScore(solids), ground: 0, bottom: 0, scoreX, scoreHeight };
 }
+
+/**
+ * The stands of the stadium, two rows to a step and as high as the heads of the fans. A step has a
+ * long block on every side, and a square one that fills the round corner.
+ */
+const stands = (at: Both): Solid[] =>
+  [0, 1, 2, 3, 4].flatMap((k) => {
+    const out = k * 64;
+    const top = 60 + k * 34;
+    return [
+      at(782 + out, 1090, -354, 354, top),
+      ...[1, -1].flatMap((s) => [
+        at(0, 670, s * (466 + out), s * 774, top),
+        at(728 + out * 0.7, 1000, s * (412 + out * 0.7), s * 700, top),
+      ]),
+    ];
+  });
 
 const OVER_GOAL = BAR_BOTTOM + BAR_THICKNESS;
 
@@ -156,6 +172,13 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
     at(775, 825, -197, -147, 300, 200),
     at(793, 831, -123, -85, 250, 200),
   ]),
+  /** Advertising boards, open goals with a scoreboard behind them, and stands all around. */
+  stadium: onGround({ halfY: 374, halfX: 700, endHalfY: 112, endX: 626 }, (at) => [
+    // The scoreboard leans back.
+    at(716, 744, -190, 190, 136, 108),
+    at(740, 772, -190, 190, 164, 108),
+    ...stands(at),
+  ], { scoreX: 722, scoreHeight: 152 }),
 };
 
 /** Whether a ball at this place has left the arena, or lies on the ground beside it. */
