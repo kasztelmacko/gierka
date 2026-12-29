@@ -50,12 +50,13 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     title: 'ball position',
     keys: [
       { key: 'R', does: 'throw ball into the middle', codes: ['KeyR'] },
-      { key: 'T', does: 'put ball back at the start', codes: ['KeyT'] },
+      { key: 'T', does: 'playing alone: put ball back', codes: ['KeyT'] },
     ],
   },
   {
     title: 'game',
     keys: [
+      { key: 'Tab', does: 'hold: show goals and roles', codes: ['Tab'] },
       { key: 'Esc', does: 'open / close settings', codes: ['Escape'] },
       { key: 'I', does: 'with Ctrl: show FPS and ping', codes: ['KeyI'] },
     ],

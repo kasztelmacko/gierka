@@ -1,23 +1,24 @@
-import { S } from '../core/index.ts';
+import { createState, GOAL_PAUSE_TICKS, ROWS_STAY_TICKS, S, START_LAYOUT } from '../core/index.ts';
 import { colorOfBall, readLook, type TableLook } from '../net/look.ts';
 import { type Seat, WHOLE } from '../net/seats.ts';
-import { freePlace, type RoomState } from '../net/state.ts';
+import { freePlace, isSolo, type RoomState } from '../net/state.ts';
+import { isOver, isWon } from '../net/world.ts';
 import { Countdown } from './countdown.ts';
 import { byId } from './dom.ts';
-import { Game } from './game.ts';
+import { Ending, rainCubes, verdict } from './ending.ts';
 import { GpuNotice } from './gpu-notice.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
 import { KEY_ICONS } from './key-icons.ts';
 import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
 import { Lobby } from './lobby.ts';
-import { LookPicker } from './look-picker.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { Meter } from './meter.ts';
 import { Online } from './online.ts';
 import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
 import { loadSettings, readSensitivity, saveSettings } from './settings.ts';
+import { Stats } from './stats.ts';
 
 // The stylesheet takes its colours from here.
 for (const name of ['light', 'second', 'dark', 'text'] as const) {
@@ -31,9 +32,9 @@ const canvas = byId<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
 const queue = new InputQueue();
 const controls = new RodControls();
-/** The table for practice. It runs on this computer alone. */
-const practice = new Game(queue, settings, controls);
-/** The room with friends, and its match if one is on. */
+/** The table behind the menus. Nothing moves on it. */
+const table = createState(START_LAYOUT);
+/** The room, and its match if one is on. */
 const online: Online = new Online(queue, settings, controls, {
   room: followRoom,
   tossed: (by) => toast(`${by} threw the ball in`),
@@ -51,17 +52,20 @@ const online: Online = new Online(queue, settings, controls, {
 });
 const meter = new Meter(byId('meter'));
 const countdown = new Countdown(byId('countdown'));
+const stats = new Stats();
 /** The room this player is in, in its lobby or its match. */
 let room: RoomState | null = null;
 let inMatch = false;
+/** Whether this match is over and its final table filled in. */
+let ended = false;
 /** Whether a note about waiting is on the screen. */
 let waited = false;
 
-type Screen = 'start' | 'lobby' | 'settings' | 'play';
+type Screen = 'start' | 'lobby' | 'settings' | 'play' | 'end';
 let screen: Screen = 'start';
 /** Where Esc leads from the settings. */
 let behind: Exclude<Screen, 'settings'> = 'start';
-/** The game runs exactly while no menu is open. */
+/** Whether a match is on and no menu is open. */
 let playing = false;
 /**
  * When the browser last let go of the mouse. It does so on Esc by itself, and some browsers
@@ -117,7 +121,7 @@ function openTab(tab: HTMLButtonElement): void {
 }
 
 const tabsBeside = (tab: HTMLButtonElement) => [
-  ...tab.closest('[role=tablist]')!.querySelectorAll<HTMLButtonElement>('[role=tab]:not([hidden])'),
+  ...tab.closest('[role=tablist]')!.querySelectorAll<HTMLButtonElement>('[role=tab]'),
 ];
 
 for (const tab of document.querySelectorAll<HTMLButtonElement>('[role=tab]')) {
@@ -132,28 +136,7 @@ for (const tab of document.querySelectorAll<HTMLButtonElement>('[role=tab]')) {
   });
 }
 
-/** The next room of this player, and practice, look the same. */
-function keepLook(look: TableLook): void {
-  // The ball may be where the other arena has a wall.
-  if (look.arena !== settings.arena) practice.reset();
-  Object.assign(settings, look);
-  saveSettings(settings);
-}
-
-const practiceLook = new LookPicker(byId('panel-practice'), (look) => {
-  keepLook(look);
-  refresh();
-});
-
-/** In a room, the host picks the look in the lobby instead. */
-function refreshPracticeTab(): void {
-  const tab = byId<HTMLButtonElement>('tab-practice');
-  if (room && tab.ariaSelected === 'true') openTab(byId<HTMLButtonElement>('tab-keys'));
-  tab.hidden = byId('tab-practice-stick').hidden = room !== null;
-  practiceLook.show(readLook(settings), true);
-}
-
-/** The look of the room, or that of practice. */
+/** The look of the room, or that of the next one this player opens. */
 const currentLook = (): TableLook => (room ? readLook(JSON.parse(room.look)) : settings);
 
 sensitivitySlider.addEventListener('input', () => {
@@ -172,15 +155,14 @@ function refresh(): void {
   scene.setSeat(seat);
   controls.setSlots(seat.slots);
   refreshExits();
-  refreshPracticeTab();
 }
 
 /** The buttons under the settings, which depend on where the player came from. */
 function refreshExits(): void {
-  byId('take-place').hidden = !(watching() && room!.waiting);
-  byId('end-match').hidden = !(inMatch && room!.host === online.id);
+  byId('take-place').hidden = !(watching() && room?.waiting);
+  byId('end-match').hidden = !(inMatch && room?.host === online.id);
   byId('exit').querySelector('span')!.textContent = inMatch ? 'leave game' : room ? 'lobby' : 'start menu';
-  const back = { start: 'the start menu', lobby: 'the lobby', play: inMatch ? 'the game' : 'practice' }[behind];
+  const back = { start: 'the start menu', lobby: 'the lobby', play: 'the game', end: 'the final table' }[behind];
   byId('esc-note').textContent = `Esc goes back to ${back}.`;
 }
 
@@ -226,30 +208,29 @@ function show(next: Screen): void {
   if (next === 'settings' && screen !== 'settings') behind = screen;
   screen = next;
   byId('menu').hidden = next === 'play';
-  for (const name of ['start', 'lobby', 'settings'] as const) byId(`screen-${name}`).hidden = name !== next;
+  for (const name of ['start', 'lobby', 'settings', 'end'] as const) byId(`screen-${name}`).hidden = name !== next;
   refresh();
 }
 
-/** Closes the menu. The game runs from here on. */
+/** Closes the menu during a match. The hands count from here on. */
 function play(): void {
   if (playing) return;
   playing = true;
   show('play');
   document.body.classList.add('playing');
   (document.activeElement as HTMLElement | null)?.blur();
-  if (inMatch) online.start();
-  else practice.start(performance.now());
+  online.start();
   tryCapture();
 }
 
-/** Opens a menu, and stops the game if it was running. */
+/** Opens a menu, and lets go of the rows. */
 function openMenu(next: Exclude<Screen, 'play'>): void {
   show(next);
   if (!playing) return;
   playing = false;
+  stats.show(false);
   document.body.classList.remove('playing');
-  if (inMatch) online.pause();
-  else practice.pause();
+  online.pause();
   if (mouseCaptured()) document.exitPointerLock();
   // A note about the mouse is of no use in a menu.
   if (!waited) hideToast();
@@ -304,15 +285,16 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault();
   if (event.repeat) return;
   tryCapture();
-  if (event.code === 'KeyT') {
-    // In a match this would give team 1 the ball.
-    if (inMatch) return;
-    practice.reset();
+  if (event.code === 'Tab') {
+    // The match goes on, and so do the hands.
+    stats.show(true);
+  } else if (event.code === 'KeyT') {
+    // With an opponent it would give one team the ball.
+    if (!isSolo(room!) || watching() || online.settled[S.goalTimer] > 0) return;
+    online.reset();
     toast('Reset');
-  } else if (event.code === 'KeyR') {
-    if (inMatch) online.toss();
-    else practice.toss();
-  } else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
+  } else if (event.code === 'KeyR') online.toss();
+  else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
 });
 document.addEventListener('keyup', (event) => {
   if (event.code === 'Escape') {
@@ -320,7 +302,8 @@ document.addEventListener('keyup', (event) => {
     if (playing) tryCapture();
     return;
   }
-  if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
+  if (event.code === 'Tab') stats.show(false);
+  else if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
 });
 window.addEventListener('blur', () => {
   escapeDown = false;
@@ -346,6 +329,41 @@ function currentSeat(): Seat {
   return (inMatch && online.seat) || WHOLE[0];
 }
 
+/** The browser gives the mouse away only after a click, which guests may not have made yet. */
+function askForMouse(): void {
+  window.setTimeout(() => {
+    if (playing && inMatch && !mouseCaptured()) toast('Click to take the mouse', true);
+  }, 500);
+}
+
+/** Goes to the final table when the match is over, and back to the table when the next one starts. */
+function followEnd(): void {
+  const over = inMatch && isOver(online.settled);
+  if (over && !ended) {
+    ending.fill(room!, online.id!, online.settled);
+    if (screen === 'play') openMenu('end');
+    else behind = 'end';
+    refreshExits();
+  } else if (!over && ended) {
+    if (screen === 'end') {
+      play();
+      askForMouse();
+    } else if (inMatch) behind = 'play';
+    refreshExits();
+  }
+  ended = over;
+}
+
+/** The big text over the table. */
+function announce(ticksLeft: number): void {
+  if (!playing) countdown.show('');
+  else if (!inMatch || !isWon(online.settled)) countdown.count(ticksLeft);
+  else if (online.settled[S.goalTimer] <= GOAL_PAUSE_TICKS - ROWS_STAY_TICKS) {
+    const text = verdict(online.settled, online.seat?.team ?? null);
+    if (countdown.show(text) && text !== 'Defeat') rainCubes(room!, online.settled);
+  }
+}
+
 /** Goes to the lobby, the match or the start menu, as the room says. */
 function followRoom(next: RoomState | null): void {
   const { code, id } = online;
@@ -358,15 +376,11 @@ function followRoom(next: RoomState | null): void {
   if (room?.playing && !inMatch) {
     // Someone whose link leads right into a match has not read it yet.
     if (!arrived) gpuNotice.close();
-    practice.pause();
     inMatch = true;
     lastGoals = 0;
     if (playing) online.start();
     else play();
-    // The browser gives the mouse away only after a click, which guests may not have made yet.
-    window.setTimeout(() => {
-      if (playing && inMatch && !mouseCaptured()) toast('Click to take the mouse', true);
-    }, 500);
+    askForMouse();
   } else if (!room?.playing && (inMatch || arrived || left)) {
     // Still as part of the match, if there was one, so that it lets go of the rows.
     openTab(byId<HTMLButtonElement>('tab-lobby'));
@@ -374,7 +388,7 @@ function followRoom(next: RoomState | null): void {
     hideToast();
     inMatch = false;
   }
-  const waiting = inMatch && room!.waiting;
+  const waiting = inMatch && room!.waiting && !isOver(online.settled);
   if (waiting) toast(watching() ? 'Waiting for a player. Press Esc to take the place' : 'Waiting for a player', true);
   else if (inMatch && waited) hideToast();
   waited = waiting;
@@ -402,7 +416,9 @@ const lobby: Lobby = new Lobby(settings.name, {
   ready: online.ready,
   begin: online.begin,
   decorate(look) {
-    keepLook(look);
+    // The next room of this player looks the same.
+    Object.assign(settings, look);
+    saveSettings(settings);
     online.decorate(look);
   },
   rename(name) {
@@ -412,18 +428,15 @@ const lobby: Lobby = new Lobby(settings.name, {
   },
 });
 
-byId('practice').addEventListener('click', () => {
-  // A room that is still opening would interrupt.
-  online.leave();
-  lobby.say('');
-  play();
-});
+const ending = new Ending({ again: online.begin, lobby: online.end, leave: leaveRoom });
+
 byId('open-settings').addEventListener('click', () => openMenu('settings'));
 byId('end-match').addEventListener('click', online.end);
 byId('take-place').addEventListener('click', () => {
   const place = room && freePlace(room);
   if (place !== null) online.sit(place);
-  play();
+  if (ended) openMenu('end');
+  else play();
 });
 byId('exit').addEventListener('click', () => {
   if (inMatch) leaveRoom();
@@ -433,22 +446,21 @@ byId('exit').addEventListener('click', () => {
 function frame(): void {
   const now = performance.now();
   online.frame(now);
-  if (meter.shown) online.measurePing(now);
+  // The others see it in the stats.
+  if (meter.shown || inMatch) online.measurePing(now);
   meter.frame(now, online.ping);
-  const shown = inMatch ? online.state : practice.state;
+  const shown = inMatch ? online.state : table;
   scene.setHeld(watching() ? [] : controls.held(), shown);
   if (inMatch) {
     announceOut(online.settled);
-    scene.setScore(online.settled[S.score_team_1], online.settled[S.score_team_2]);
-    scene.render(online.state, online.state, 0);
-  } else {
-    const alpha = practice.advance(now);
-    const { state, before } = practice;
-    announceOut(state);
-    scene.setScore(state[S.score_team_1], state[S.score_team_2]);
-    scene.render(before, state, alpha);
   }
-  countdown.show(playing ? shown[S.goalTimer] : 0);
+  const score = inMatch ? online.settled : table;
+  scene.setScore(score[S.score_team_1], score[S.score_team_2]);
+  scene.render(shown, shown, 0);
+  if (room && stats.shown) stats.render(room, online.id!, online.settled);
+  followEnd();
+  if (ended) ending.update(room!, online.id!);
+  announce(shown[S.goalTimer]);
   if (!playing || gpuNotice.open) for (const part of blocks) part.render();
   requestAnimationFrame(frame);
 }
@@ -456,7 +468,7 @@ function frame(): void {
 refresh();
 const invited = Online.invited();
 if (invited) enterRoom(invited);
-const blocks = ['start-blocks', 'lobby-tab-blocks', 'lobby-blocks', 'tab-blocks', 'panel-blocks', 'exit-blocks', 'notice-blocks'].map(
+const blocks = ['start-blocks', 'lobby-tab-blocks', 'lobby-blocks', 'tab-blocks', 'panel-blocks', 'exit-blocks', 'end-blocks', 'notice-blocks'].map(
   (id) => new MenuBlocks(byId<HTMLCanvasElement>(id)),
 );
 requestAnimationFrame(frame);

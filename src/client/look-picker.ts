@@ -20,7 +20,7 @@ function block(tag: string, tone: string, text = ''): HTMLElement {
   return made;
 }
 
-/** The choice of team colours, ball and arena, in the lobby for a room and in the settings for practice. */
+/** The choice of team colours, ball and arena of a room. */
 export class LookPicker {
   private look: TableLook = readLook(null);
   private readonly swatches: { owner: Owner; hex: string; input: HTMLInputElement }[] = [];
@@ -85,8 +85,7 @@ export class LookPicker {
   private radio(group: HTMLElement, choose: () => void): HTMLInputElement {
     const input = document.createElement('input');
     input.type = 'radio';
-    // The page has more than one picker, and each has its own groups.
-    input.name = `${this.host.id} ${group.getAttribute('aria-label')}`;
+    input.name = group.getAttribute('aria-label')!;
     input.addEventListener('change', choose);
     return input;
   }

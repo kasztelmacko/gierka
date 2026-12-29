@@ -37,10 +37,29 @@ interface Block {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   /** Light plate behind the chosen colour. */
   readonly plate: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> | null;
+  /** How far its front always stands out, for the parts of a pitch. */
+  readonly rise: number;
   size: string;
   /** Design and colour of a ball that is drawn. */
   look: string;
   height: number;
+}
+
+/** The squares of the pitch, one pixel each. */
+function pitchTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [10, 4];
+  const g = canvas.getContext('2d')!;
+  for (let x = 0; x < canvas.width; x++) {
+    for (let y = 0; y < canvas.height; y++) {
+      g.fillStyle = (x + y) % 2 ? LOOK.pitch : LOOK.pitchTile;
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  return texture;
 }
 
 /** Draws the blocks of everything that shares a parent with the canvas. */
@@ -67,6 +86,7 @@ export class MenuBlocks {
       element,
       mesh: this.addMesh(),
       plate: element.matches('input') ? this.addMesh() : null,
+      rise: Number(element.dataset.rise ?? 0),
       size: '',
       look: '',
       height: 0,
@@ -108,7 +128,7 @@ export class MenuBlocks {
   }
 
   private place(block: Block, canvas: DOMRect, share: number): void {
-    const { element, mesh, plate } = block;
+    const { element, mesh, plate, rise } = block;
     const { depth } = this;
     const { left, top, width: w, height: h } = element.getBoundingClientRect();
     mesh.visible = w > 0;
@@ -125,6 +145,7 @@ export class MenuBlocks {
       block.size = size;
       mesh.geometry.dispose();
       if (ball) mesh.geometry = ballGeometry(h / 2);
+      else if (stick && h > w) mesh.geometry = new THREE.CylinderGeometry(w / 2, w / 2, h, 16);
       else if (stick) mesh.geometry = new THREE.CylinderGeometry(h / 2, h / 2, w, 16).rotateZ(Math.PI / 2);
       else mesh.geometry = new RoundedBoxGeometry(w, h, depth, 4, EDGE);
       if (plate) {
@@ -150,7 +171,14 @@ export class MenuBlocks {
       mesh.position.set(x, y, block.height);
       return;
     }
-    mesh.position.set(x, y, block.height - depth / 2);
+    // A bar is thinner than a block, and lies with its top at the rise.
+    mesh.position.set(x, y, block.height + rise - (stick && rise > 0 ? w : depth) / 2);
+    if (tone === 'pitch') {
+      if (mesh.material.map) return;
+      mesh.material.map = pitchTexture();
+      mesh.material.needsUpdate = true;
+      return;
+    }
     const { color } = mesh.material;
     color.set(TONES[chosen && !plate ? 'light' : tone] ?? tone);
     if (taken) color.multiplyScalar(0.3);

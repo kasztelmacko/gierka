@@ -13,6 +13,11 @@ export const Member = schema(
     /** False while the connection is broken. The seat is kept for a while. */
     here: t.boolean().default(true),
     ready: t.boolean().default(false),
+    /** What they did in this match. */
+    goals: t.uint8().default(0),
+    ownGoals: t.uint8().default(0),
+    /** Time to the server and back in ms, as their browser measures it, or 0 before that. */
+    ping: t.uint16().default(0),
   },
   'Member',
 );
@@ -43,9 +48,16 @@ export const sizesOf = ({ size1, size2 }: Pick<RoomState, 'size1' | 'size2'>): S
 
 export const seatedIn = ({ members }: RoomState): Member[] => [...members.values()].filter(({ seat }) => seat >= 0);
 
-/** Both teams have someone, and everyone who plays is ready. */
+/** Whether the match is for one player, with nobody at the rows of the other team. */
+export const isSolo = ({ size1, size2 }: Pick<RoomState, 'size1' | 'size2'>): boolean => size1 + size2 === 1;
+
+/**
+ * Someone plays, both teams have a player unless there is only one, and everyone who plays is
+ * ready. Whoever is alone in the lobby has nobody to tell that.
+ */
 export const canStart = (state: RoomState): boolean =>
-  Math.min(...sizesOf(state)) > 0 && seatedIn(state).every(({ ready }) => ready);
+  (isSolo(state) || Math.min(...sizesOf(state)) > 0) &&
+  (state.members.size === 1 || seatedIn(state).every(({ ready }) => ready));
 
 /** The first place that a match needs and nobody is at, or null. */
 export const freePlace = (state: RoomState): number | null =>

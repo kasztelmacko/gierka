@@ -41,8 +41,10 @@ body.playing {
   left: 50%;
   top: 45%;
   transform: translate(-50%, -50%);
-  font-size: 34vh;
+  /* The words are longer than the numbers. */
+  font-size: min(34vh, 22vw);
   line-height: 1;
+  white-space: nowrap;
   -webkit-text-stroke: 0.09em var(--main-dark);
   paint-order: stroke fill;
   pointer-events: none;
@@ -294,11 +296,6 @@ p {
   aspect-ratio: 1;
 }
 
-/* The settings are narrower than the lobby, and the ball colours fit beside these. */
-#panel-practice .balls label {
-  width: calc(var(--block) * 1.7);
-}
-
 em[data-block] {
   width: var(--block);
   height: var(--block);
@@ -393,24 +390,89 @@ button:disabled {
 
 /* As high in both tabs, so the tabs stay in place. */
 .lobby-panels {
-  min-height: calc(var(--block) * 11);
+  min-height: calc(var(--block) * 15.6);
 }
 
 .teams {
   display: flex;
   gap: calc(var(--block) * 0.8);
-  padding-top: calc(var(--block) * 1.2);
+  padding-top: calc(var(--block) * 0.9);
 }
 
+/* Room for an empty place, so nothing below moves when someone comes. */
 .team {
-  display: grid;
   flex: 1;
-  gap: calc(var(--block) * 0.6);
+  min-width: 0;
+  height: calc(var(--block) * 9.1);
+}
+
+.pitch {
+  position: relative;
+  height: calc(var(--block) * 4.1);
+  margin-bottom: calc(var(--block) * 0.45);
+}
+
+.pitch i {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+.pitch .frame,
+.pitch .grass {
+  inset: 0;
+  width: auto;
+  height: auto;
+  translate: none;
+}
+
+.pitch .grass {
+  inset: calc(var(--block) * 0.17);
+}
+
+.pitch .goal {
+  top: 50%;
+  width: calc(var(--block) * 0.5);
+  height: calc(var(--block) * 1.4);
+}
+
+.pitch .bar {
+  top: calc(var(--block) * -0.2);
+  width: calc(var(--block) * 0.17);
+  height: calc(100% + var(--block) * 0.3);
+  translate: -50% 0;
+}
+
+/* Down to the block of the player. */
+.pitch .bar.held {
+  height: calc(100% + var(--block) * 0.75);
+}
+
+.pitch .figure {
+  width: calc(var(--block) * 0.48);
+  height: calc(var(--block) * 0.42);
+}
+
+.players {
+  display: flex;
+  gap: calc(var(--block) * 0.4);
+}
+
+.player {
+  flex: 1;
   min-width: 0;
 }
 
-.team .row {
-  margin: 0;
+.nick {
+  width: 100%;
+  height: calc(var(--block) * 1.15);
+}
+
+.player .row {
+  margin: calc(var(--block) * 0.45) 0;
+}
+
+.free {
+  width: 100%;
 }
 
 .team .field input {
@@ -457,7 +519,7 @@ button[aria-disabled='true'] {
 .actions {
   display: flex;
   gap: calc(var(--block) * 0.5);
-  margin-top: calc(var(--block) * 1.2);
+  margin-top: calc(var(--block) * 0.7);
 }
 
 .actions button {
@@ -522,7 +584,118 @@ button[aria-disabled='true'] {
   color: inherit;
 }
 
-.team button.fill,
+button.nick,
 .team .field input {
-  font-size: 1.15em;
+  font-size: 1.35em;
+}
+
+/* Over the match, which goes on. */
+#stats {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--main-dark) 50%, transparent);
+  font-size: calc(var(--block) * 0.42);
+  pointer-events: none;
+}
+
+#stats .board,
+#screen-end .board {
+  width: min(var(--block) * 22.5, 100vw - 48px);
+}
+
+.stats-score {
+  width: calc(var(--block) * 4);
+  height: calc(var(--block) * 1.75);
+  margin: 0 auto calc(var(--block) * 0.9);
+  font-size: 3em;
+}
+
+.stats-table [role='row'] {
+  display: flex;
+  align-items: center;
+  margin-bottom: calc(var(--block) * 0.5);
+}
+
+.stats-table .apart {
+  margin-top: calc(var(--block) * 1.1);
+}
+
+.stats-table [role='row']:first-child {
+  gap: calc(var(--block) * 0.24);
+  margin-bottom: calc(var(--block) * 0.2);
+  text-align: center;
+}
+
+.stats-table b[data-block] {
+  width: var(--block);
+}
+
+.stats-table .player {
+  flex: 1;
+  font-size: 1.3em;
+}
+
+.stats-table .role {
+  flex: none;
+  width: calc(var(--block) * 4.5);
+}
+
+.stats-table :is(.goals, .own-goals, .ping) {
+  flex: none;
+  width: calc(var(--block) * 2.8);
+}
+
+.stats-table :is(.goals, .own-goals)[data-block] {
+  font-size: 1.4em;
+}
+
+.stats-table [role='columnheader'].player {
+  font-size: 1em;
+  text-align: left;
+}
+
+/* Two lines, so the lobby stays in place when the note gets shorter. */
+#lobby-status {
+  min-height: 2.4em;
+  line-height: 1.2;
+}
+
+#screen-end .actions {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: calc(var(--block) * 0.8);
+}
+
+#screen-end .actions button:not(.fill) {
+  width: calc(var(--block) * 4.6);
+}
+
+#end-leave {
+  margin-left: auto;
+}
+
+#end-status {
+  flex: 1;
+  margin: 0;
+}
+
+/* Below the buttons of the host. */
+#play-again:not([hidden]) ~ #end-status {
+  flex: 0 0 100%;
+  order: 1;
+  min-height: 1.2em;
+}
+
+/* Falls when a match is won. */
+.cube {
+  position: fixed;
+  top: -6vh;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 3px;
+  background: var(--color);
+  box-shadow: 0 calc(var(--size) * 0.35) 0 color-mix(in srgb, var(--color) 60%, var(--main-dark));
+  pointer-events: none;
 }
