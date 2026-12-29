@@ -61,6 +61,12 @@ degrees for a tap and quicker the longer the key is held, from 0.02 to 0.15 m/s.
 be pressed or let go while the key is held. The numbers are in
 `src/client/input/key-row.ts`.
 
+Flicking over and over tires the hand on the keys. The first full turn, or about seven quick taps
+in a row, goes at full speed. After that every flick is slower, down to 0.2 m/s, and so are its shots.
+About two taps a second can go on forever. A tired hand is back at full speed after 2 s without a flick and
+fully rested after 4 s. The number of the keyboard row empties to show it, only to its own player.
+Picking another row does not help. Tilting with Shift, sliding and the mouse do not tire the hand.
+
 The foot goes where the mouse puts it, and the ball leaves at the speed of the
 foot. There is no speed boost. Pushing at 1 m/s gives a ball at 1 m/s, sideways or
 forwards. From then on only physics acts:

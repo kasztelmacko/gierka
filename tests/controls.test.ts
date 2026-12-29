@@ -371,7 +371,7 @@ describe('keyboard rod', () => {
     }
   });
 
-  test('holding A or D turns the rod around at the speed of the flick, and it stays where it is let go', () => {
+  test('holding A or D turns the rod all the way around, slower once the hand is tired, and it stays where it is let go', () => {
     for (const team of [0, 1] as const) {
       for (const [code, right] of [['KeyD', 1], ['KeyA', -1]] as const) {
         for (const extra of [0, 30, 60, 90]) {
@@ -385,13 +385,13 @@ describe('keyboard rod', () => {
             tick();
             const now = way * lean(rod(MIDFIELD, R.angle));
             const step = (((now - last) % 360) + 360) % 360;
-            // 1 m/s at the height of the ball, without a stop at 70 degrees.
-            expect(step).toBeGreaterThan(1.5);
-            expect(step).toBeLessThan(2.5);
+            // 1 m/s at the height of the ball for the first turn, without a stop at 70 degrees, and then down to 0.2 m/s.
+            expect(step).toBeGreaterThan(turned < 300 ? 1.5 : 0.3);
+            expect(step).toBeLessThan(i > TICK_RATE ? 0.6 : 2.5);
             turned += step;
             last = now;
           }
-          expect(turned).toBeGreaterThan(4 * 360);
+          expect(turned).toBeGreaterThan(1.5 * 360);
           tick(up(code));
           run(10);
           const angle = rod(MIDFIELD, R.angle);
@@ -400,6 +400,50 @@ describe('keyboard rod', () => {
         }
       }
     }
+  });
+
+  /** Taps D with these ticks down and up, and gives the turn of each tap in degrees. */
+  const taps = ({ tick, run, rod }: ReturnType<typeof setUp>, count: number, held: number, pause: number) =>
+    Array.from({ length: count }, () => {
+      const from = lean(rod(MIDFIELD, R.angle));
+      tick(down('KeyD'));
+      run(held - 1);
+      tick(up('KeyD'));
+      run(pause - 1);
+      return (((lean(rod(MIDFIELD, R.angle)) - from) % 360) + 360) % 360;
+    });
+
+  test('tapping D over and over makes the flicks weak, and a rest brings them back', () => {
+    const game = setUp(0, 300);
+    // 75 ms down and 75 ms up, as fast as a hand clicks.
+    const turns = taps(game, 20, 36, 36);
+    const full = turns[0];
+    for (const turn of turns.slice(0, 5)) expect(Math.abs(turn - full)).toBeLessThan(2);
+    for (const turn of turns.slice(14)) expect(turn).toBeLessThan(full * 0.35);
+    // Another row is moved by the same hand.
+    game.tick(down('Digit3'));
+    game.tick(down('Digit4'));
+    expect(taps(game, 1, 36, 36)[0]).toBeLessThan(full * 0.35);
+    game.run(2.2 * TICK_RATE);
+    expect(Math.abs(taps(game, 1, 36, 36)[0] - full)).toBeLessThan(2);
+  });
+
+  test('two flicks a second never get weaker', () => {
+    const turns = taps(setUp(0, 300), 30, 36, TICK_RATE / 2 - 36);
+    for (const turn of turns) expect(Math.abs(turn - turns[0])).toBeLessThan(2);
+  });
+
+  test('many tiny taps tire the hand too', () => {
+    const game = setUp(0, 300);
+    taps(game, 40, 10, 50);
+    expect(game.controls.strength).toBeLessThan(0.1);
+  });
+
+  test('tilting with Shift and the mouse do not tire the hand', () => {
+    const { controls, tick, run } = setUp(0, 300);
+    tick(down('ShiftLeft'), down('KeyD'));
+    run(2 * TICK_RATE, move(20));
+    expect(controls.strength).toBe(1);
   });
 
   test('the newest key wins', () => {

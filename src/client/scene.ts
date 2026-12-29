@@ -282,8 +282,11 @@ function plateGeometry(): THREE.BufferGeometry {
   return toCreasedNormals(solid.translate(0, 0, edge - depth / 2), 0.6);
 }
 
-/** A rounded block with a number marks a rod. Only its filling is transparent. */
-function labelTexture(text: string, color: string, ink: string): THREE.Texture {
+/** The filling of a row number sinks in this many steps. */
+const FILL_STEPS = 16;
+
+/** A rounded block with a number marks a rod. Only its filling is transparent, and it is as high as fill, from 0 to 1. */
+function labelTexture(text: string, color: string, ink: string, fill: number): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d')!;
@@ -291,7 +294,10 @@ function labelTexture(text: string, color: string, ink: string): THREE.Texture {
   g.roundRect(10, 10, 108, 108, 22);
   g.fillStyle = color;
   g.globalAlpha = 0.35;
-  g.fill();
+  g.save();
+  g.clip();
+  g.fillRect(10, 10 + 108 * (1 - fill), 108, 108 * fill);
+  g.restore();
   g.globalAlpha = 1;
   // A light border would not show on the light table. The main row has the darkest one.
   g.strokeStyle = color === NEON.first ? ink : mix(color, ink, 0.35);
@@ -764,10 +770,11 @@ export class TableScene {
     return { root, spinner, grip, plastic, trim, bar, rubber, team, label };
   }
 
-  private label(text: string, color: string): THREE.Texture {
-    const key = text + color;
+  private label(text: string, color: string, fill: number): THREE.Texture {
+    const level = Math.ceil(fill * FILL_STEPS) / FILL_STEPS;
+    const key = `${text}${color}/${level}`;
     let texture = this.labels.get(key);
-    if (!texture) this.labels.set(key, (texture = labelTexture(text, color, this.ink)));
+    if (!texture) this.labels.set(key, (texture = labelTexture(text, color, this.ink, level)));
     return texture;
   }
 
@@ -819,9 +826,10 @@ export class TableScene {
 
   /**
    * Numbers the rows this player can pick, with colours for the two in hand, and those the other
-   * team holds, without telling which of them is the main one.
+   * team holds, without telling which of them is the main one. The number of the row on the keys
+   * empties as the hand there tires.
    */
-  setHeld(held: readonly HeldRod[], state: ArrayLike<number>): void {
+  setHeld(held: readonly HeldRod[], state: ArrayLike<number>, strength: number): void {
     this.rods.forEach(({ label, team }, index) => {
       const slot = TEAM_RODS[team].indexOf(index);
       const own = team === this.team;
@@ -834,7 +842,7 @@ export class TableScene {
       label.visible = own ? this.slots.includes(slot) : inHand;
       // The far ones look smaller.
       label.scale.setScalar(own ? 46 : 56);
-      const texture = this.label(String(slot + 1), color);
+      const texture = this.label(String(slot + 1), color, mine && !mine.selected ? strength : 1);
       if (label.material.map !== texture) {
         label.material.map = texture;
         label.material.needsUpdate = true;

@@ -450,7 +450,7 @@ function frame(): void {
   if (meter.shown || inMatch) online.measurePing(now);
   meter.frame(now, online.ping);
   const shown = inMatch ? online.state : table;
-  scene.setHeld(watching() ? [] : controls.held(), shown);
+  scene.setHeld(watching() ? [] : controls.held(), shown, controls.strength);
   if (inMatch) {
     announceOut(online.settled);
   }

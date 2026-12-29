@@ -205,6 +205,11 @@ export class RodControls {
     });
   }
 
+  /** How much strength the hand on the keys has left for flicks, from 0 to 1. */
+  get strength(): number {
+    return this.turn.strength;
+  }
+
   held(): readonly HeldRod[] {
     return [
       { slot: this.selected, selected: true },
