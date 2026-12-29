@@ -101,17 +101,22 @@ test('the same seed gives the same toss', () => {
   expect(run(5)).not.toBe(run(6));
 });
 
-test('after a goal the ball is thrown into the middle, and a finished match starts over', () => {
+test('after a goal the ball is thrown into the middle, but a match that is won stands still', () => {
   const game = new World();
   game.state[S.goalTimer] = 2;
-  game.state[S.score_team_1] = MAX_SCORE;
+  game.state[S.score_team_1] = MAX_SCORE - 1;
   expect(game.step(input)).toBe(false);
   expect(game.state[S.goalTimer]).toBe(1);
   expect(game.step(input)).toBe(true);
   expect(game.state[S.goalTimer]).toBe(0);
-  expect(game.state[S.score_team_1]).toBe(0);
+  expect(game.state[S.score_team_1]).toBe(MAX_SCORE - 1);
   expect(Math.abs(ballX(game.state))).toBeLessThan(100);
   expect(toMm(game.state[S.ballZ])).toBeGreaterThan(100);
+  game.state[S.goalTimer] = 3;
+  game.state[S.score_team_1] = MAX_SCORE;
+  for (let i = 0; i < 9; i++) expect(game.step(input)).toBe(false);
+  expect(game.state[S.goalTimer]).toBe(1);
+  expect(game.state[S.score_team_1]).toBe(MAX_SCORE);
 });
 
 test('after a goal all rows glide back to the middle, upright, before the toss, but not after the ball left play', () => {

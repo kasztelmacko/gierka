@@ -143,6 +143,9 @@ the lobby, and anyone can leave the game.
 Whoever is alone in the lobby can start at once and plays with nobody at the rows of the other team.
 Friends who open the link during such a game watch until the host takes everyone back to the lobby.
 
+The first team with ten goals wins. Its players see "Victory" and the others "Defeat", and then the
+final table. From there the host starts another match with the same teams or takes everyone to the lobby.
+
 A match starts with a toss. It goes on while a player has the settings open, and waits while one is
 missing. A broken connection repairs itself, and loading the page again leads back into the match.
 The place is kept for 30 seconds, but someone who watches may take it at once, from the settings.

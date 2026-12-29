@@ -4,7 +4,7 @@ import { HandsInput } from '../net/hands.ts';
 import { readLook } from '../net/look.ts';
 import { inPlay, NAME_LENGTH, otherPlace, PLACES, plays, seatAt, type Sizes, teamAt } from '../net/seats.ts';
 import { canStart, freePlace, isSolo, Member, RoomState, seatedIn, sizesOf } from '../net/state.ts';
-import { NET_RATE, STEPS, World } from '../net/world.ts';
+import { isOver, isWon, NET_RATE, STEPS, World } from '../net/world.ts';
 import { Hearing } from './hearing.ts';
 import { Scorers } from './scorers.ts';
 
@@ -79,18 +79,18 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       if (this.isHost(client) && !this.state.playing) this.state.look = JSON.stringify(readLook(look));
     },
     start: (client: Client) => {
-      if (!this.isHost(client) || this.state.playing || !canStart(this.state)) return;
+      if (!this.isHost(client)) return;
+      if (this.state.playing) {
+        // Another one with the same teams.
+        if (isOver(this.world.state) && !this.state.waiting) this.begin();
+        return;
+      }
+      if (!canStart(this.state)) return;
       // Whoever plays alone gets the first place of the team, the only one the match has there.
       for (const member of seatedIn(this.state)) {
         if (!this.inSeat(otherPlace(member.seat))) member.seat -= member.seat % 2;
       }
-      this.world = new World();
-      this.scorers = new Scorers();
-      this.clearGoals();
-      this.world.seed = randomSeed();
-      // Nobody has an advantage from the first ball.
-      this.world.toss(randomSeed());
-      this.world.write(this.state.world);
+      this.begin();
       this.state.playing = true;
       this.checkTeams();
     },
@@ -102,10 +102,9 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     },
     toss: (client: Client) => {
       const { name, seat } = this.member(client);
-      if (!this.running || seat < 0) return;
+      if (!this.running || seat < 0 || isWon(this.world.state)) return;
       this.world.toss(randomSeed());
       this.scorers.forget();
-      this.startOver();
       this.broadcast('tossed', name);
     },
     reset: (client: Client) => {
@@ -230,7 +229,8 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     for (const [id, member] of this.state.members) {
       const inputs = this.inputs.get(id);
       const seat = seatAt(member.seat, this.sizes);
-      if (!running || !seat) {
+      // The dev server brings rooms back after a change of the code, but not what was heard in them.
+      if (!running || !seat || !this.hearing.has(id)) {
         // What the hands do meanwhile does not count.
         inputs.drain();
         this.hearing.set(id, new Hearing());
@@ -257,16 +257,16 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     if (!thrown) return;
     this.world.seed = randomSeed();
     this.scorers.forget();
-    this.startOver();
   }
 
-  /** The goals of the players go back to 0 along with the score. */
-  private startOver(): void {
-    const { state } = this.world;
-    if (state[S.score_team_1] + state[S.score_team_2] === 0) this.clearGoals();
-  }
-
-  private clearGoals(): void {
+  /** A new match from 0:0. */
+  private begin(): void {
+    this.world = new World();
+    this.scorers = new Scorers();
     for (const member of this.members) member.goals = member.ownGoals = 0;
+    this.world.seed = randomSeed();
+    // Nobody has an advantage from the first ball.
+    this.world.toss(randomSeed());
+    this.world.write(this.state.world);
   }
 }

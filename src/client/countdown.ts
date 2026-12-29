@@ -6,18 +6,22 @@ export function countAt(ticksLeft: number): number {
   return count > COUNT_FROM ? 0 : count;
 }
 
-/** Counts 3, 2, 1 over the table until a new ball drops. */
+/** The big text over the table: 3, 2, 1 until a new ball drops, or how the match ended. */
 export class Countdown {
-  private shown = 0;
+  private shown = '';
 
   constructor(private readonly element: HTMLElement) {}
 
-  show(ticksLeft: number): void {
-    const count = countAt(ticksLeft);
-    if (count === this.shown) return;
-    this.shown = count;
-    this.element.textContent = count === 0 ? '' : String(count);
-    if (count === 0) return;
+  count(ticksLeft: number): void {
+    this.show(String(countAt(ticksLeft) || ''));
+  }
+
+  /** True if the text is new. */
+  show(text: string): boolean {
+    if (text === this.shown) return false;
+    this.shown = text;
+    this.element.textContent = text;
+    if (text === '') return true;
     this.element.animate(
       [
         { transform: 'translate(-50%, -50%) scale(1.5)', opacity: 0 },
@@ -25,5 +29,6 @@ export class Countdown {
       ],
       { duration: 180, easing: 'ease-out' },
     );
+    return true;
   }
 }

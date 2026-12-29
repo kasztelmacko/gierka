@@ -41,8 +41,10 @@ body.playing {
   left: 50%;
   top: 45%;
   transform: translate(-50%, -50%);
-  font-size: 34vh;
+  /* The words are longer than the numbers. */
+  font-size: min(34vh, 22vw);
   line-height: 1;
+  white-space: nowrap;
   -webkit-text-stroke: 0.09em var(--main-dark);
   paint-order: stroke fill;
   pointer-events: none;
@@ -583,57 +585,58 @@ button.nick,
   pointer-events: none;
 }
 
-#stats .board {
+#stats .board,
+#screen-end .board {
   width: min(var(--block) * 22.5, 100vw - 48px);
 }
 
-#stats-score {
+.stats-score {
   width: calc(var(--block) * 4);
   height: calc(var(--block) * 1.75);
   margin: 0 auto calc(var(--block) * 0.9);
   font-size: 3em;
 }
 
-#stats-table [role='row'] {
+.stats-table [role='row'] {
   display: flex;
   align-items: center;
   margin-bottom: calc(var(--block) * 0.5);
 }
 
-#stats-table [data-place='2'] {
+.stats-table .apart {
   margin-top: calc(var(--block) * 1.1);
 }
 
-#stats-table [role='row']:first-child {
+.stats-table [role='row']:first-child {
   gap: calc(var(--block) * 0.24);
   margin-bottom: calc(var(--block) * 0.2);
   text-align: center;
 }
 
-#stats b[data-block] {
+.stats-table b[data-block] {
   width: var(--block);
 }
 
-#stats .player {
+.stats-table .player {
   flex: 1;
   font-size: 1.3em;
 }
 
-#stats .role {
+.stats-table .role {
   flex: none;
   width: calc(var(--block) * 4.5);
 }
 
-#stats :is(.goals, .own-goals, .ping) {
+.stats-table :is(.goals, .own-goals, .ping) {
   flex: none;
   width: calc(var(--block) * 2.8);
 }
 
-#stats :is(.goals, .own-goals)[data-block] {
+.stats-table :is(.goals, .own-goals)[data-block] {
   font-size: 1.4em;
 }
 
-#stats [role='columnheader'].player {
+.stats-table [role='columnheader'].player {
   font-size: 1em;
   text-align: left;
 }
@@ -642,4 +645,42 @@ button.nick,
 #lobby-status {
   min-height: 2.4em;
   line-height: 1.2;
+}
+
+#screen-end .actions {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: calc(var(--block) * 0.8);
+}
+
+#screen-end .actions button:not(.fill) {
+  width: calc(var(--block) * 4.6);
+}
+
+#end-leave {
+  margin-left: auto;
+}
+
+#end-status {
+  flex: 1;
+  margin: 0;
+}
+
+/* Below the buttons of the host. */
+#play-again:not([hidden]) ~ #end-status {
+  flex: 0 0 100%;
+  order: 1;
+  min-height: 1.2em;
+}
+
+/* Falls when a match is won. */
+.cube {
+  position: fixed;
+  top: -6vh;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 3px;
+  background: var(--color);
+  box-shadow: 0 calc(var(--size) * 0.35) 0 color-mix(in srgb, var(--color) 60%, var(--main-dark));
+  pointer-events: none;
 }

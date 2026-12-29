@@ -4,6 +4,7 @@ import {
   BALL_R, createInput, createState, FIELD_HALF_X, GOAL_PAUSE_TICKS, I, INPUT_SIZE, S, SLIDE_INPUT_ONE, START_LAYOUT, TEAM_RODS,
   type TickInput, toUnits,
 } from '../src/core/index.ts';
+import { verdict } from '../src/client/ending.ts';
 import { HandsInput, packStep, unpackStep } from '../src/net/hands.ts';
 import { readLook } from '../src/net/look.ts';
 import { coloredRows, PLACES, seatAt, WHOLE } from '../src/net/seats.ts';
@@ -108,6 +109,12 @@ test('a match that a browser takes over goes on exactly like the one on the serv
   }
   // A goal and the toss after it are in there too.
   expect(goals).toBeGreaterThan(0);
+});
+
+test('a match that is won tells each player how it ended', () => {
+  const numbers = createState(START_LAYOUT);
+  numbers[S.score_team_2] = 10;
+  expect([verdict(numbers, 0), verdict(numbers, 1), verdict(numbers, null)]).toEqual(['Defeat', 'Victory', 'Game over']);
 });
 
 test('the lobby colours only the own rows for whoever shares a team', () => {
@@ -303,8 +310,23 @@ describe('a room', () => {
     expect(world.state[S.score_team_1]).toBe(3);
     for (let i = 0; i < 7; i++) shoot(TEAM_RODS[0][3]);
     expect(goals().c).toEqual([8, 0]);
-    // The tenth goal ends the match, and the toss after the pause starts another.
-    for (let i = 0; i < GOAL_PAUSE_TICKS; i++) inner.step(createInput());
+    // The tenth goal ends the match, and nobody can throw in another ball.
+    say('a', 'toss');
+    say('a', 'start');
+    for (let i = 0; i < 2 * GOAL_PAUSE_TICKS; i++) inner.step(createInput());
+    expect(world.state[S.score_team_1]).toBe(10);
+    expect(goals()).toEqual({ a: [1, 0], b: [0, 1], c: [8, 0] });
+    // Only the host starts the next one, once everybody is there.
+    say('b', 'start');
+    room.onDrop(client('c'));
+    say('a', 'start');
+    expect(inner.world.state[S.score_team_1]).toBe(10);
+    room.onReconnect(client('c'));
+    say('a', 'start');
+    expect(inner.world.state[S.score_team_1]).toBe(0);
+    expect(room.state.world[S.score_team_1]).toBe(0);
+    expect(room.state.playing).toBe(true);
+    expect(seats()).toEqual({ a: 0, b: 2, c: 1 });
     expect(goals()).toEqual({ a: [0, 0], b: [0, 0], c: [0, 0] });
   });
 
