@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { Client } from 'colyseus';
 import {
-  BALL_R, createInput, createState, FIELD_HALF_X, GOAL_PAUSE_TICKS, I, INPUT_SIZE, S, SLIDE_INPUT_ONE, START_LAYOUT, TEAM_RODS,
-  type TickInput, toUnits,
+  BALL_R, createInput, createState, FIELD_HALF_X, GOAL_PAUSE_TICKS, I, INPUT_SIZE, RODS, S, SLIDE_INPUT_ONE, SPIN_INPUT_SHIFT,
+  START_LAYOUT, TEAM_RODS, type TickInput, toMm, toUnits, TURN,
 } from '../src/core/index.ts';
 import { verdict } from '../src/client/ending.ts';
 import { HandsInput, packStep, unpackStep } from '../src/net/hands.ts';
 import { readLook } from '../src/net/look.ts';
 import { coloredRows, PLACES, seatAt, WHOLE } from '../src/net/seats.ts';
-import { STEPS, World } from '../src/net/world.ts';
+import { ballAfterFoul, STEPS, World } from '../src/net/world.ts';
 import { Hearing } from '../src/server/hearing.ts';
 import { cleanName, TableRoom } from '../src/server/room.ts';
-import { random } from './helpers.ts';
+import { figureGap, random } from './helpers.ts';
 
 const between = (next: () => number, limit: number) => Math.round((next() * 2 - 1) * limit);
 
@@ -256,7 +256,7 @@ describe('a room', () => {
     enter('a', 'b');
     const look = () => JSON.parse(room.state.look);
     const usual = look();
-    const wanted = { ...usual, ball: 'dice', colors: [...usual.colors].reverse() };
+    const wanted = { ...usual, ball: 'dice', spinFoul: true, colors: [...usual.colors].reverse() };
     say('b', 'look', wanted);
     expect(look()).toEqual(usual);
     say('a', 'look', wanted);
@@ -274,6 +274,76 @@ describe('a room', () => {
       say('a', 'look', broken);
       expect(look()).toEqual(usual);
     }
+  });
+
+  /** A match in which row 4 of team 1 turns this far, with the ball then just before the goal of team 2. */
+  const spinGoal = (spinFoul: boolean, degrees: number, own = false) => {
+    enter('a', 'b');
+    say('a', 'look', { ...JSON.parse(room.state.look), spinFoul });
+    readyAll('a', 'b');
+    say('a', 'start');
+    const { state } = room['world'];
+    const rod = TEAM_RODS[own ? 1 : 0][3];
+    const input = createInput();
+    input[rod * I.size + I.hold] = 1;
+    // The ball lies out of the way first.
+    state[S.ballX] = toUnits(0);
+    state[S.ballY] = toUnits(300);
+    state[S.ballVX] = state[S.ballVY] = 0;
+    const steps = Math.ceil(degrees / 1.5);
+    input[rod * I.size + I.spin] = Math.round((degrees / 360 / steps) * TURN / SPIN_INPUT_SHIFT);
+    for (let i = 0; i < steps + 5; i++) {
+      if (i === steps) input[rod * I.size + I.spin] = 0;
+      room['step'](input);
+    }
+    room['spins'].follow(state, 1 << rod);
+    room['scorers'].follow(state, 1 << rod);
+    state[S.ballX] = toUnits(FIELD_HALF_X + BALL_R + 2);
+    state[S.ballY] = state[S.ballVX] = state[S.ballVY] = state[S.ballVZ] = 0;
+    state[S.ballZ] = toUnits(BALL_R);
+    room['step'](createInput());
+    room['world'].write(room.state.world);
+    return state;
+  };
+  const goalsOf = (id: string) => room.state.members.get(id)!.goals;
+
+  test('takes back a goal with a full spin if the host wants that, and gives the ball to the other third row', () => {
+    const state = spinGoal(true, 400);
+    expect(state[S.goalTimer]).toBeGreaterThan(0);
+    expect([state[S.score_team_1], state[S.score_team_2], goalsOf('a')]).toEqual([0, 0, 0]);
+    expect(ballAfterFoul(room.state.world)).toBe(1);
+    // Nobody can throw the ball in instead.
+    say('a', 'toss');
+    expect(state[S.goalTimer]).toBeGreaterThan(0);
+
+    const browser = new World();
+    browser.read(room.state.world);
+    const next = random(4);
+    while (state[S.goalTimer] > 0) {
+      // Whatever the hands do meanwhile.
+      const input = wildInput(next, SLIDE_INPUT_ONE / 4, 4000);
+      room['step'](input);
+      browser.step(input);
+    }
+    expect(browser.state).toEqual(state);
+    room['world'].write(room.state.world);
+    expect(ballAfterFoul(room.state.world)).toBeNull();
+    const row = TEAM_RODS[1][2];
+    const x = toMm(state[S.ballX]);
+    expect(x).toBe(RODS[row].x - 27);
+    expect(state[S.ballY]).toBe(0);
+    for (let i = 0; i < 240; i++) room['step'](createInput());
+    expect(toMm(state[S.ballX])).toBeCloseTo(x, 1);
+    expect(figureGap(state)).toBeGreaterThan(0);
+  });
+
+  test('counts a goal without a full spin, with the rule off, and an own goal', () => {
+    for (const [foul, degrees] of [[true, 300], [false, 400]] as const) {
+      expect(spinGoal(foul, degrees)[S.score_team_1]).toBe(1);
+      expect(goalsOf('a')).toBe(1);
+    }
+    expect(spinGoal(true, 400, true)[S.score_team_1]).toBe(1);
+    expect(room.state.members.get('b')!.ownGoals).toBe(1);
   });
 
   test('waits for a player who is away, whose place a watcher may take', () => {

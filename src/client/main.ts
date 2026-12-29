@@ -2,8 +2,8 @@ import { createState, GOAL_PAUSE_TICKS, ROWS_STAY_TICKS, S, START_LAYOUT } from 
 import { colorOfBall, readLook, type TableLook } from '../net/look.ts';
 import { type Seat, WHOLE } from '../net/seats.ts';
 import { freePlace, isSolo, type RoomState } from '../net/state.ts';
-import { isOver, isWon } from '../net/world.ts';
-import { Countdown } from './countdown.ts';
+import { ballAfterFoul, isOver, isWon } from '../net/world.ts';
+import { countAt, Countdown } from './countdown.ts';
 import { byId } from './dom.ts';
 import { Ending, rainCubes, verdict } from './ending.ts';
 import { GpuNotice } from './gpu-notice.ts';
@@ -168,11 +168,11 @@ function refreshExits(): void {
 
 let toastTimer = 0;
 /** Shows a line for a moment, or until the next one. */
-function toast(text: string, stay = false): void {
+function toast(text: string, stay = false, ms = 1400): void {
   byId('toast').textContent = text;
   byId('toast').classList.add('show');
   clearTimeout(toastTimer);
-  if (!stay) toastTimer = window.setTimeout(hideToast, 1400);
+  if (!stay) toastTimer = window.setTimeout(hideToast, ms);
 }
 
 function hideToast(): void {
@@ -310,6 +310,9 @@ window.addEventListener('blur', () => {
   if (playing) openMenu('settings');
 });
 
+/** The note about a foul stays until the ball is back. */
+const FOUL_NOTE_MS = 3000;
+
 /** Goals plus the pause of the last frame, to notice a ball that left play without a goal. */
 let lastGoals = 0;
 let wasPaused = false;
@@ -317,7 +320,11 @@ let wasPaused = false;
 function announceOut(settled: ArrayLike<number>): void {
   const goals = settled[S.score_team_1] + settled[S.score_team_2];
   const paused = settled[S.goalTimer] > 0;
-  if (paused && !wasPaused && goals === lastGoals) toast('Out of play');
+  if (paused && !wasPaused) {
+    const team = ballAfterFoul(settled);
+    if (team !== null) toast(`Full spin, no goal. Team ${team + 1} gets the ball`, false, FOUL_NOTE_MS);
+    else if (goals === lastGoals) toast('Out of play');
+  }
   lastGoals = goals;
   wasPaused = paused;
 }
@@ -357,6 +364,7 @@ function followEnd(): void {
 /** The big text over the table. */
 function announce(ticksLeft: number): void {
   if (!playing) countdown.show('');
+  else if (inMatch && ballAfterFoul(online.settled) !== null && ticksLeft > 0 && countAt(ticksLeft) === 0) countdown.show('Foul');
   else if (!inMatch || !isWon(online.settled)) countdown.count(ticksLeft);
   else if (online.settled[S.goalTimer] <= GOAL_PAUSE_TICKS - ROWS_STAY_TICKS) {
     const text = verdict(online.settled, online.seat?.team ?? null);

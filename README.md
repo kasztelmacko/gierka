@@ -122,7 +122,8 @@ The page opens with a start menu: create a game or open the settings.
 The settings have two tabs, every key and the mouse sensitivity from 0 to 1. The team colours, the
 ball and the arena are picked in the lobby of a game, and the next game you create looks the same. A
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
-dice, any that no team has; the rules are in `src/net/look.ts`. The arena is the plain table,
+dice, any that no team has; the rules are in `src/net/look.ts`. The host also picks there whether a
+goal with a full spin counts (see below). The arena is the plain table,
 a backyard, a castle or a football stadium. In all of them the pitch, the
 walls and the goals are the same for a ball that stays low, and a ball that flies out lands on what
 stands there: `src/core/arena.ts` has the solid shapes, and `src/client/arenas` draws the scenery in
@@ -146,12 +147,18 @@ rows in colour. Below is the link. The second tab, the game settings, has the co
 the arena.
 
 Everyone marks themselves ready with the cube under their name, and again after changing the team
-or position. The host, who has been there longest, picks the colours, the ball and the arena for
+or position. The host, who has been there longest, picks the colours, the ball, the arena and that rule for
 everyone. Once all players are ready, the host starts the game. In the settings, the host can take
 everyone back to the lobby, and anyone can leave the game.
 
 Whoever is alone in the lobby can start at once and plays with nobody at the rows of the other team.
 Friends who open the link during such a game watch until the host takes everyone back to the lobby.
+
+With "goals with a full 360° spin" on "foul", as in real table football, a goal does not count if the
+row that shot it turned all the way around in one go, either before or after it hit the ball. The two are
+not added up. Turning back or resting for 0.25 s ends a turn, so quick taps of `A` or `D` count as one long
+one. After the foul the rows go back to the middle, and after the countdown the ball lies at the third row of
+the other team. An own goal always counts. The rule is off by default and is in `src/server/spins.ts`.
 
 The first team with ten goals wins. Its players see "Victory" and the others "Defeat", and then the
 final table. From there the host starts another match with the same teams or takes everyone to the lobby.

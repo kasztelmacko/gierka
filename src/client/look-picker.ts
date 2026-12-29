@@ -18,12 +18,13 @@ function block(tag: string, tone: string, text = ''): HTMLElement {
   return made;
 }
 
-/** The choice of team colours, ball and arena of a room. */
+/** The choice of team colours, ball, arena and rules of a room. */
 export class LookPicker {
   private look: TableLook = readLook(null);
   private readonly swatches: { owner: Owner; hex: string; input: HTMLInputElement }[] = [];
   private readonly balls: { ball: BallLook; input: HTMLInputElement; preview: HTMLElement }[];
   private readonly arenas: { arena: ArenaId; input: HTMLInputElement }[];
+  private readonly rules: { spinFoul: boolean; input: HTMLInputElement }[];
   private readonly ballColors: HTMLElement;
 
   constructor(private readonly host: HTMLElement, private readonly choose: (look: TableLook) => void) {
@@ -57,7 +58,18 @@ export class LookPicker {
       arenas.append(label);
       return { arena, input };
     });
-    host.append(element('h2', '', 'ball'), line, element('h2', '', 'arena'), arenas);
+    const rules = this.group('arenas', 'Goals with a full 360° spin');
+    this.rules = ([[false, 'goal'], [true, 'foul']] as const).map(([spinFoul, name]) => {
+      const input = this.radio(rules, () => this.change({ spinFoul }));
+      const label = block('label', 'dark');
+      label.append(input, element('span', '', name));
+      rules.append(label);
+      return { spinFoul, input };
+    });
+    host.append(
+      element('h2', '', 'ball'), line, element('h2', '', 'arena'), arenas,
+      element('h2', '', 'goals with a full 360° spin'), rules,
+    );
   }
 
   private group(className: string, label: string): HTMLElement {
@@ -113,6 +125,7 @@ export class LookPicker {
       preview.dataset.color = colorOfBall(other, look);
     }
     for (const { arena, input } of this.arenas) input.checked = arena === look.arena;
+    for (const { spinFoul, input } of this.rules) input.checked = spinFoul === look.spinFoul;
     this.ballColors.hidden = ball !== 'plain' && ball !== 'dice';
     this.host.inert = !mayChange;
   }

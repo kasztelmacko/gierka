@@ -1,5 +1,5 @@
 import { type Client, Room } from 'colyseus';
-import { createInput, S, team_1, team_2, TEAM_RODS, type TickInput, touchedRows } from '../core/index.ts';
+import { createInput, RODS, S, team_1, team_2, TEAM_RODS, type TickInput, touchedRows } from '../core/index.ts';
 import { HandsInput } from '../net/hands.ts';
 import { readLook } from '../net/look.ts';
 import { inPlay, NAME_LENGTH, otherPlace, PLACES, plays, seatAt, type Sizes, teamAt } from '../net/seats.ts';
@@ -7,6 +7,7 @@ import { canStart, freePlace, isSolo, Member, RoomState, seatedIn, sizesOf } fro
 import { isOver, isWon, NET_RATE, STEPS, World } from '../net/world.ts';
 import { Hearing } from './hearing.ts';
 import { Scorers } from './scorers.ts';
+import { Spins } from './spins.ts';
 
 /** Four play, the others watch. */
 const MAX_VISITORS = 8;
@@ -38,6 +39,8 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
 
   private world = new World();
   private scorers = new Scorers();
+  private spins = new Spins();
+  private spinFoul = false;
   private readonly steps = Array.from({ length: STEPS }, createInput);
   private readonly hearing = new Map<string, Hearing>();
 
@@ -103,8 +106,10 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     toss: (client: Client) => {
       const { name, seat } = this.member(client);
       if (!this.running || seat < 0 || isWon(this.world.state)) return;
+      // The ball belongs to the other team then, and a toss would take it away.
+      if (this.world.fouled) return;
       this.world.toss(randomSeed());
-      this.scorers.forget();
+      this.forgetTouches();
       this.broadcast('tossed', name);
     },
     reset: (client: Client) => {
@@ -112,7 +117,7 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       // With an opponent it would give one team the ball. After a goal the toss comes anyway.
       if (!this.running || seat < 0 || !isSolo(this.state) || this.world.state[S.goalTimer] > 0) return;
       this.world.putBack(teamAt(seat));
-      this.scorers.forget();
+      this.forgetTouches();
     },
   };
 
@@ -249,21 +254,33 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
   private step(input: TickInput): void {
     const { state } = this.world;
     const thrown = this.world.step(input);
-    const goal = this.scorers.follow(state, touchedRows & this.playedRows);
-    if (goal) {
+    const touched = touchedRows & this.playedRows;
+    this.spins.follow(state, touched);
+    const goal = this.scorers.follow(state, touched);
+    if (goal && !goal.own && this.spinFoul && this.spins.spun(goal.rod)) this.world.callFoul(RODS[goal.rod].team);
+    else if (goal) {
       const player = this.members.find(({ seat }) => plays(seat, this.sizes, goal.rod));
       if (player) player[goal.own ? 'ownGoals' : 'goals']++;
     }
     if (!thrown) return;
     this.world.seed = randomSeed();
+    this.forgetTouches();
+  }
+
+  /** There is a new ball, which nobody has touched. */
+  private forgetTouches(): void {
     this.scorers.forget();
+    this.spins.forget();
   }
 
   /** A new match from 0:0. */
   private begin(): void {
     this.world = new World();
-    this.world.arena = readLook(JSON.parse(this.state.look)).arena;
+    const { arena, spinFoul } = readLook(JSON.parse(this.state.look));
+    this.world.arena = arena;
+    this.spinFoul = spinFoul;
     this.scorers = new Scorers();
+    this.spins = new Spins();
     for (const member of this.members) member.goals = member.ownGoals = 0;
     this.world.seed = randomSeed();
     // Nobody has an advantage from the first ball.

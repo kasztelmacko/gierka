@@ -1,6 +1,6 @@
 import {
-  type ArenaId, createInput, createState, I, MAX_SCORE, R, ROD_COUNT, rodBase, S, type SimState, START_LAYOUT, step,
-  type Team, team_1, TICK_RATE, type TickInput, tossBall,
+  attackSign,   type ArenaId, createInput, createState, I, MAX_SCORE, R, ROD_COUNT, rodBase, S, type SimState, START_LAYOUT, step,
+  type Team, team_1, team_2, TEAM_RODS, RODS, TICK_RATE, toUnits, type TickInput, tossBall,
 } from '../core/index.ts';
 
 // The match as the server and the browsers play it. Both run this same code.
@@ -15,6 +15,12 @@ const STATE_SIZE = createState(START_LAYOUT).length;
 const MOVES = STATE_SIZE;
 /** The number that the next toss after a goal is made from, so that browsers can show it at once. */
 const SEED = MOVES + ROD_COUNT * 2;
+/** The team that gets the ball after a foul of the other one, plus 1, until it has it. Else 0. */
+const FOUL = SEED + 1;
+
+/** The row that gets the ball after a foul, and how far in front of it the ball lies, in mm. */
+const FOUL_SLOT = 2;
+const IN_FRONT = 27;
 
 /** A hand of which nothing has been heard yet probably goes on for a moment. */
 const FADE = 0.94;
@@ -30,13 +36,19 @@ export const isWon = (numbers: ArrayLike<number>): boolean =>
 /** Whether the pause after the last goal is over too. From then on the match stands still. */
 export const isOver = (numbers: ArrayLike<number>): boolean => isWon(numbers) && numbers[S.goalTimer] <= 1;
 
+/** The team that gets the ball after a foul, going by the numbers of a match, or null. */
+export const ballAfterFoul = (numbers: ArrayLike<number>): Team | null =>
+  numbers[FOUL] ? ((numbers[FOUL] - 1) as Team) : null;
+
 /** A match: the state of the physics and what is needed to play it ahead of the server. */
 export class World {
   readonly state: SimState = createState(START_LAYOUT);
   seed = 0;
   arena: ArenaId = 'standard';
+  private foul = 0;
   private readonly moves = new Float64Array(ROD_COUNT * 2);
   private readonly guess = createInput();
+  private readonly waiting = createInput();
 
   write(out: { [index: number]: number; length: number; push(value: number): unknown }): void {
     const put = (at: number, value: number) => {
@@ -46,15 +58,36 @@ export class World {
     this.state.forEach((value, i) => put(i, value));
     this.moves.forEach((value, i) => put(MOVES + i, Math.round(value * MOVE_ONE)));
     put(SEED, this.seed);
+    put(FOUL, this.foul);
   }
 
   read(from: ArrayLike<number>): void {
     for (let i = 0; i < STATE_SIZE; i++) this.state[i] = from[i];
     this.moves.forEach((_, i) => (this.moves[i] = from[MOVES + i] / MOVE_ONE));
     this.seed = from[SEED];
+    this.foul = from[FOUL] ?? 0;
+  }
+
+  /** Takes back the goal that this team has just scored. After the pause the other team gets the ball. */
+  callFoul(team: Team): void {
+    this.state[team === team_1 ? S.score_team_1 : S.score_team_2]--;
+    this.foul = (team === team_1 ? team_2 : team_1) + 1;
+  }
+
+  get fouled(): boolean {
+    return this.foul !== 0;
+  }
+
+  /** Lays the ball in front of the middle figure of the third row of the team that did not foul. */
+  private giveBall(): void {
+    const team = (this.foul - 1) as Team;
+    this.foul = 0;
+    this.state[S.ballX] = toUnits(RODS[TEAM_RODS[team][FOUL_SLOT]].x + attackSign(team) * IN_FRONT);
+    this.state[S.ballY] = 0;
   }
 
   toss(seed: number): void {
+    this.foul = 0;
     tossBall(this.state, seed);
   }
 
@@ -67,7 +100,7 @@ export class World {
     for (const [word, value] of kept) state[word] = value;
   }
 
-  /** One step of the physics. True if the ball was thrown in, which uses up the seed. */
+  /** One step of the physics. True if there is a new ball, which uses up the seed. */
   step(input: TickInput): boolean {
     if (isOver(this.state)) return false;
     for (let rod = 0; rod < ROD_COUNT; rod++) {
@@ -77,11 +110,19 @@ export class World {
       }
     }
     const paused = this.state[S.goalTimer] > 0;
-    step(this.state, input, this.arena);
-    // The pause after a goal, or after the ball left play, is over.
+    step(this.state, this.foul ? this.still(input) : input, this.arena);
+    // The pause after a goal or a foul, or after the ball left play, is over.
     const thrown = paused && this.state[S.goalTimer] === 0;
-    if (thrown) this.toss(this.seed);
+    if (thrown && this.foul) this.giveBall();
+    else if (thrown) this.toss(this.seed);
     return thrown;
+  }
+
+  /** After a foul the rows wait in the middle, so that no figure stands where the ball will lie. */
+  private still(input: TickInput): TickInput {
+    this.waiting.fill(0);
+    for (let at = I.hold; at < input.length; at += I.size) this.waiting[at] = input[at];
+    return this.waiting;
   }
 
   /** What the hands probably do in the next step, going by what they did last. */

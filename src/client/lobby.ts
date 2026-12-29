@@ -32,7 +32,7 @@ interface Actions {
   swap(): void;
   ready(ready: boolean): void;
   begin(): void;
-  /** The host chose other colours, another ball or another arena. */
+  /** The host chose other colours, another ball, arena or rule. */
   decorate(look: TableLook): void;
   /** The player typed another name. */
   rename(name: string): void;
@@ -124,7 +124,7 @@ export class Lobby {
     this.picker.show(look, host);
 
     byId('local-link').hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-    byId('who-picks').textContent = host ? '' : `${state.members.get(state.host)?.name} picks the colors, the ball and the arena.`;
+    byId('who-picks').textContent = host ? '' : `${state.members.get(state.host)?.name} picks the colors, the ball, the arena and the rules.`;
 
     const players = seatedIn(state);
     for (const place of PLACES) this.showPlayer(place, state, me);

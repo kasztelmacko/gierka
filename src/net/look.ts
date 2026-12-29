@@ -1,7 +1,7 @@
 import { ARENA_IDS, type ArenaId } from '../core/index.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from '../client/palette.ts';
 
-// How a table looks, as players may choose it. A room has one look for everyone in it.
+// How a table looks and what counts as a goal, as players may choose it. A room has one look for everyone in it.
 
 /** The designs of the ball. The player picks the colour of a plain ball and of the dice. */
 export const BALL_LOOKS = ['checkers', 'blocks', 'dice', 'football', 'plain'] as const;
@@ -16,6 +16,8 @@ export interface TableLook {
   /** Colour of the blocks on a dice ball, by the same rule. */
   diceColor: string;
   arena: ArenaId;
+  /** Whether a goal by a row that spins all the way around is a foul. */
+  spinFoul: boolean;
 }
 
 export const DEFAULT_TEAM_COLORS: readonly [string, string] = mostContrast(ACCENTS, LOOK.pitch);
@@ -44,7 +46,7 @@ export function freeBallColor(look: BallLook, wanted: unknown, teams: readonly s
 
 /** The look in anything that was saved or sent. What is missing or not allowed gets its default. */
 export function readLook(from: unknown): TableLook {
-  const { colors: wanted, ball, ballColor, diceColor, arena } = (from ?? {}) as Record<string, unknown>;
+  const { colors: wanted, ball, ballColor, diceColor, arena, spinFoul } = (from ?? {}) as Record<string, unknown>;
   const [one, two] = Array.isArray(wanted) ? wanted : [];
   const colors: [string, string] =
     forTeams(one) && forTeams(two) && one !== two ? [one, two] : [...DEFAULT_TEAM_COLORS];
@@ -54,6 +56,7 @@ export function readLook(from: unknown): TableLook {
     ballColor: freeBallColor('plain', ballColor, colors),
     diceColor: freeBallColor('dice', diceColor, colors),
     arena: ARENA_IDS.find((id) => id === arena) ?? 'standard',
+    spinFoul: spinFoul === true,
   };
 }
 
