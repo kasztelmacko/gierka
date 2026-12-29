@@ -46,7 +46,6 @@ export function randomFrom(seed: number) {
     span: (a: number, b: number) => a + next() * (b - a),
   };
 }
-export type Random = ReturnType<typeof randomFrom>;
 
 /** A muted pitch in another colour, as bright as the usual one, so the ball and rows stay easy to see. */
 export function pitchPaint(pitch: string, pitchTile: string, pitchCorner: string) {
@@ -55,8 +54,6 @@ export function pitchPaint(pitch: string, pitchTile: string, pitchCorner: string
 
 const SURFACES = {
   plain: { roughness: 0.75 },
-  rock: { roughness: 0.9, flatShading: true },
-  gold: { roughness: 0.35, metalness: 0.15, flatShading: true, emissive: '#8a5200', emissiveIntensity: 0.45 },
 } as const;
 type Surface = keyof typeof SURFACES;
 

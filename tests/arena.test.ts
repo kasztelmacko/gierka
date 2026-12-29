@@ -146,9 +146,9 @@ test('a ball that flies into the stands of the stadium stays on top of them', ()
 
 test('the arena is part of the look, and anything unknown is the standard one', () => {
   for (const arena of ARENA_IDS) expect(readLook({ arena }).arena).toBe(arena);
-  for (const arena of [undefined, null, 7, 'moon', 'constructor']) expect(readLook({ arena }).arena).toBe('standard');
-  const saved = writeSettings({ ...parseSettings(null), arena: 'mine' });
-  expect(parseSettings(saved).arena).toBe('mine');
+  for (const arena of [undefined, null, 7, 'moon', 'mine', 'constructor']) expect(readLook({ arena }).arena).toBe('standard');
+  const saved = writeSettings({ ...parseSettings(null), arena: 'castle' });
+  expect(parseSettings(saved).arena).toBe('castle');
   // A new palette resets the colours only.
-  expect(parseSettings(JSON.stringify({ ...JSON.parse(saved), palette: 'old' })).arena).toBe('mine');
+  expect(parseSettings(JSON.stringify({ ...JSON.parse(saved), palette: 'old' })).arena).toBe('castle');
 });

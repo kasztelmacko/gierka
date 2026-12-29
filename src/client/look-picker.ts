@@ -5,8 +5,6 @@ import { COLOR_LIST } from './palette.ts';
 /** The part of the look that a row of colours belongs to: a team, or the ball. */
 type Owner = 0 | 1 | 'ball';
 
-const ARENA_NAMES: Record<ArenaId, string> = { standard: 'standard', backyard: 'backyard', mine: 'gold mine', castle: 'castle', factory: 'factory', stadium: 'stadium' };
-
 function element(tag: string, className = '', text = ''): HTMLElement {
   const made = document.createElement(tag);
   made.className = className;
@@ -55,7 +53,7 @@ export class LookPicker {
     this.arenas = ARENA_IDS.map((arena) => {
       const input = this.radio(arenas, () => this.change({ arena }));
       const label = block('label', 'dark');
-      label.append(input, element('span', '', ARENA_NAMES[arena]));
+      label.append(input, element('span', '', arena));
       arenas.append(label);
       return { arena, input };
     });

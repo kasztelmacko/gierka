@@ -29,7 +29,7 @@ import {
 // all of them, so play on the ground does not depend on the arena. They differ in what a ball
 // meets that flies higher than the walls.
 
-export const ARENA_IDS = ['standard', 'backyard', 'mine', 'castle', 'factory', 'stadium'] as const;
+export const ARENA_IDS = ['standard', 'backyard', 'castle', 'stadium'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 
 export interface Arena {
@@ -147,12 +147,6 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
     at(645, 810, -202, 202, 174, 145),
     at(690, 766, -202, 202, 204, 174),
   ]),
-  /** Log walls, and a rock hill behind either goal. */
-  mine: onGround({ halfY: 376, halfX: 900, endHalfY: 376, endX: 640 }, (at) => [
-    at(FIELD_HALF_X, 900, -FIELD_HALF_Y, FIELD_HALF_Y, 128, OVER_GOAL),
-    at(632, 880, -FIELD_HALF_Y, FIELD_HALF_Y, 166, 128),
-    at(770, 860, -FIELD_HALF_Y, FIELD_HALF_Y, 225, 166),
-  ]),
   /** A stone wall with a tower at each corner, and a gatehouse with two more behind either goal. */
   castle: onGround({ halfY: 377, halfX: 818, endHalfY: 176, endX: 635 }, (at) => [
     at(FIELD_HALF_X, 760, -176, 176, 162, OVER_GOAL),
@@ -163,14 +157,6 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
       at(738, 798, s * 148, s * 208, 260, 200),
       at(606, 690, s * 344, s * 428, 124),
     ]),
-  ]),
-  /** Steel walls, and a brick hall with a toothed roof and two chimneys behind either goal. */
-  factory: onGround({ halfY: 380, halfX: 866, endHalfY: 252, endX: 635 }, (at) => [
-    at(FIELD_HALF_X, 866, -252, 252, 165, OVER_GOAL),
-    at(FIELD_HALF_X, 612, -252, 252, 174, 165),
-    at(707, 863, -252, 252, 200, 165),
-    at(775, 825, -197, -147, 300, 200),
-    at(793, 831, -123, -85, 250, 200),
   ]),
   /** Advertising boards, open goals with a scoreboard behind them, and stands all around. */
   stadium: onGround({ halfY: 374, halfX: 700, endHalfY: 112, endX: 626 }, (at) => [

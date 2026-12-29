@@ -261,14 +261,14 @@ describe('a room', () => {
     expect(look()).toEqual(usual);
     say('a', 'look', wanted);
     expect(look()).toEqual(wanted);
-    say('a', 'look', { ...wanted, arena: 'mine' });
+    say('a', 'look', { ...wanted, arena: 'castle' });
     say('a', 'ready', true);
     say('b', 'ready', true);
     say('a', 'start');
     // The match has the physics of the arena, which then stays.
-    expect(room['world'].arena).toBe('mine');
+    expect(room['world'].arena).toBe('castle');
     say('a', 'look', wanted);
-    expect(look().arena).toBe('mine');
+    expect(look().arena).toBe('castle');
     say('a', 'stop');
     for (const broken of [null, 7, { colors: ['red', 'red'], ball: 'cube' }]) {
       say('a', 'look', broken);

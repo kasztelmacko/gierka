@@ -117,7 +117,7 @@ The settings have two tabs, every key and the mouse sensitivity from 0 to 1. The
 ball and the arena are picked in the lobby of a game, and the next game you create looks the same. A
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
 dice, any that no team has; the rules are in `src/net/look.ts`. The arena is the plain table,
-a backyard, a gold mine, a castle, a factory or a football stadium. In all of them the pitch, the
+a backyard, a castle or a football stadium. In all of them the pitch, the
 walls and the goals are the same for a ball that stays low, and a ball that flies out lands on what
 stands there: `src/core/arena.ts` has the solid shapes, and `src/client/arenas` draws the scenery in
 its own colours. All other colours are set at the top of `src/client/palette.ts`, and so is the list
