@@ -50,6 +50,7 @@ hands. No mouse button is needed.
 | `R` | Throw the ball into the middle |
 | `T` | Put the ball back at the start |
 | Esc | Open or close the settings. Practice runs while they are closed |
+| Tab | Hold it in a match to see the score and what each player did |
 | Ctrl + `I` | Show or hide the frames per second and the ping |
 
 The keyboard rod slides from 0.25 m/s up to 1.2 m/s after 0.2 s. With Shift it stays at
@@ -130,9 +131,10 @@ first, everyone picks one of the two teams, and the teams decide what is played:
 player who is alone in a team has all four rows. With two, one is the goalie, with rows 1 and 2 and a
 view from above them, and the other is the attacker, with rows 3 and 4. A click on the own position
 trades it with the teammate, and one on the own name changes it. Up to four more people can watch.
-The second tab, the game settings, has the link, the colours and the ball.
+A small pitch for each team shows who holds which rows, and below it is the link. The second tab, the
+game settings, has the colours and the ball.
 
-Everyone marks themselves ready with the cube next to their name, and again after changing the team
+Everyone marks themselves ready with the cube under their name, and again after changing the team
 or position. The host, who has been there longest, picks the colours and the ball for everyone. Once
 all players are ready, the host starts the game. In the settings, the host can take everyone back to
 the lobby, and anyone can leave the game.
@@ -141,6 +143,10 @@ A match starts with a toss. It goes on while a player has the settings open, and
 missing. A broken connection repairs itself, and loading the page again leads back into the match.
 The place is kept for 30 seconds, but someone who watches may take it at once, from the settings.
 `R` throws the ball in for everyone, `T` works only in practice.
+
+Tab shows the role, goals, own goals and ping of everyone. A goal belongs to the last player who
+touched the ball. If that was someone of the team that let it in, it is their own goal, unless they
+only deflected a shot in the last half second. The rule is in `src/server/scorers.ts`.
 
 Only the rows you can pick are numbered, with one colour for your main row and one for your second.
 Every row the other team holds has a number in a third colour, so nobody sees which of them is the

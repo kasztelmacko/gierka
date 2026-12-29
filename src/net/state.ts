@@ -13,6 +13,11 @@ export const Member = schema(
     /** False while the connection is broken. The seat is kept for a while. */
     here: t.boolean().default(true),
     ready: t.boolean().default(false),
+    /** What they did in this match. */
+    goals: t.uint8().default(0),
+    ownGoals: t.uint8().default(0),
+    /** Time to the server and back in ms, as their browser measures it, or 0 before that. */
+    ping: t.uint16().default(0),
   },
   'Member',
 );

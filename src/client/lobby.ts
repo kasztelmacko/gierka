@@ -1,9 +1,12 @@
 import { readLook, type TableLook } from '../net/look.ts';
+import { type Team, team_1, team_2 } from '../core/index.ts';
 import { otherPlace, PLACES, teamAt } from '../net/seats.ts';
 import { canStart, type Member, type RoomState, seatedIn, sizesOf } from '../net/state.ts';
 import { byId } from './dom.ts';
 import { LookPicker } from './look-picker.ts';
 import { Online } from './online.ts';
+import { Pitch } from './pitch.ts';
+import { nameOf, positionOf } from './players.ts';
 
 const write = (id: string, text: string) => (byId(id).querySelector('span')!.textContent = text);
 
@@ -21,11 +24,6 @@ interface LobbyView {
   readonly state: RoomState;
 }
 
-/** What the two places of a team are called: rows 1 and 2, and rows 3 and 4. */
-const POSITIONS = ['goalie', 'attacker'];
-
-const nameOf = ({ name, here }: Member) => (here ? name : `${name} (away)`);
-
 interface Actions {
   create(): void;
   leave(): void;
@@ -40,13 +38,14 @@ interface Actions {
   rename(name: string): void;
 }
 
+const TEAMS: readonly Team[] = [team_1, team_2];
+
 /** The lobby, and the part of the start menu that leads there. */
 export class Lobby {
   private room: LobbyView | null = null;
   private readonly names = [...document.querySelectorAll<HTMLInputElement>('.player-name')];
   private readonly picker: LookPicker;
-  /** The place that a click on each line leads to, or null. */
-  private readonly leads: (number | null)[] = PLACES.map(() => null);
+  private readonly pitches = TEAMS.map((team) => new Pitch(byId(`pitch-${team}`), team));
 
   constructor(name: string, actions: Actions) {
     this.picker = new LookPicker(actions.decorate);
@@ -64,14 +63,22 @@ export class Lobby {
     byId('leave-lobby').addEventListener('click', actions.leave);
     byId('copy-link').addEventListener('click', () => this.copyLink());
     byId('start-game').addEventListener('click', actions.begin);
-    for (const line of PLACES) {
-      byId(`position-${line}`).addEventListener('click', actions.swap);
-      byId(`ready-${line}`).addEventListener('click', () => actions.ready(!this.me?.ready));
-      byId(`player-${line}`).addEventListener('click', () => {
-        const place = this.leads[line];
-        if (place !== null) actions.sit(place);
+    for (const place of PLACES) {
+      byId(`position-${place}`).addEventListener('click', actions.swap);
+      byId(`ready-${place}`).addEventListener('click', () => actions.ready(!this.me?.ready));
+      // Someone who is away can be replaced.
+      byId(`player-${place}`).addEventListener('click', () => actions.sit(place));
+    }
+    for (const team of TEAMS) {
+      byId(`free-${team}`).addEventListener('click', () => {
+        const place = PLACES.find((at) => teamAt(at) === team && !this.playerAt(at));
+        if (place !== undefined) actions.sit(place);
       });
     }
+  }
+
+  private playerAt(place: number): Member | undefined {
+    return this.room ? seatedIn(this.room.state).find(({ seat }) => seat === place) : undefined;
   }
 
   private get me(): Member | undefined {
@@ -113,16 +120,20 @@ export class Lobby {
     // Without a name of their own, players see the one that the room gave them.
     for (const field of this.names) field.placeholder = me.name;
     byId('room-link').textContent = Online.link(room.code);
-    this.picker.show(readLook(JSON.parse(state.look)), host);
+    const look = readLook(JSON.parse(state.look));
+    this.picker.show(look, host);
 
     byId('local-link').hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     byId('who-picks').textContent = host ? '' : `${state.members.get(state.host)?.name} picks the colors and the ball.`;
 
     const players = seatedIn(state);
-    // Two lines for each team, in the order the players came, so nobody jumps when positions change.
-    for (const line of PLACES) {
-      const mates = players.filter(({ seat }) => teamAt(seat) === teamAt(line));
-      this.showLine(line, mates[line % 2], mates, me);
+    for (const place of PLACES) this.showPlayer(place, state, me);
+    for (const team of TEAMS) {
+      this.pitches[team].show(look.colors[team], sizes[team] > 0);
+      const free = byId(`free-${team}`);
+      free.hidden = sizes[team] === 2;
+      // Changing the place within the own team is what the position is for.
+      free.setAttribute('aria-disabled', String(me.seat >= 0 && teamAt(me.seat) === team));
     }
 
     const both = Math.min(...sizes) > 0;
@@ -134,26 +145,21 @@ export class Lobby {
     this.say(this.notes(room, players, host).join(' '));
   }
 
-  private showLine(line: number, player: Member | undefined, mates: readonly Member[], me: Member): void {
-    const mine = player === me;
-    // An empty line leads to the team, and that of someone who is away to their place.
-    const free = PLACES.find((place) => teamAt(place) === teamAt(line) && !mates.some(({ seat }) => seat === place));
-    const lead = player ? (player.here ? null : player.seat) : mates.includes(me) ? null : free;
-    this.leads[line] = lead ?? null;
-    const button = byId(`player-${line}`);
-    button.hidden = mine;
-    button.setAttribute('aria-disabled', String(this.leads[line] === null));
-    button.setAttribute('aria-label', player ? nameOf(player) : 'Empty place');
-    write(`player-${line}`, player ? nameOf(player) : '-');
-    byId(`nick-${line}`).hidden = !mine;
-
-    for (const part of ['position-stick', 'position', 'ready-stick', 'ready']) byId(`${part}-${line}`).hidden = !player;
+  private showPlayer(place: number, state: RoomState, me: Member): void {
+    const player = this.playerAt(place);
+    byId(`card-${place}`).hidden = !player;
     if (!player) return;
-    const paired = mates.some(({ seat }) => seat === otherPlace(player.seat));
-    write(`position-${line}`, paired ? POSITIONS[player.seat % 2] : 'all rows');
-    byId(`position-${line}`).setAttribute('aria-disabled', String(!(mine && paired)));
-    const mark = byId(`ready-${line}`);
-    write(`ready-${line}`, player.ready ? 'ready' : 'not ready');
+    const mine = player === me;
+    byId(`nick-${place}`).hidden = !mine;
+    const nick = byId(`player-${place}`);
+    nick.hidden = mine;
+    nick.setAttribute('aria-disabled', String(player.here));
+    write(`player-${place}`, nameOf(player));
+
+    write(`position-${place}`, positionOf(place, state));
+    byId(`position-${place}`).setAttribute('aria-disabled', String(!(mine && this.playerAt(otherPlace(place)))));
+    const mark = byId(`ready-${place}`);
+    write(`ready-${place}`, player.ready ? 'ready' : 'not ready');
     mark.setAttribute('aria-disabled', String(!mine));
     mark.dataset.block = player.ready ? 'second' : 'dark';
   }
@@ -162,11 +168,11 @@ export class Lobby {
     const notes: string[] = [];
     const boss = state.members.get(state.host)?.name;
     if (state.members.size === 1) {
-      notes.push('Copy the link in game settings and send it to your friends. Each team needs at least one player.');
+      notes.push('Copy the link and send it to your friends. Each team needs a player.');
     } else if (Math.min(...sizesOf(state)) === 0) notes.push('Each team needs at least one player.');
     else if (canStart(state)) notes.push(host ? 'Everyone is ready.' : `Everyone is ready. ${boss} starts the game.`);
     else notes.push(`${players.filter(({ ready }) => ready).length} of ${players.length} ready.`);
-    if (this.me!.seat >= 0 && !this.me!.ready) notes.push('Click "not ready" next to your name once you are.');
+    if (this.me!.seat >= 0 && !this.me!.ready) notes.push('Click "not ready" under your name once you are.');
     const watching = [...state.members.values()].filter(({ seat }) => seat < 0).map(({ name }) => name);
     if (watching.length > 0) notes.push(`Watching: ${watching.join(', ')}.`);
     return notes;

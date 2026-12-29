@@ -1,11 +1,12 @@
 import { type Client, Room } from 'colyseus';
-import { createInput, team_1, team_2 } from '../core/index.ts';
+import { createInput, S, team_1, team_2, type TickInput, touchedRows } from '../core/index.ts';
 import { HandsInput } from '../net/hands.ts';
 import { readLook } from '../net/look.ts';
-import { inPlay, NAME_LENGTH, otherPlace, PLACES, seatAt, type Sizes, teamAt } from '../net/seats.ts';
+import { inPlay, NAME_LENGTH, otherPlace, PLACES, plays, seatAt, type Sizes, teamAt } from '../net/seats.ts';
 import { canStart, freePlace, Member, RoomState, seatedIn, sizesOf } from '../net/state.ts';
 import { NET_RATE, STEPS, World } from '../net/world.ts';
 import { Hearing } from './hearing.ts';
+import { Scorers } from './scorers.ts';
 
 /** Four play, the others watch. */
 const MAX_VISITORS = 8;
@@ -13,6 +14,7 @@ const MAX_VISITORS = 8;
 const KEEP_SEAT_S = 30;
 /** The world is sent after every second tick. */
 const TICKS_PER_PATCH = 2;
+const MAX_PING = 9999;
 
 /** Without the letters and digits that look alike. */
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -35,6 +37,7 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
   override inputs = this.defineInput(HandsInput, { bufferMaxSize: NET_RATE });
 
   private world = new World();
+  private scorers = new Scorers();
   private readonly steps = Array.from({ length: STEPS }, createInput);
   private readonly hearing = new Map<string, Hearing>();
 
@@ -69,6 +72,9 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       const member = this.member(client);
       if (!this.state.playing && member.seat >= 0) member.ready = ready === true;
     },
+    ping: (client: Client, ms: unknown) => {
+      if (Number.isFinite(ms)) this.member(client).ping = Math.min(Math.max(Math.round(ms as number), 0), MAX_PING);
+    },
     look: (client: Client, look: unknown) => {
       if (this.isHost(client) && !this.state.playing) this.state.look = JSON.stringify(readLook(look));
     },
@@ -79,6 +85,8 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
         if (!this.inSeat(otherPlace(member.seat))) member.seat -= member.seat % 2;
       }
       this.world = new World();
+      this.scorers = new Scorers();
+      this.clearGoals();
       this.world.seed = randomSeed();
       // Nobody has an advantage from the first ball.
       this.world.toss(randomSeed());
@@ -96,6 +104,8 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       const { name, seat } = this.member(client);
       if (!this.running || seat < 0) return;
       this.world.toss(randomSeed());
+      this.scorers.forget();
+      this.startOver();
       this.broadcast('tossed', name);
     },
   };
@@ -215,7 +225,31 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       for (const input of this.steps) input.fill(0);
       return;
     }
-    for (const input of this.steps) if (this.world.step(input)) this.world.seed = randomSeed();
+    for (const input of this.steps) this.step(input);
     this.world.write(this.state.world);
+  }
+
+  private step(input: TickInput): void {
+    const { state } = this.world;
+    const thrown = this.world.step(input);
+    const goal = this.scorers.follow(state, touchedRows);
+    if (goal) {
+      const player = this.members.find(({ seat }) => plays(seat, this.sizes, goal.rod));
+      if (player) player[goal.own ? 'ownGoals' : 'goals']++;
+    }
+    if (!thrown) return;
+    this.world.seed = randomSeed();
+    this.scorers.forget();
+    this.startOver();
+  }
+
+  /** The goals of the players go back to 0 along with the score. */
+  private startOver(): void {
+    const { state } = this.world;
+    if (state[S.score_team_1] + state[S.score_team_2] === 0) this.clearGoals();
+  }
+
+  private clearGoals(): void {
+    for (const member of this.members) member.goals = member.ownGoals = 0;
   }
 }

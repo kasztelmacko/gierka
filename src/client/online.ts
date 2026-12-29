@@ -6,7 +6,7 @@ import {
 import { clearRows, type HandsInput, packStep, unpackStep } from '../net/hands.ts';
 import { readLook, type TableLook } from '../net/look.ts';
 import { type Seat, seatAt, WHOLE } from '../net/seats.ts';
-import { ROOM_NAME, type RoomState, sizesOf } from '../net/state.ts';
+import { type Member, ROOM_NAME, type RoomState, sizesOf } from '../net/state.ts';
 import { STEPS, World } from '../net/world.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
@@ -156,11 +156,15 @@ export class Online {
       update();
       const callbacks = sdk.Callbacks.get(room);
       for (const field of ['size1', 'size2', 'look', 'host', 'playing', 'waiting'] as const) callbacks.listen(field, later(update), false);
+      // Goals and pings change during a match, and nothing but the stats shows them.
+      const follow = (member: Member) => {
+        for (const field of ['name', 'seat', 'here', 'ready'] as const) callbacks.listen(member, field, later(update), false);
+      };
       callbacks.onAdd('members', (member) => {
-        callbacks.onChange(member, later(update));
+        follow(member);
         later(update)();
       }, false);
-      for (const member of room.state.members.values()) callbacks.onChange(member, later(update));
+      for (const member of room.state.members.values()) follow(member);
       callbacks.onRemove('members', later(update));
     });
     room.onMessage('tossed', (by: string) => this.listener.tossed(by));
@@ -262,6 +266,7 @@ export class Online {
       if (this.visit !== visit) return;
       this.ping = ms;
       this.pinging = false;
+      this.say('ping', ms);
     });
   }
 

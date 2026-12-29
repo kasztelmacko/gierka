@@ -1,4 +1,4 @@
-import { type Team, team_1, team_2 } from '../core/index.ts';
+import { TEAM_RODS, type Team, team_1, team_2 } from '../core/index.ts';
 
 export interface Seat {
   readonly team: Team;
@@ -38,6 +38,12 @@ export function seatAt(place: number, sizes: Sizes): Seat | null {
   if (!PLACES.includes(place)) return null;
   const team = teamAt(place);
   return sizes[team] === 2 ? PAIRS[place] : WHOLE[team];
+}
+
+/** Whether a player at that place moves this row of the table. */
+export function plays(place: number, sizes: Sizes, rod: number): boolean {
+  const seat = seatAt(place, sizes);
+  return seat !== null && seat.slots.some((slot) => TEAM_RODS[seat.team][slot] === rod);
 }
 
 /** Whether a match with these teams needs someone at the place. Whoever plays alone has the first one. */

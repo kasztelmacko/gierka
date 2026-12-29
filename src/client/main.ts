@@ -17,6 +17,7 @@ import { Online } from './online.ts';
 import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
 import { loadSettings, readSensitivity, saveSettings } from './settings.ts';
+import { Stats } from './stats.ts';
 
 // The stylesheet takes its colours from here.
 for (const name of ['light', 'second', 'dark', 'text'] as const) {
@@ -50,6 +51,7 @@ const online: Online = new Online(queue, settings, controls, {
 });
 const meter = new Meter(byId('meter'));
 const countdown = new Countdown(byId('countdown'));
+const stats = new Stats();
 /** The room this player is in, in its lobby or its match. */
 let room: RoomState | null = null;
 let inMatch = false;
@@ -223,6 +225,7 @@ function openMenu(next: Exclude<Screen, 'play'>): void {
   show(next);
   if (!playing) return;
   playing = false;
+  stats.show(false);
   document.body.classList.remove('playing');
   if (inMatch) online.pause();
   else practice.pause();
@@ -280,7 +283,10 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault();
   if (event.repeat) return;
   tryCapture();
-  if (event.code === 'KeyT') {
+  if (event.code === 'Tab') {
+    // The match goes on, and so do the hands.
+    if (inMatch) stats.show(true);
+  } else if (event.code === 'KeyT') {
     // In a match this would give team 1 the ball.
     if (inMatch) return;
     practice.reset();
@@ -296,7 +302,8 @@ document.addEventListener('keyup', (event) => {
     if (playing) tryCapture();
     return;
   }
-  if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
+  if (event.code === 'Tab') stats.show(false);
+  else if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
 });
 window.addEventListener('blur', () => {
   escapeDown = false;
@@ -411,7 +418,8 @@ byId('exit').addEventListener('click', () => {
 function frame(): void {
   const now = performance.now();
   online.frame(now);
-  if (meter.shown) online.measurePing(now);
+  // The others see it in the stats.
+  if (meter.shown || inMatch) online.measurePing(now);
   meter.frame(now, online.ping);
   const shown = inMatch ? online.state : practice.state;
   scene.setHeld(watching() ? [] : controls.held(), shown);
@@ -426,6 +434,7 @@ function frame(): void {
     scene.setScore(state[S.score_team_1], state[S.score_team_2]);
     scene.render(before, state, alpha);
   }
+  if (room && stats.shown) stats.render(room, online.id!, online.settled);
   countdown.show(playing ? shown[S.goalTimer] : 0);
   if (!playing || gpuNotice.open) for (const part of blocks) part.render();
   requestAnimationFrame(frame);

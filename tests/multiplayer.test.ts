@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { Client } from 'colyseus';
-import { createInput, I, INPUT_SIZE, S, SLIDE_INPUT_ONE, TEAM_RODS } from '../src/core/index.ts';
+import {
+  BALL_R, createInput, FIELD_HALF_X, GOAL_PAUSE_TICKS, I, INPUT_SIZE, S, SLIDE_INPUT_ONE, TEAM_RODS, type TickInput, toUnits,
+} from '../src/core/index.ts';
 import { HandsInput, packStep, unpackStep } from '../src/net/hands.ts';
 import { readLook } from '../src/net/look.ts';
 import { PLACES, seatAt, WHOLE } from '../src/net/seats.ts';
@@ -222,6 +224,51 @@ describe('a room', () => {
     say('e', 'seat', 2);
     expect(seats()).toEqual({ a: 0, b: -1, c: 1, d: 3, e: 2 });
     expect(room.state.waiting).toBe(false);
+  });
+
+  test('counts the goals of each player until the next match', () => {
+    enter('a', 'b', 'c');
+    readyAll('a', 'b', 'c');
+    say('a', 'start');
+    const inner = room as unknown as { world: World; step(input: TickInput): void };
+    const { world } = inner;
+    const goals = () => Object.fromEntries([...room.state.members.values()].map(({ name, goals, ownGoals }) => [name, [goals, ownGoals]]));
+    /** The ball rolls off the attack of team 1, or the defence of team 2, into the goal of team 2. */
+    const shoot = (rod: number) => {
+      world.state[S.goalTimer] = 0;
+      room['scorers'].forget();
+      room['scorers'].follow(world.state, 1 << rod);
+      world.state[S.ballX] = toUnits(FIELD_HALF_X - 5);
+      world.state[S.ballY] = 0;
+      world.state[S.ballZ] = toUnits(BALL_R);
+      world.state[S.ballVX] = toUnits(10);
+      world.state[S.ballVY] = 0;
+      for (let i = 0; i < 4 && world.state[S.goalTimer] === 0; i++) inner.step(createInput());
+    };
+    shoot(TEAM_RODS[0][3]);
+    expect(goals()).toEqual({ a: [0, 0], b: [0, 0], c: [1, 0] });
+    shoot(TEAM_RODS[0][1]);
+    shoot(TEAM_RODS[1][0]);
+    expect(goals()).toEqual({ a: [1, 0], b: [0, 1], c: [1, 0] });
+    expect(world.state[S.score_team_1]).toBe(3);
+    for (let i = 0; i < 7; i++) shoot(TEAM_RODS[0][3]);
+    expect(goals().c).toEqual([8, 0]);
+    // The tenth goal ends the match, and the toss after the pause starts another.
+    for (let i = 0; i < GOAL_PAUSE_TICKS; i++) inner.step(createInput());
+    expect(goals()).toEqual({ a: [0, 0], b: [0, 0], c: [0, 0] });
+  });
+
+  test('passes on the ping of each player, whatever a browser sends', () => {
+    enter('a');
+    const ping = () => room.state.members.get('a')!.ping;
+    say('a', 'ping', 23.6);
+    expect(ping()).toBe(24);
+    for (const broken of [null, 'fast', NaN, Infinity]) say('a', 'ping', broken);
+    expect(ping()).toBe(24);
+    say('a', 'ping', 1e9);
+    expect(ping()).toBe(9999);
+    say('a', 'ping', -5);
+    expect(ping()).toBe(0);
   });
 
   test('has a new host when the old one leaves', () => {

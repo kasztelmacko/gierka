@@ -338,6 +338,12 @@ function canReach(rod: number, margin: number): boolean {
   return Math.abs(ball.x - RODS[rod].x) <= REACH + BALL_R + margin;
 }
 
+/**
+ * The rows that touched the ball in the last step, one bit each. The match does not depend on it,
+ * so it is not part of the state.
+ */
+export let touchedRows = 0;
+
 /** One place where the ball touches something, while its impulse is being found. */
 interface Touch {
   /** The rod of the figure touched, or -1 for a wall or the pitch. */
@@ -650,6 +656,7 @@ function resolveTouching(s: SimState, t: number): boolean {
     for (let shape = 0; shape < shapeCount(rod); shape++) {
       touchShape(rod, shape, t);
       if (contact.gap < TOUCH) {
+        touchedRows |= 1 << rod;
         const leg = shape >= BAR_SHAPES && (shape - BAR_SHAPES) % PART_COUNT < LEG_PARTS;
         addTouch(rod, FOOT_FRICTION, leg ? footBounce(contact.ny) : BODY_BOUNCE);
       }
@@ -895,6 +902,7 @@ function updateGoal(s: SimState): void {
 /** Advances the state by one tick, in place. */
 export function step(s: SimState, input: TickInput): void {
   s[S.tick]++;
+  touchedRows = 0;
   const gliding = glideTime(s);
   if (gliding !== null) returnRods(s, gliding);
   else moveRods(s, input);
