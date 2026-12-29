@@ -46,6 +46,7 @@ import {
   SHAFT_MASS,
   SLIDE_INPUT_ONE,
   SLIDE_MAX,
+  SLIP_SPEED,
   SPIN_INPUT_SHIFT,
   STILL_SPEED,
   STRANDED_TICKS,
@@ -473,6 +474,29 @@ function squeezeOut(c: Touch, wall: Touch): void {
   c.outY = alongX ? 0 : out;
 }
 
+/** Whether the ball is caught between this foot and the ground under it. */
+function onGroundUnder(c: Touch): boolean {
+  if (c.nz >= 0) return false;
+  for (let i = 0; i < touching; i++) if (touches[i].rod < 0 && touches[i].nz > 0.9) return true;
+  return false;
+}
+
+/**
+ * A hard flick onto a ball under the foot breaks the grip that holds it there. The ball
+ * shoots out on the side it already leans to, at half the speed of the hand, like a ball
+ * that rolls under a sole, and the foot follows through once the ball is out of its way.
+ */
+function slipOut(c: Touch, reach: number, turn: number): void {
+  for (let i = 0; i < touching; i++) touches[i].friction = touches[i].bounce = 0;
+  const flat = sqrt(c.nx * c.nx + c.ny * c.ny);
+  const level = flat < 1e-3;
+  const dx = level ? (c.spinX * turn < 0 ? -1 : 1) : c.nx / flat;
+  const dy = level ? 0 : c.ny / flat;
+  const missing = Math.max(0, reach / 2 - (before.vx * dx + before.vy * dy));
+  c.outX = missing * dx;
+  c.outY = missing * dy;
+}
+
 /**
  * Stops a held rod whose foot still drives into the ball after solving: the ball is
  * caught against the pitch, a wall or another foot, and holds the rod back the way
@@ -486,7 +510,8 @@ function stopJammedRods(s: SimState, t: number): boolean {
     const rest = -normalSpeed(c);
     if (rest < JAM_SPEED || rest < 0.02 * c.closing) continue;
     const lever = c.spinX * c.nx + c.spinZ * c.nz;
-    const turn = lever * moveA[c.rod];
+    const spin = moveA[c.rod];
+    const turn = lever * spin;
     const slide = moveY[c.rod] * c.ny;
     const share = 0.25 * (Math.max(0, turn) + Math.max(0, slide));
     const stopTurn = turn > 0 && turn >= share;
@@ -499,6 +524,14 @@ function stopJammedRods(s: SimState, t: number): boolean {
     if (lifted) setMotion(c.rod, moveY[c.rod], -slide / lever, t);
     else setMotion(c.rod, stopSlide ? 0 : moveY[c.rod], stopTurn ? 0 : moveA[c.rod], t);
     const wall = wallBehind(c);
+    const reach = toMm(s[rodBase(c.rod) + R.spinReach]);
+    if (!wall && stopTurn && !lifted && reach >= SLIP_SPEED && onGroundUnder(c)) {
+      // The hand is not held back, so the rest of the flick follows.
+      if (stopSlide) slideStopped[c.rod] = 1;
+      slipOut(c, reach, spin);
+      stopped = true;
+      continue;
+    }
     let wind = 0;
     if (stopSlide && !lifted) {
       slideStopped[c.rod] = 1;

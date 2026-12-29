@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 39;
+export const PHYSICS_VERSION = 40;
 
 /**
  * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds
@@ -209,6 +209,8 @@ export const PRESS_TRAVEL = 1;
 export const PRESS_LOAD = perTick2((10 / BALL_KG) * 1000);
 /** Radius of the slight rounding that lets a ball slip out from between a figure and a wall. An estimate. */
 export const PINCH_ROUNDING = 50;
+/** A hand that turns the foot at least this fast onto a trapped ball breaks its grip. An estimate. */
+export const SLIP_SPEED = perTick(700);
 
 /** A ball that lies still this long where no figure can play it is out of play. */
 export const STRANDED_TICKS = 0.25 * TICK_RATE;
