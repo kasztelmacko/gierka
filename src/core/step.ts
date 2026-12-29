@@ -27,6 +27,7 @@ import {
   JAM_SPEED,
   LEG_LENGTH,
   MAX_SCORE,
+  PINCH_ROUNDING,
   PITCH_BOUNCE,
   PIVOT_FRICTION,
   POS_ONE,
@@ -86,7 +87,11 @@ const SOLVER_PASSES = 60;
 const SOLVED = 1e-7;
 /** Below this horizontal share of the normal the ball is under the sole, not beside it. */
 const UNDER_SOLE = 0.45;
+/** How far a hand winds up a row against a trapped ball: a turn, and a slide in position units. */
 const PRESS_UNITS = PRESS_TRAVEL / LEG_LENGTH / RAD_PER_UNIT;
+const PRESS_SLIDE = PRESS_TRAVEL * POS_ONE;
+/** A ball closer than this to the middle of a figure still slips to one side, in mm. */
+const PINCH_MIN_OFF = 0.25;
 
 const ROD_MASS = RODS.map(({ count }) => SHAFT_MASS + FIGURE_MASS * count);
 const ROD_INERTIA = RODS.map(({ count }) => SHAFT_INERTIA + FIGURE_INERTIA * count);
@@ -102,6 +107,8 @@ const moveA = new Float64Array(ROD_COUNT);
 const heldRod = new Uint8Array(ROD_COUNT);
 /** Rods whose slide the ball stopped in this tick. */
 const slideStopped = new Uint8Array(ROD_COUNT);
+/** How far the hand has wound up the slide of a row that pinches the ball, in position units. */
+const slideWound = new Int32Array(ROD_COUNT);
 
 /** Speed left after one tick of constant plus speed-dependent friction. */
 function brake(v: number, constant: number): number {
@@ -177,6 +184,7 @@ function moveRods(s: SimState, input: TickInput): void {
     const y = toMm(s[b + R.y]);
     const { travel } = RODS[rod];
     slideStopped[rod] = 0;
+    slideWound[rod] = 0;
     let vy: number;
     if (held) {
       const from = s[b + R.y];
@@ -202,8 +210,9 @@ function storeRods(s: SimState): void {
     const { travel } = RODS[rod];
     const y = clamp(poseY[rod] + moveY[rod], -travel, travel);
     s[b + R.y] = toUnits(y);
-    // Sliding that the ball prevents is lost, and a free rod is picked up where it is.
-    if (slideStopped[rod] !== 0 || heldRod[rod] === 0) s[b + R.slideTarget] = s[b + R.y];
+    // Sliding that the ball prevents is lost, but for the pressure on a pinched ball. A free
+    // rod is picked up where it is.
+    if (slideStopped[rod] !== 0 || heldRod[rod] === 0) s[b + R.slideTarget] = s[b + R.y] + slideWound[rod];
     s[b + R.vy] = y === travel || y === -travel ? 0 : toUnits(moveY[rod]);
     let angle = round((poseA[rod] + moveA[rod]) / RAD_PER_UNIT);
     if (angle > ROD_MAX_ANGLE || angle < -ROD_MAX_ANGLE) {
@@ -236,18 +245,28 @@ const ball = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 const BAR_SHAPES = 1;
 const shapeCount = (rod: number) => BAR_SHAPES + RODS[rod].count * PART_COUNT;
 
+/** The ball's place on the figure measured last: off the middle of its front, and of its side. */
+const place = { x: 0, y: 0 };
+
 /** Measures the ball against one shape of a rod at time t of the tick. */
 function touchShape(rod: number, shape: number, t: number): void {
   const { x, count, spacing } = RODS[rod];
   if (shape < BAR_SHAPES) {
     barContact(ball.x - x, ball.z - ROD_HEIGHT, contact);
+    place.x = place.y = 0;
     return;
   }
   const part = (shape - BAR_SHAPES) % PART_COUNT;
   const i = (shape - BAR_SHAPES - part) / PART_COUNT;
   const angle = poseA[rod] + moveA[rod] * t;
   const figY = poseY[rod] + moveY[rod] * t + (i - (count - 1) / 2) * spacing;
-  partContact(part, ball.x - x, ball.y - figY, ball.z - ROD_HEIGHT, sin(angle), cos(angle), contact);
+  const sinA = sin(angle);
+  const cosA = cos(angle);
+  const dx = ball.x - x;
+  const dz = ball.z - ROD_HEIGHT;
+  place.x = (dx * cosA + dz * sinA) * (cosA < 0 ? -1 : 1);
+  place.y = ball.y - figY;
+  partContact(part, dx, place.y, dz, sinA, cosA, contact);
 }
 
 /** Height of the surface under the ball: the pitch, or the floor of the room beside the table. */
@@ -286,6 +305,12 @@ interface Touch {
   bounce: number;
   /** Impulse of a hand pressing a trapped ball, which the normal impulse never falls below. */
   press: number;
+  /** Where the ball sits on the figure, along and across the table, from its middle. */
+  placeX: number;
+  placeY: number;
+  /** Impulse that squeezes a pinched ball out along the wall. */
+  outX: number;
+  outY: number;
   normal: number;
   fx: number;
   fy: number;
@@ -309,7 +334,9 @@ function addTouch(rod: number, friction: number, bounce: number): void {
   c.spinX = spinX;
   c.spinZ = spinZ;
   c.friction = friction;
-  c.press = 0;
+  c.press = c.outX = c.outY = 0;
+  c.placeX = rod < 0 ? 0 : place.x;
+  c.placeY = rod < 0 ? 0 : place.y;
   c.closing = Math.max(0, -normalSpeed(c));
   let hit = c.closing;
   if (rod >= 0 && heldRod[rod] !== 0) {
@@ -405,6 +432,8 @@ function findImpulses(t: number): void {
   for (let i = 0; i < touching; i++) {
     const c = touches[i];
     c.normal = c.fx = c.fy = c.fz = 0;
+    ball.vx += c.outX;
+    ball.vy += c.outY;
   }
   for (let pass = 0; pass < SOLVER_PASSES; pass++) {
     let change = 0;
@@ -414,6 +443,34 @@ function findImpulses(t: number): void {
     }
     if (change < SOLVED) break;
   }
+}
+
+/** The wall that a figure pushes the ball into, if there is one. */
+function wallBehind(c: Touch): Touch | undefined {
+  for (let i = 0; i < touching; i++) {
+    const wall = touches[i];
+    if (wall.rod < 0 && wall.nx * c.nx + wall.ny * c.ny < -UNDER_SOLE) return wall;
+  }
+  return undefined;
+}
+
+/**
+ * A ball pinched against a wall squirts out. Between two flat faces friction would hold it
+ * for ever, but a real hand trembles, which breaks that grip, and real faces are slightly
+ * round, so the ball slips away from the middle of the figure, faster the further it gets.
+ * Squeezed from both sides it does not bounce.
+ */
+function squeezeOut(c: Touch, wall: Touch): void {
+  for (let i = 0; i < touching; i++) touches[i].friction = touches[i].bounce = 0;
+  const alongX = Math.abs(wall.ny) > Math.abs(wall.nx);
+  const off = alongX ? c.placeX : c.placeY;
+  // On a corner of the figure the ball goes the way the corner already points.
+  const slope = alongX ? c.nx : c.ny;
+  const way = Math.abs(slope) > 1e-6 ? slope : off;
+  const size = c.press * Math.min(1, Math.max(Math.abs(off), PINCH_MIN_OFF) / PINCH_ROUNDING);
+  const out = way < 0 ? -size : size;
+  c.outX = alongX ? out : 0;
+  c.outY = alongX ? 0 : out;
 }
 
 /**
@@ -441,15 +498,27 @@ function stopJammedRods(s: SimState, t: number): boolean {
     const lifted = onTop && slide > 0 && Math.abs(lever) > LEG_LENGTH / 4;
     if (lifted) setMotion(c.rod, moveY[c.rod], -slide / lever, t);
     else setMotion(c.rod, stopSlide ? 0 : moveY[c.rod], stopTurn ? 0 : moveA[c.rod], t);
-    if (stopSlide && !lifted) slideStopped[c.rod] = 1;
+    const wall = wallBehind(c);
+    let wind = 0;
+    if (stopSlide && !lifted) {
+      slideStopped[c.rod] = 1;
+      if (wall) {
+        const b = rodBase(c.rod);
+        const y = toUnits(poseY[c.rod] + moveY[c.rod]);
+        slideWound[c.rod] = clamp(s[b + R.slideTarget] - y, -PRESS_SLIDE, PRESS_SLIDE);
+        wind = Math.abs(slideWound[c.rod]) / PRESS_SLIDE;
+      }
+    }
     if (stopTurn || lifted) {
       // The turn the mouse asks for and the ball prevents is the hand pressing on it.
       const b = rodBase(c.rod);
       const angle = round((poseA[c.rod] + moveA[c.rod]) / RAD_PER_UNIT);
       const wound = clamp(s[b + R.target] - angle, -PRESS_UNITS, PRESS_UNITS);
       s[b + R.target] = round(angle + wound);
-      c.press = (PRESS_LOAD * Math.abs(wound)) / PRESS_UNITS;
+      wind = Math.max(wind, Math.abs(wound) / PRESS_UNITS);
     }
+    c.press = PRESS_LOAD * wind;
+    if (wall) squeezeOut(c, wall);
     stopped = true;
   }
   return stopped;

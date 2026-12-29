@@ -68,7 +68,8 @@ forwards. From then on only physics acts:
 - Spin is real: friction with the pitch, the walls and the figures creates and uses it.
 - Pressing the sole on the ball traps it. It then rolls sideways at half the speed of the
   sole, like any ball between two flat surfaces, until the sole runs off it.
-- A ball caught between a foot and a wall stops the rod.
+- A ball pinched between a foot and a wall holds the rod back and slips out to the side,
+  faster the harder it is pressed and the further it is from the middle of the foot.
 - The foot is a wedge that tapers to a narrow toe, as on professional tables. Its faces look
   slightly down, so they press the ball onto the pitch until the leg leans about 13 degrees.
 - The ball has weight and height. An upright kick keeps it low. Scooping a ball that lies

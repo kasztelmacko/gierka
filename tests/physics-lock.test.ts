@@ -204,7 +204,7 @@ const CASES: readonly LockCase[] = [
     name: 'wedge against the side wall',
     layout: { ball: [ATTACK, 300], rods: { 5: 60 } },
     strokes: [{ ticks: 40, commands: [hold(5, 0, slideShare(0.1))] }],
-    hash: '4022da82b7be18b8',
+    hash: '9557e5e78976316a',
   },
   {
     name: 'scooped shot that flies',
