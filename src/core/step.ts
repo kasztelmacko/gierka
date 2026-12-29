@@ -14,6 +14,7 @@ import {
   FIGURE_INERTIA,
   FIGURE_MASS,
   FOOT_BOUNCE,
+  FOOT_BOUNCE_FRONT,
   FOOT_FRICTION,
   FOOT_HALF_THICKNESS,
   FREE_DRAG,
@@ -371,6 +372,9 @@ let touching = 0;
 /** Whether the ball rested on or hit something below it in this tick. */
 let supported = false;
 
+/** Bounce of a foot hit in this direction: ny is 1 or -1 from the side and 0 from the front. */
+const footBounce = (ny: number) => FOOT_BOUNCE_FRONT + (FOOT_BOUNCE - FOOT_BOUNCE_FRONT) * ny * ny;
+
 function addTouch(rod: number, friction: number, bounce: number): void {
   if (touching === touches.length) touches.push({} as Touch);
   const c = touches[touching++];
@@ -392,8 +396,20 @@ function addTouch(rod: number, friction: number, bounce: number): void {
     // The hand drives a held foot, so the foot's own motion is passed on one to
     // one and only the speed the ball brings along bounces.
     hit = Math.min(hit, Math.max(0, -(ball.vx * nx + ball.vy * ny + ball.vz * nz)));
+    // No hand is stiff enough to stop the row from giving way under the ball for a moment.
+    // That takes as much of the bounce as on a row nobody holds. Then the hand has it back.
+    bounce = Math.max(0, (1 + bounce) / giveOfRow(c) - 1);
   }
   c.bounce = bounce * Math.max(0, hit - BOUNCE_LOSS);
+}
+
+/**
+ * How much more the ball and the row give way to each other than the ball alone. A row is light
+ * to turn, so it gives way to a pass from another row, but heavy to slide.
+ */
+function giveOfRow(c: Touch): number {
+  const lever = c.spinX * c.nx + c.spinZ * c.nz;
+  return 1 + (c.ny * c.ny) / ROD_MASS[c.rod] + (lever * lever) / ROD_INERTIA[c.rod];
 }
 
 function normalSpeed(c: Touch): number {
@@ -424,11 +440,7 @@ function push(c: Touch, jx: number, jy: number, jz: number, t: number): void {
 
 /** Newton's law along the normal: enough impulse to separate at the wanted speed. */
 function solveNormal(c: Touch, t: number): number {
-  let give = 1;
-  if (c.rod >= 0 && heldRod[c.rod] === 0) {
-    const lever = c.spinX * c.nx + c.spinZ * c.nz;
-    give += (c.ny * c.ny) / ROD_MASS[c.rod] + (lever * lever) / ROD_INERTIA[c.rod];
-  }
+  const give = c.rod >= 0 && heldRod[c.rod] === 0 ? giveOfRow(c) : 1;
   const total = Math.max(c.press, c.normal + (c.bounce - normalSpeed(c)) / give);
   const j = total - c.normal;
   c.normal = total;
@@ -636,7 +648,7 @@ function resolveTouching(s: SimState, t: number): boolean {
       touchShape(rod, shape, t);
       if (contact.gap < TOUCH) {
         const leg = shape >= BAR_SHAPES && (shape - BAR_SHAPES) % PART_COUNT < LEG_PARTS;
-        addTouch(rod, FOOT_FRICTION, leg ? FOOT_BOUNCE : BODY_BOUNCE);
+        addTouch(rod, FOOT_FRICTION, leg ? footBounce(contact.ny) : BODY_BOUNCE);
       }
     }
   }

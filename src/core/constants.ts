@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 43;
+export const PHYSICS_VERSION = 44;
 
 /**
  * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds
@@ -172,7 +172,10 @@ export const CORNER_ACCEL = perTick2(500);
 
 /** Share of the closing speed returned by a hard impact. */
 export const WALL_BOUNCE = 0.7;
+/** Sideways, when the ball comes from the next figure of the row. */
 export const FOOT_BOUNCE = 0.5;
+/** From the front or the back, where the thin leg bends and takes up much of a pass. */
+export const FOOT_BOUNCE_FRONT = 0.3;
 /** The rod gives way when the ball hits the bar or a body, which takes much of the bounce. */
 export const BODY_BOUNCE = 0.15;
 export const PITCH_BOUNCE = 0.6;

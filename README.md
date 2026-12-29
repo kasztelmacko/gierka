@@ -84,6 +84,9 @@ forwards. From then on only physics acts:
   hand, then catches up without going faster than the hand did. The hardest shot therefore
   depends on how far the foot was wound up, about 5 m/s from 5 cm, and not on the DPI of the
   mouse or the sensitivity. Slowing down is not limited.
+- A pass from another row dies at the feet of a figure, because the leg bends and the row gives
+  way in the hand. A heavier row, with more figures, takes up less, and a hard pass still bounces
+  away. The ball bounces off the side of a figure more than off its front.
 - The ball and the feet go no faster than 10 m/s. A ball that hits the body of a figure
   drops off it, because the rod gives way.
 - The table has the proportions of a real full-size one: a pitch of 1200 by 680 mm, rows
@@ -173,7 +176,8 @@ rolling all come out of that one solver. The constants are real quantities in
 **One simplification** keeps kicks at mouse speed: a held foot passes on its own speed
 without bounce, and only the speed the ball brings along bounces. By the book, a foot
 that returns half of an incoming ball's speed would also kick a still ball at 1.5 times
-its own speed.
+its own speed. A held row that gives way under an incoming ball takes speed from it, but the
+foot is not seen to move, as the hand has it back at once.
 
 **Mouse.** Each mouse sample carries its own time and is played back over the time it was
 measured in, so a flick is the same on any display and with a 125 Hz or a 1000 Hz mouse.

@@ -75,7 +75,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400), hold(6)] },
       { ticks: 70, commands: [hold(5), hold(6)] },
     ],
-    hash: '9898beff6af610e1',
+    hash: '0659308c141e07bb',
   },
   {
     name: 'kick onto an unheld body',
@@ -85,7 +85,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 16, commands: [hold(5, 1400)] },
       { ticks: 70, commands: [hold(5)] },
     ],
-    hash: '917c75dbc1e2bb59',
+    hash: '4c5d52703249cdd1',
   },
   {
     name: 'sideways hit',
@@ -94,7 +94,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 10, commands: [hold(5, 0, slideShare(0.2))] },
       { ticks: 30, commands: [hold(5)] },
     ],
-    hash: '48ba1cbca3cb8a55',
+    hash: '1909fbb6a9e19666',
   },
   {
     name: 'hit with the side of the figure',
@@ -110,21 +110,21 @@ const CASES: readonly LockCase[] = [
     layout: { ball: [265, 0], rods: { 5: 0 } },
     ballV: [-8, 0],
     strokes: [{ ticks: 36, commands: [hold(5)] }],
-    hash: '978b0b4d1d1b4d7f',
+    hash: '1268bab0f91f3c15',
   },
   {
     name: 'ball rolling into an unheld figure',
     layout: { ball: [265, 0], rods: { 5: 0 } },
     ballV: [-8, 0],
     strokes: [{ ticks: 36 }],
-    hash: 'da1bf124a5c402eb',
+    hash: '49f6ede655fd3f0b',
   },
   {
     name: 'ball hitting a held figure from the side',
     layout: { ball: [ATTACK, 28], rods: { 5: 0 } },
     ballV: [0, -6],
     strokes: [{ ticks: 30, commands: [hold(5)] }],
-    hash: '4aa3c7eb8d9b03a6',
+    hash: 'f0059b8f80137be9',
   },
   {
     name: 'ball hitting an unheld figure from the side',
@@ -150,7 +150,7 @@ const CASES: readonly LockCase[] = [
       { ticks: 12, commands: [hold(5, 1800)] },
       { ticks: 36, commands: [hold(5)] },
     ],
-    hash: 'e69dc897bdbd76b3',
+    hash: '379d676352a01a73',
   },
   {
     name: 'wall bounce',
