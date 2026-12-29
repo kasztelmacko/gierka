@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 41;
+export const PHYSICS_VERSION = 42;
 
 /**
  * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds
@@ -224,6 +224,9 @@ export const JAM_SPEED = perTick(0.24);
 
 /** Time from a goal, or from the ball leaving play, to its return to its spot. */
 export const GOAL_PAUSE_TICKS = 1.5 * TICK_RATE;
+/** After a goal the rows glide back to the middle for this long, and then wait this long for the ball. */
+export const ROWS_GLIDE_TICKS = 0.8 * TICK_RATE;
+export const ROWS_WAIT_TICKS = 0.3 * TICK_RATE;
 
 /** A match ends at this score, then both sides go back to 0. */
 export const MAX_SCORE = 10;

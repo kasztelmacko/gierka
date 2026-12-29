@@ -42,6 +42,8 @@ import {
   ROLL_FRICTION,
   ROLLING_SLIP,
   ROOM_FLOOR,
+  ROWS_GLIDE_TICKS,
+  ROWS_WAIT_TICKS,
   SHAFT_INERTIA,
   SHAFT_MASS,
   SLIDE_INPUT_ONE,
@@ -201,6 +203,34 @@ function moveRods(s: SimState, input: TickInput): void {
     poseY[rod] = y;
     moveY[rod] = clamp(y + vy, -travel, travel) - y;
     s[b + R.held] = held ? 1 : 0;
+  }
+}
+
+/** Share of the way back to the middle that is left after this share of the time. Starts and ends gently. */
+const wayLeft = (time: number) => 1 - time * time * (3 - 2 * time);
+
+/** After a goal the rows glide back to the middle, upright, whatever the hands do. */
+function returnRods(s: SimState): void {
+  const time = 1 - (s[S.goalTimer] - ROWS_WAIT_TICKS) / ROWS_GLIDE_TICKS;
+  const next = time + 1 / ROWS_GLIDE_TICKS;
+  const keep = next < 1 ? wayLeft(next) / wayLeft(time) : 0;
+  for (let rod = 0; rod < ROD_COUNT; rod++) {
+    const b = rodBase(rod);
+    const angle = s[b + R.angle];
+    // The nearest way up, so that a row never unwinds whole turns.
+    const upright = round(angle / TURN) * TURN;
+    const target = upright + round((angle - upright) * keep);
+    const y = round(s[b + R.y] * keep);
+    heldRod[rod] = 1;
+    slideStopped[rod] = 0;
+    slideWound[rod] = 0;
+    poseY[rod] = toMm(s[b + R.y]);
+    moveY[rod] = toMm(y) - poseY[rod];
+    poseA[rod] = angle * RAD_PER_UNIT;
+    moveA[rod] = (target - angle) * RAD_PER_UNIT;
+    s[b + R.target] = target;
+    s[b + R.slideTarget] = y;
+    s[b + R.spinReach] = s[b + R.slideReach] = 0;
   }
 }
 
@@ -819,7 +849,9 @@ function updateGoal(s: SimState): void {
 /** Advances the state by one tick, in place. */
 export function step(s: SimState, input: TickInput): void {
   s[S.tick]++;
-  moveRods(s, input);
+  const scored = s[S.goalTimer] > 0 && s[S.stranded] !== 0;
+  if (scored && s[S.goalTimer] <= ROWS_GLIDE_TICKS + ROWS_WAIT_TICKS) returnRods(s);
+  else moveRods(s, input);
   moveBall(s);
   updateGoal(s);
 }
