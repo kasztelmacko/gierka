@@ -391,16 +391,19 @@ function addTouch(rod: number, friction: number, bounce: number): void {
   c.placeX = rod < 0 ? 0 : place.x;
   c.placeY = rod < 0 ? 0 : place.y;
   c.closing = Math.max(0, -normalSpeed(c));
-  let hit = c.closing;
-  if (rod >= 0 && heldRod[rod] !== 0) {
-    // The hand drives a held foot, so the foot's own motion is passed on one to
-    // one and only the speed the ball brings along bounces.
-    hit = Math.min(hit, Math.max(0, -(ball.vx * nx + ball.vy * ny + ball.vz * nz)));
-    // No hand is stiff enough to stop the row from giving way under the ball for a moment.
-    // That takes as much of the bounce as on a row nobody holds. Then the hand has it back.
-    bounce = Math.max(0, (1 + bounce) / giveOfRow(c) - 1);
-  }
-  c.bounce = bounce * Math.max(0, hit - BOUNCE_LOSS);
+  c.bounce = rod >= 0 && heldRod[rod] !== 0 ? bounceOffHeld(c, bounce) : bounceSpeed(c.closing, bounce);
+}
+
+const bounceSpeed = (hit: number, share: number) => share * Math.max(0, hit - BOUNCE_LOSS);
+
+/**
+ * The hand drives a held foot, so the foot's own motion is passed on one to one and only the
+ * speed the ball brings along bounces. But no hand is stiff enough to stop the row from giving
+ * way under the ball for a moment, which takes as much of the bounce as on a row nobody holds.
+ */
+function bounceOffHeld(c: Touch, share: number): number {
+  const brought = Math.max(0, -(ball.vx * c.nx + ball.vy * c.ny + ball.vz * c.nz));
+  return bounceSpeed(Math.min(c.closing, brought), Math.max(0, (1 + share) / giveOfRow(c) - 1));
 }
 
 /**
