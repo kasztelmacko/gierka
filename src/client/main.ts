@@ -154,8 +154,8 @@ function refresh(): void {
 
 /** The buttons under the settings, which depend on where the player came from. */
 function refreshExits(): void {
-  byId('take-place').hidden = !(watching() && room!.waiting);
-  byId('end-match').hidden = !(inMatch && room!.host === online.id);
+  byId('take-place').hidden = !(watching() && room?.waiting);
+  byId('end-match').hidden = !(inMatch && room?.host === online.id);
   byId('exit').querySelector('span')!.textContent = inMatch ? 'leave game' : room ? 'lobby' : 'start menu';
   const back = { start: 'the start menu', lobby: 'the lobby', play: 'the game' }[behind];
   byId('esc-note').textContent = `Esc goes back to ${back}.`;
