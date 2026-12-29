@@ -1,7 +1,6 @@
 import { BALL_LOOKS, type BallLook, colorOfBall, readLook, type TableLook, takenBallColors, TEAM_COLORS } from '../net/look.ts';
+import { byId } from './dom.ts';
 import { COLOR_LIST } from './palette.ts';
-
-const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** The part of the look that a row of colours belongs to: a team, or the ball. */
 type Owner = 0 | 1 | 'ball';

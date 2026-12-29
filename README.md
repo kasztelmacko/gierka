@@ -87,17 +87,19 @@ forwards. From then on only physics acts:
   150 mm apart, bars 77 mm above the pitch and feet that reach 73 mm down. Feet of facing
   rows therefore pass each other with 4 mm to spare.
 - A ball that leaves the table, comes to lie on a rail, or stops in the 14 mm strip halfway
-  between two rows, where no foot reaches, is out of play. Nobody scores. A goal counts once the middle of the ball is over the line,
-  under the crossbar.
+  between two rows, where no foot reaches, is out of play. Nobody scores. A goal counts once
+  the middle of the ball is over the line, under the crossbar.
 
 The toss is the only random element. It comes with `R`, after every goal and when the ball has
 left play. The ball drops into the middle and rolls towards one of the goals. Its starting
 speed is random, and with it the place where it stops if nobody touches it. For each team that
 is row 3 in about 24% of the tosses, row 4 in 17%, row 2 in 7% and row 1 in 2%. The ball leaves
 in a direction that is free of figures at that moment, but players can still get in its way.
-A countdown, 3, 2, 1, comes before every new ball. After a goal all rows first glide back to the
-middle, upright, and then listen to the players again.
-The curve is at the top of `src/core/toss.ts`. The simulation itself draws nothing: it gets one
+
+After a goal, or when the ball has left play, a countdown of 3, 2, 1 comes before the toss. After
+a goal all rows first glide back to the middle, upright, and then listen to the players again.
+
+The curve of the toss is at the top of `src/core/toss.ts`. The simulation itself draws nothing: it gets one
 random number, so the same number gives the same toss.
 
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
@@ -125,14 +127,14 @@ trades it with the teammate, and one on the own name changes it. Up to four more
 The second tab, the game settings, has the link, the colours and the ball.
 
 Everyone marks themselves ready with the cube next to their name, and again after changing the team
-or position. The host, who has been there longest, picks the colours and the ball for everyone. Once all players are ready, the host
-starts the game. In the settings, the host can take everyone back to the lobby, and anyone can leave
-the game.
+or position. The host, who has been there longest, picks the colours and the ball for everyone. Once
+all players are ready, the host starts the game. In the settings, the host can take everyone back to
+the lobby, and anyone can leave the game.
 
 A match starts with a toss. It goes on while a player has the settings open, and waits while one is
 missing. A broken connection repairs itself, and loading the page again leads back into the match.
-The place is kept for 30 seconds, but someone who watches may take it at once, from the settings. `R` throws the ball
-in for everyone, `T` works only in practice.
+The place is kept for 30 seconds, but someone who watches may take it at once, from the settings.
+`R` throws the ball in for everyone, `T` works only in practice.
 
 Only the rows you can pick are numbered, with one colour for your main row and one for your second.
 Every row the other team holds has a number in a third colour, so nobody sees which of them is the
@@ -179,7 +181,8 @@ hundredths of a second behind, and the faster the hand, the shorter the delay.
 `input/foot-travel.ts` turns mouse distance into a rod angle so that the ball in front of
 the foot moves by that distance, whatever the lean.
 
-**Hashes.** Tests lock the simulation with hashes of finished runs. Raise `PHYSICS_VERSION` when a change alters results.
+**Hashes.** Tests lock the simulation with hashes of finished runs. Raise `PHYSICS_VERSION` when a
+change alters results.
 
 ## Online play
 

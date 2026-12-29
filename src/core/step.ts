@@ -90,6 +90,10 @@ const SOLVER_PASSES = 60;
 const SOLVED = 1e-7;
 /** Below this horizontal share of the normal the ball is under the sole, not beside it. */
 const UNDER_SOLE = 0.45;
+/** Below this one the ball is right under the sole and leans to neither side. */
+const CENTRED = 1e-3;
+/** Up to this slope along the wall, the face that presses on the ball counts as flat. */
+const FLAT = 1e-6;
 /** How far a hand winds up a row against a trapped ball: a turn, and a slide in position units. */
 const PRESS_UNITS = PRESS_TRAVEL / LEG_LENGTH / RAD_PER_UNIT;
 const PRESS_SLIDE = PRESS_TRAVEL * POS_ONE;
@@ -149,61 +153,78 @@ function follow(distance: number, speed: number, reach: number): number {
  */
 function moveRods(s: SimState, input: TickInput): void {
   for (let rod = 0; rod < ROD_COUNT; rod++) {
-    const b = rodBase(rod);
-    const c = rod * I.size;
-    const slide = clamp(input[c + I.slide], -SLIDE_INPUT_ONE, SLIDE_INPUT_ONE);
-    const held = input[c + I.hold] !== 0 || slide !== 0;
-    heldRod[rod] = held ? 1 : 0;
-
-    const angle = s[b + R.angle];
-    let target = s[b + R.target];
-    let spin: number;
-    if (held) {
-      const asked = input[c + I.spin] * SPIN_INPUT_SHIFT;
-      const hand = round(asked * pushPerUnit(target + asked / 2));
-      const reach = handReach(s[b + R.spinReach], target - angle, hand);
-      s[b + R.spinReach] = Math.min(reach, SLIDE_MAX * POS_ONE);
-      target += asked;
-      const per = pushPerUnit(angle);
-      const gap = target - angle;
-      const turn = follow(gap * per, s[b + R.spin] * per, s[b + R.spinReach]) / per;
-      // Lands exactly where the hand is, without a rounding remainder.
-      spin = clamp(Math.abs(gap - turn) * per < 1 ? gap : round(turn), -ROD_MAX_SPIN, ROD_MAX_SPIN);
-    } else {
-      spin = round(brake(s[b + R.spin], FREE_SPIN_FRICTION / RAD_PER_UNIT));
-      target = angle + spin;
-    }
-    const next = angle + spin;
-    let start = angle;
-    if (next > ROD_MAX_ANGLE || next < -ROD_MAX_ANGLE) {
-      const shift = next > 0 ? -TURN : TURN;
-      start += shift;
-      target += shift;
-    }
-    s[b + R.target] = target;
-    poseA[rod] = start * RAD_PER_UNIT;
-    moveA[rod] = spin * RAD_PER_UNIT;
-
-    const y = toMm(s[b + R.y]);
-    const { travel } = RODS[rod];
-    slideStopped[rod] = 0;
-    slideWound[rod] = 0;
-    let vy: number;
-    if (held) {
-      const from = s[b + R.y];
-      const asked = toUnits((slide / SLIDE_INPUT_ONE) * SLIDE_MAX);
-      const reach = handReach(s[b + R.slideReach], s[b + R.slideTarget] - from, asked);
-      s[b + R.slideReach] = reach;
-      const end = toUnits(travel);
-      s[b + R.slideTarget] = clamp(s[b + R.slideTarget] + asked, -end, end);
-      vy = toMm(follow(s[b + R.slideTarget] - from, s[b + R.vy], reach));
-    } else {
-      vy = brake(toMm(s[b + R.vy]), FREE_SLIDE_FRICTION);
-    }
-    poseY[rod] = y;
-    moveY[rod] = clamp(y + vy, -travel, travel) - y;
-    s[b + R.held] = held ? 1 : 0;
+    const command = rod * I.size;
+    const slide = clamp(input[command + I.slide], -SLIDE_INPUT_ONE, SLIDE_INPUT_ONE);
+    const held = input[command + I.hold] !== 0 || slide !== 0;
+    startRod(rod, held);
+    turnRod(s, rod, input[command + I.spin] * SPIN_INPUT_SHIFT);
+    slideRod(s, rod, toUnits((slide / SLIDE_INPUT_ONE) * SLIDE_MAX));
+    s[rodBase(rod) + R.held] = held ? 1 : 0;
   }
+}
+
+function startRod(rod: number, held: boolean): void {
+  heldRod[rod] = held ? 1 : 0;
+  slideStopped[rod] = 0;
+  slideWound[rod] = 0;
+}
+
+/** Sets how far a rod turns in this tick. The hand asks for this many units more. */
+function turnRod(s: SimState, rod: number, asked: number): void {
+  const b = rodBase(rod);
+  const angle = s[b + R.angle];
+  let target = s[b + R.target];
+  let spin: number;
+  if (heldRod[rod] !== 0) {
+    const hand = round(asked * pushPerUnit(target + asked / 2));
+    const reach = handReach(s[b + R.spinReach], target - angle, hand);
+    s[b + R.spinReach] = Math.min(reach, SLIDE_MAX * POS_ONE);
+    target += asked;
+    const per = pushPerUnit(angle);
+    const gap = target - angle;
+    const turn = follow(gap * per, s[b + R.spin] * per, s[b + R.spinReach]) / per;
+    // Lands exactly where the hand is, without a rounding remainder.
+    spin = clamp(Math.abs(gap - turn) * per < 1 ? gap : round(turn), -ROD_MAX_SPIN, ROD_MAX_SPIN);
+  } else {
+    spin = round(brake(s[b + R.spin], FREE_SPIN_FRICTION / RAD_PER_UNIT));
+    target = angle + spin;
+  }
+  const shift = wholeTurnBack(angle + spin);
+  s[b + R.target] = target + shift;
+  poseA[rod] = (angle + shift) * RAD_PER_UNIT;
+  moveA[rod] = spin * RAD_PER_UNIT;
+}
+
+/** The whole turn that brings an angle back into the range that is stored, else 0. */
+function wholeTurnBack(angle: number): number {
+  if (angle > ROD_MAX_ANGLE) return -TURN;
+  return angle < -ROD_MAX_ANGLE ? TURN : 0;
+}
+
+/** Sets how far a rod slides in this tick. The hand asks for this many units more. */
+function slideRod(s: SimState, rod: number, asked: number): void {
+  const b = rodBase(rod);
+  const { travel } = RODS[rod];
+  const from = s[b + R.y];
+  let vy: number;
+  if (heldRod[rod] !== 0) {
+    const reach = handReach(s[b + R.slideReach], s[b + R.slideTarget] - from, asked);
+    s[b + R.slideReach] = reach;
+    const end = toUnits(travel);
+    s[b + R.slideTarget] = clamp(s[b + R.slideTarget] + asked, -end, end);
+    vy = toMm(follow(s[b + R.slideTarget] - from, s[b + R.vy], reach));
+  } else {
+    vy = brake(toMm(s[b + R.vy]), FREE_SLIDE_FRICTION);
+  }
+  poseY[rod] = toMm(from);
+  moveY[rod] = clamp(poseY[rod] + vy, -travel, travel) - poseY[rod];
+}
+
+/** Share of the time that has passed while the rows go back after a goal, or null if they do not. */
+function glideTime(s: SimState): number | null {
+  const afterGoal = s[S.goalTimer] > 0 && s[S.stranded] !== 0;
+  const time = (GOAL_PAUSE_TICKS - s[S.goalTimer] - ROWS_STAY_TICKS) / ROWS_GLIDE_TICKS;
+  return afterGoal && time >= 0 && time < 1 ? time : null;
 }
 
 /** Share of the way back to the middle that is left after this share of the time. Starts and ends gently. */
@@ -223,9 +244,7 @@ function returnRods(s: SimState, time: number): void {
     const upright = round(angle / TURN) * TURN;
     const target = upright + round((angle - upright) * keep);
     const y = round(s[b + R.y] * keep);
-    heldRod[rod] = 1;
-    slideStopped[rod] = 0;
-    slideWound[rod] = 0;
+    startRod(rod, true);
     poseY[rod] = toMm(s[b + R.y]);
     moveY[rod] = toMm(y) - poseY[rod];
     poseA[rod] = angle * RAD_PER_UNIT;
@@ -247,13 +266,10 @@ function storeRods(s: SimState): void {
     // rod is picked up where it is.
     if (slideStopped[rod] !== 0 || heldRod[rod] === 0) s[b + R.slideTarget] = s[b + R.y] + slideWound[rod];
     s[b + R.vy] = y === travel || y === -travel ? 0 : toUnits(moveY[rod]);
-    let angle = round((poseA[rod] + moveA[rod]) / RAD_PER_UNIT);
-    if (angle > ROD_MAX_ANGLE || angle < -ROD_MAX_ANGLE) {
-      const shift = angle > 0 ? -TURN : TURN;
-      angle += shift;
-      s[b + R.target] += shift;
-    }
-    s[b + R.angle] = angle;
+    const angle = round((poseA[rod] + moveA[rod]) / RAD_PER_UNIT);
+    const shift = wholeTurnBack(angle);
+    s[b + R.target] += shift;
+    s[b + R.angle] = angle + shift;
     s[b + R.spin] = round(moveA[rod] / RAD_PER_UNIT);
   }
 }
@@ -487,25 +503,6 @@ function wallBehind(c: Touch): Touch | undefined {
   return undefined;
 }
 
-/**
- * A ball pinched against a wall squirts out. Between two flat faces friction would hold it
- * for ever, but a real hand trembles, which breaks that grip, and real faces are slightly
- * round, so the ball slips away from the middle of the figure, faster the further it gets.
- * Squeezed from both sides it does not bounce.
- */
-function squeezeOut(c: Touch, wall: Touch): void {
-  for (let i = 0; i < touching; i++) touches[i].friction = touches[i].bounce = 0;
-  const alongX = Math.abs(wall.ny) > Math.abs(wall.nx);
-  const off = alongX ? c.placeX : c.placeY;
-  // On a corner of the figure the ball goes the way the corner already points.
-  const slope = alongX ? c.nx : c.ny;
-  const way = Math.abs(slope) > 1e-6 ? slope : off;
-  const size = c.press * Math.min(1, Math.max(Math.abs(off), PINCH_MIN_OFF) / PINCH_ROUNDING);
-  const out = way < 0 ? -size : size;
-  c.outX = alongX ? out : 0;
-  c.outY = alongX ? 0 : out;
-}
-
 /** Whether the ball is caught between this foot and the ground under it. */
 function onGroundUnder(c: Touch): boolean {
   if (c.nz >= 0) return false;
@@ -513,24 +510,64 @@ function onGroundUnder(c: Touch): boolean {
   return false;
 }
 
+/** Nothing holds the ball any more: it slides freely past all it touches, and does not bounce. */
+function breakGrip(): void {
+  for (let i = 0; i < touching; i++) touches[i].friction = touches[i].bounce = 0;
+}
+
+/**
+ * A ball pinched against a wall squirts out. Between two flat faces friction would hold it
+ * for ever, but a real hand trembles, which breaks that grip, and real faces are slightly
+ * round, so the ball slips away from the middle of the figure, faster the further it gets.
+ */
+function squeezeOut(c: Touch, wall: Touch): void {
+  breakGrip();
+  const alongX = Math.abs(wall.ny) > Math.abs(wall.nx);
+  const off = alongX ? c.placeX : c.placeY;
+  // On a corner of the figure the ball goes the way the corner already points.
+  const slope = alongX ? c.nx : c.ny;
+  const way = Math.abs(slope) > FLAT ? slope : off;
+  const size = c.press * Math.min(1, Math.max(Math.abs(off), PINCH_MIN_OFF) / PINCH_ROUNDING);
+  const out = way < 0 ? -size : size;
+  c.outX = alongX ? out : 0;
+  c.outY = alongX ? 0 : out;
+}
+
 /**
  * A hard flick onto a ball under the foot breaks the grip that holds it there. The ball
  * shoots out on the side it already leans to, at half the speed of the hand, like a ball
  * that rolls under a sole, and the foot follows through once the ball is out of its way.
  */
-function slipOut(c: Touch, reach: number, turn: number): void {
-  for (let i = 0; i < touching; i++) touches[i].friction = touches[i].bounce = 0;
-  const flat = sqrt(c.nx * c.nx + c.ny * c.ny);
-  const level = flat < 1e-3;
-  const dx = level ? (c.spinX * turn < 0 ? -1 : 1) : c.nx / flat;
-  const dy = level ? 0 : c.ny / flat;
-  const missing = Math.max(0, reach / 2 - (before.vx * dx + before.vy * dy));
+function slipOut(c: Touch, handSpeed: number, turn: number): void {
+  breakGrip();
+  const sideways = sqrt(c.nx * c.nx + c.ny * c.ny);
+  // Right under the sole it leans to no side, so it goes along with the foot.
+  const centred = sideways < CENTRED;
+  const dx = centred ? (c.spinX * turn < 0 ? -1 : 1) : c.nx / sideways;
+  const dy = centred ? 0 : c.ny / sideways;
+  const missing = Math.max(0, handSpeed / 2 - (before.vx * dx + before.vy * dy));
   c.outX = missing * dx;
   c.outY = missing * dy;
 }
 
+/** Keeps the hand's slide against a pinched ball, up to a limit. Returns how hard it presses, 0 to 1. */
+function windSlide(s: SimState, rod: number): number {
+  const y = toUnits(poseY[rod] + moveY[rod]);
+  slideWound[rod] = clamp(s[rodBase(rod) + R.slideTarget] - y, -PRESS_SLIDE, PRESS_SLIDE);
+  return Math.abs(slideWound[rod]) / PRESS_SLIDE;
+}
+
+/** The same for a turn that a trapped ball prevents. */
+function windTurn(s: SimState, rod: number): number {
+  const b = rodBase(rod);
+  const angle = round((poseA[rod] + moveA[rod]) / RAD_PER_UNIT);
+  const wound = clamp(s[b + R.target] - angle, -PRESS_UNITS, PRESS_UNITS);
+  s[b + R.target] = round(angle + wound);
+  return Math.abs(wound) / PRESS_UNITS;
+}
+
 /**
- * Stops a held rod whose foot still drives into the ball after solving: the ball is
+ * Stops held rods whose foot still drives into the ball after solving: the ball is
  * caught against the pitch, a wall or another foot, and holds the rod back the way
  * it holds a real one. Returns whether a rod was stopped.
  */
@@ -538,55 +575,48 @@ function stopJammedRods(s: SimState, t: number): boolean {
   let stopped = false;
   for (let i = 0; i < touching; i++) {
     const c = touches[i];
-    if (c.rod < 0 || heldRod[c.rod] === 0) continue;
-    const rest = -normalSpeed(c);
-    if (rest < JAM_SPEED || rest < 0.02 * c.closing) continue;
-    const lever = c.spinX * c.nx + c.spinZ * c.nz;
-    const spin = moveA[c.rod];
-    const turn = lever * spin;
-    const slide = moveY[c.rod] * c.ny;
-    const share = 0.25 * (Math.max(0, turn) + Math.max(0, slide));
-    const stopTurn = turn > 0 && turn >= share;
-    const stopSlide = slide > 0 && slide >= share;
-    if (!stopTurn && !stopSlide) continue;
-    // A sole sliding over the top of the ball is lifted by it. The hand gives way in
-    // the turn long before the ball could stop the whole row from sliding.
-    const onTop = c.nz < 0 && c.nx * c.nx + c.ny * c.ny < UNDER_SOLE * UNDER_SOLE;
-    const lifted = onTop && slide > 0 && Math.abs(lever) > LEG_LENGTH / 4;
-    if (lifted) setMotion(c.rod, moveY[c.rod], -slide / lever, t);
-    else setMotion(c.rod, stopSlide ? 0 : moveY[c.rod], stopTurn ? 0 : moveA[c.rod], t);
-    const wall = wallBehind(c);
-    const reach = toMm(s[rodBase(c.rod) + R.spinReach]);
-    if (!wall && stopTurn && !lifted && reach >= SLIP_SPEED && onGroundUnder(c)) {
-      // The hand is not held back, so the rest of the flick follows.
-      if (stopSlide) slideStopped[c.rod] = 1;
-      slipOut(c, reach, spin);
-      stopped = true;
-      continue;
-    }
-    let wind = 0;
-    if (stopSlide && !lifted) {
-      slideStopped[c.rod] = 1;
-      if (wall) {
-        const b = rodBase(c.rod);
-        const y = toUnits(poseY[c.rod] + moveY[c.rod]);
-        slideWound[c.rod] = clamp(s[b + R.slideTarget] - y, -PRESS_SLIDE, PRESS_SLIDE);
-        wind = Math.abs(slideWound[c.rod]) / PRESS_SLIDE;
-      }
-    }
-    if (stopTurn || lifted) {
-      // The turn the mouse asks for and the ball prevents is the hand pressing on it.
-      const b = rodBase(c.rod);
-      const angle = round((poseA[c.rod] + moveA[c.rod]) / RAD_PER_UNIT);
-      const wound = clamp(s[b + R.target] - angle, -PRESS_UNITS, PRESS_UNITS);
-      s[b + R.target] = round(angle + wound);
-      wind = Math.max(wind, Math.abs(wound) / PRESS_UNITS);
-    }
-    c.press = PRESS_LOAD * wind;
-    if (wall) squeezeOut(c, wall);
-    stopped = true;
+    if (c.rod >= 0 && heldRod[c.rod] !== 0 && stopIfJammed(s, c, t)) stopped = true;
   }
   return stopped;
+}
+
+function stopIfJammed(s: SimState, c: Touch, t: number): boolean {
+  const { rod } = c;
+  const rest = -normalSpeed(c);
+  if (rest < JAM_SPEED || rest < 0.02 * c.closing) return false;
+
+  // Of the turn and the slide, only what drives the foot into the ball stops.
+  const lever = c.spinX * c.nx + c.spinZ * c.nz;
+  const spin = moveA[rod];
+  const turn = lever * spin;
+  const slide = moveY[rod] * c.ny;
+  const share = 0.25 * (Math.max(0, turn) + Math.max(0, slide));
+  const stopTurn = turn > 0 && turn >= share;
+  const stopSlide = slide > 0 && slide >= share;
+  if (!stopTurn && !stopSlide) return false;
+
+  // A sole sliding over the top of the ball is lifted by it. The hand gives way in
+  // the turn long before the ball could stop the whole row from sliding.
+  const onTop = c.nz < 0 && c.nx * c.nx + c.ny * c.ny < UNDER_SOLE * UNDER_SOLE;
+  const lifted = onTop && slide > 0 && Math.abs(lever) > LEG_LENGTH / 4;
+  if (lifted) setMotion(rod, moveY[rod], -slide / lever, t);
+  else setMotion(rod, stopSlide ? 0 : moveY[rod], stopTurn ? 0 : spin, t);
+  if (stopSlide && !lifted) slideStopped[rod] = 1;
+
+  const wall = wallBehind(c);
+  const handSpeed = toMm(s[rodBase(rod) + R.spinReach]);
+  if (!wall && stopTurn && !lifted && handSpeed >= SLIP_SPEED && onGroundUnder(c)) {
+    // The hand is not held back, so the rest of the flick follows.
+    slipOut(c, handSpeed, spin);
+    return true;
+  }
+
+  // What the hand asks for and the ball prevents is the hand pressing on the ball.
+  const slidePress = wall && stopSlide && !lifted ? windSlide(s, rod) : 0;
+  const turnPress = stopTurn || lifted ? windTurn(s, rod) : 0;
+  c.press = PRESS_LOAD * Math.max(slidePress, turnPress);
+  if (wall) squeezeOut(c, wall);
+  return true;
 }
 
 /**
@@ -814,22 +844,22 @@ function moveBall(s: SimState): void {
   s[S.ballWZ] = round(ball.wz * POS_ONE);
 }
 
+/** Puts the ball back on its spot, at rest. The game then throws it in, see toss.ts. */
+function returnBall(s: SimState): void {
+  s[S.ballX] = s[S.spotX];
+  s[S.ballY] = s[S.spotY];
+  s[S.ballZ] = toUnits(BALL_R);
+  s[S.ballVX] = s[S.ballVY] = s[S.ballVZ] = 0;
+  s[S.ballWX] = s[S.ballWY] = s[S.ballWZ] = 0;
+  s[S.stranded] = 0;
+  clearFinishedMatch(s);
+}
+
+/** Counts goals, notices a ball that is out of play, and brings it back after the pause. */
 function updateGoal(s: SimState): void {
   if (s[S.goalTimer] > 0) {
     s[S.goalTimer]--;
-    if (s[S.goalTimer] === 0) {
-      s[S.ballX] = s[S.spotX];
-      s[S.ballY] = s[S.spotY];
-      s[S.ballZ] = toUnits(BALL_R);
-      s[S.ballVZ] = 0;
-      s[S.ballVX] = 0;
-      s[S.ballVY] = 0;
-      s[S.ballWX] = 0;
-      s[S.ballWY] = 0;
-      s[S.ballWZ] = 0;
-      s[S.stranded] = 0;
-      clearFinishedMatch(s);
-    }
+    if (s[S.goalTimer] === 0) returnBall(s);
     return;
   }
   const x = toMm(s[S.ballX]);
@@ -850,9 +880,8 @@ function updateGoal(s: SimState): void {
 /** Advances the state by one tick, in place. */
 export function step(s: SimState, input: TickInput): void {
   s[S.tick]++;
-  const scored = s[S.goalTimer] > 0 && s[S.stranded] !== 0;
-  const gliding = (GOAL_PAUSE_TICKS - s[S.goalTimer] - ROWS_STAY_TICKS) / ROWS_GLIDE_TICKS;
-  if (scored && gliding >= 0 && gliding < 1) returnRods(s, gliding);
+  const gliding = glideTime(s);
+  if (gliding !== null) returnRods(s, gliding);
   else moveRods(s, input);
   moveBall(s);
   updateGoal(s);

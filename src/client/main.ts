@@ -2,6 +2,8 @@ import { S } from '../core/index.ts';
 import { colorOfBall, readLook, type TableLook } from '../net/look.ts';
 import { type Seat, WHOLE } from '../net/seats.ts';
 import { freePlace, type RoomState } from '../net/state.ts';
+import { Countdown } from './countdown.ts';
+import { byId } from './dom.ts';
 import { Game } from './game.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
@@ -9,14 +11,11 @@ import { KEY_ICONS } from './key-icons.ts';
 import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
 import { Lobby } from './lobby.ts';
 import { MenuBlocks } from './menu-blocks.ts';
-import { Countdown } from './countdown.ts';
 import { Meter } from './meter.ts';
 import { Online } from './online.ts';
 import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
 import { loadSettings, readSensitivity, saveSettings } from './settings.ts';
-
-const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const settings = loadSettings();
 
@@ -409,7 +408,8 @@ function frame(): void {
   online.frame(now);
   if (meter.shown) online.measurePing(now);
   meter.frame(now, online.ping);
-  scene.setHeld(watching() ? [] : controls.held(), inMatch ? online.state : practice.state);
+  const shown = inMatch ? online.state : practice.state;
+  scene.setHeld(watching() ? [] : controls.held(), shown);
   if (inMatch) {
     announceOut(online.settled);
     scene.setScore(online.settled[S.score_team_1], online.settled[S.score_team_2]);
@@ -421,7 +421,7 @@ function frame(): void {
     scene.setScore(state[S.score_team_1], state[S.score_team_2]);
     scene.render(before, state, alpha);
   }
-  countdown.show(playing ? (inMatch ? online.state : practice.state)[S.goalTimer] : 0);
+  countdown.show(playing ? shown[S.goalTimer] : 0);
   if (!playing) for (const part of blocks) part.render();
   requestAnimationFrame(frame);
 }
