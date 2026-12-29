@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 38;
+export const PHYSICS_VERSION = 44;
 
 /**
  * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds
@@ -172,7 +172,10 @@ export const CORNER_ACCEL = perTick2(500);
 
 /** Share of the closing speed returned by a hard impact. */
 export const WALL_BOUNCE = 0.7;
+/** Sideways, when the ball comes from the next figure of the row. */
 export const FOOT_BOUNCE = 0.5;
+/** From the front or the back, where the thin leg bends and takes up much of a pass. */
+export const FOOT_BOUNCE_FRONT = 0.3;
 /** The rod gives way when the ball hits the bar or a body, which takes much of the bounce. */
 export const BODY_BOUNCE = 0.15;
 export const PITCH_BOUNCE = 0.6;
@@ -207,6 +210,10 @@ export const HAND_ACCEL = perTick2(125_000);
 export const PRESS_TRAVEL = 1;
 /** Impulse per tick on the trapped ball at that point: a hand pressing with about 10 N. */
 export const PRESS_LOAD = perTick2((10 / BALL_KG) * 1000);
+/** Radius of the slight rounding that lets a ball slip out from between a figure and a wall. An estimate. */
+export const PINCH_ROUNDING = 50;
+/** A hand that turns the foot at least this fast onto a trapped ball breaks its grip. An estimate. */
+export const SLIP_SPEED = perTick(700);
 
 /** A ball that lies still this long where no figure can play it is out of play. */
 export const STRANDED_TICKS = 0.25 * TICK_RATE;
@@ -219,7 +226,13 @@ export const STILL_SPEED = perTick(4.8);
 export const JAM_SPEED = perTick(0.24);
 
 /** Time from a goal, or from the ball leaving play, to its return to its spot. */
-export const GOAL_PAUSE_TICKS = 1.5 * TICK_RATE;
+export const GOAL_PAUSE_TICKS = 3 * TICK_RATE;
+/** The pause ends with a countdown: 3, 2, 1, each for this long. */
+export const COUNT_FROM = 3;
+export const COUNT_TICKS = 0.8 * TICK_RATE;
+/** This long after a goal the rows start to glide back to the middle, and they take this long. */
+export const ROWS_STAY_TICKS = 0.4 * TICK_RATE;
+export const ROWS_GLIDE_TICKS = 0.8 * TICK_RATE;
 
 /** A match ends at this score, then both sides go back to 0. */
 export const MAX_SCORE = 10;

@@ -1,10 +1,10 @@
 import { readLook, type TableLook } from '../net/look.ts';
 import { otherPlace, PLACES, teamAt } from '../net/seats.ts';
 import { canStart, type Member, type RoomState, seatedIn, sizesOf } from '../net/state.ts';
+import { byId } from './dom.ts';
 import { LookPicker } from './look-picker.ts';
 import { Online } from './online.ts';
 
-const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const write = (id: string, text: string) => (byId(id).querySelector('span')!.textContent = text);
 
 const TROUBLES = {

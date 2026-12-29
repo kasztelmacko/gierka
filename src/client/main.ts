@@ -2,7 +2,10 @@ import { S } from '../core/index.ts';
 import { colorOfBall, readLook, type TableLook } from '../net/look.ts';
 import { type Seat, WHOLE } from '../net/seats.ts';
 import { freePlace, type RoomState } from '../net/state.ts';
+import { Countdown } from './countdown.ts';
+import { byId } from './dom.ts';
 import { Game } from './game.ts';
+import { GpuNotice } from './gpu-notice.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
 import { KEY_ICONS } from './key-icons.ts';
@@ -16,8 +19,12 @@ import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
 import { loadSettings, readSensitivity, saveSettings } from './settings.ts';
 
-const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+// The stylesheet takes its colours from here.
+for (const name of ['light', 'second', 'dark', 'text'] as const) {
+  document.documentElement.style.setProperty(`--main-${name}`, LOOK[name]);
+}
 
+const gpuNotice = new GpuNotice();
 const settings = loadSettings();
 
 const canvas = byId<HTMLCanvasElement>('table');
@@ -43,6 +50,7 @@ const online: Online = new Online(queue, settings, controls, {
   },
 });
 const meter = new Meter(byId('meter'));
+const countdown = new Countdown(byId('countdown'));
 /** The room this player is in, in its lobby or its match. */
 let room: RoomState | null = null;
 let inMatch = false;
@@ -94,11 +102,6 @@ function keyGroup({ title, keys }: KeyGroup): HTMLElement {
     section.append(row);
   }
   return section;
-}
-
-// The stylesheet takes its colours from here.
-for (const name of ['light', 'second', 'dark', 'text'] as const) {
-  document.documentElement.style.setProperty(`--main-${name}`, LOOK[name]);
 }
 
 byId('panel-keys').append(...KEY_GROUPS.map(keyGroup));
@@ -216,7 +219,7 @@ let escapeDown = false;
  * consent. The game runs anyway, and the next click or key asks again.
  */
 function tryCapture(): void {
-  if (!escapeDown && !mouseCaptured()) captureMouse().catch(() => {});
+  if (!escapeDown && !gpuNotice.open && !mouseCaptured()) captureMouse().catch(() => {});
 }
 
 function show(next: Screen): void {
@@ -288,7 +291,8 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     if (event.repeat) return;
     escapeDown = true;
-    if (playing || event.timeStamp - releasedAt > SAME_PRESS_MS) toggleSettings();
+    if (gpuNotice.open) gpuNotice.close();
+    else if (playing || event.timeStamp - releasedAt > SAME_PRESS_MS) toggleSettings();
     return;
   }
   if (event.code === 'KeyI' && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
@@ -352,6 +356,8 @@ function followRoom(next: RoomState | null): void {
   if (room) history.replaceState(null, '', Online.link(code!));
 
   if (room?.playing && !inMatch) {
+    // Someone whose link leads right into a match has not read it yet.
+    if (!arrived) gpuNotice.close();
     practice.pause();
     inMatch = true;
     lastGoals = 0;
@@ -429,7 +435,8 @@ function frame(): void {
   online.frame(now);
   if (meter.shown) online.measurePing(now);
   meter.frame(now, online.ping);
-  scene.setHeld(watching() ? [] : controls.held(), inMatch ? online.state : practice.state);
+  const shown = inMatch ? online.state : practice.state;
+  scene.setHeld(watching() ? [] : controls.held(), shown);
   if (inMatch) {
     announceOut(online.settled);
     scene.setScore(online.settled[S.score_team_1], online.settled[S.score_team_2]);
@@ -441,14 +448,15 @@ function frame(): void {
     scene.setScore(state[S.score_team_1], state[S.score_team_2]);
     scene.render(before, state, alpha);
   }
-  if (!playing) for (const part of blocks) part.render();
+  countdown.show(playing ? shown[S.goalTimer] : 0);
+  if (!playing || gpuNotice.open) for (const part of blocks) part.render();
   requestAnimationFrame(frame);
 }
 
 refresh();
 const invited = Online.invited();
 if (invited) enterRoom(invited);
-const blocks = ['start-blocks', 'lobby-tab-blocks', 'lobby-blocks', 'tab-blocks', 'panel-blocks', 'exit-blocks'].map(
+const blocks = ['start-blocks', 'lobby-tab-blocks', 'lobby-blocks', 'tab-blocks', 'panel-blocks', 'exit-blocks', 'notice-blocks'].map(
   (id) => new MenuBlocks(byId<HTMLCanvasElement>(id)),
 );
 requestAnimationFrame(frame);

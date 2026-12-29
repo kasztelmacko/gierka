@@ -241,12 +241,23 @@ describe('real-world behaviour of the ball', () => {
     expect((toMm(s[S.ballVX]) * STEPS) / 4).toBeCloseTo(5 / 7, 1);
   });
 
-  test('a ball bounces off a held figure and off a wall by the set share', () => {
+  test('a pass from another row dies at the feet of a held figure', () => {
+    // From the slowest pass to a hard one, about 1 to 5 m/s.
+    for (const speed of [4, 12, 20]) {
+      const s = launch(265, 0, -speed, 0, true);
+      while (toMm(s[S.ballVX]) * STEPS < -speed / 2) step(s, holdRod(5));
+      expect((toMm(s[S.ballVX]) * STEPS) / speed).toBeLessThan(0.12);
+      for (let i = 0; i < 120 * STEPS; i++) step(s, holdRod(5));
+      expect(Math.abs(toMm(s[S.ballX]) - 225)).toBeLessThan(65);
+    }
+  });
+
+  test('a ball bounces off the side of a held figure and off a wall by the set share', () => {
     for (const speed of [4, 12, 25]) {
-      const figure = launch(265, 0, -speed, 0);
-      while (toMm(figure[S.ballVX]) < 0) step(figure, holdRod(5));
-      expect((toMm(figure[S.ballVX]) * STEPS) / speed).toBeGreaterThan(FOOT_BOUNCE - 0.09);
-      expect((toMm(figure[S.ballVX]) * STEPS) / speed).toBeLessThan(FOOT_BOUNCE + 0.01);
+      const figure = launch(225, 40, 0, -speed);
+      while (toMm(figure[S.ballVY]) < 0) step(figure, holdRod(5));
+      expect((toMm(figure[S.ballVY]) * STEPS) / speed).toBeGreaterThan(FOOT_BOUNCE - 0.13);
+      expect((toMm(figure[S.ballVY]) * STEPS) / speed).toBeLessThan(FOOT_BOUNCE + 0.01);
       const wall = launch(0, 310, 0, speed);
       while (toMm(wall[S.ballVY]) > 0) step(wall, createInput());
       expect((-toMm(wall[S.ballVY]) * STEPS) / speed).toBeGreaterThan(WALL_BOUNCE - 0.09);

@@ -34,7 +34,10 @@ export const S = {
   /** Height of the ball's centre above the pitch. */
   ballZ: 13,
   ballVZ: 14,
-  /** Ticks the ball has been lying still off the pitch. */
+  /**
+   * Ticks the ball has been lying still off the pitch. In the pause before it returns: 1 after a
+   * goal, 0 after it left play.
+   */
   stranded: 15,
   rods: 16,
 } as const;

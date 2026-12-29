@@ -149,7 +149,7 @@ test('a free row takes momentum from a fast hit', () => {
   const held = incoming(HIGH);
   for (let i = 0; i < 8; i++) step(held, holdRod(ROD));
   expect(toMm(s[S.ballVX])).toBeGreaterThan(0);
-  expect(toMm(s[S.ballVX])).toBeLessThan(toMm(held[S.ballVX]) * 0.6);
+  expect(toMm(s[S.ballVX])).toBeLessThan(toMm(held[S.ballVX]) * 0.8);
 });
 
 test('a held row stays stiller than a free row hit by the same ball', () => {

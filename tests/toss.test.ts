@@ -2,10 +2,14 @@ import { expect, test } from 'bun:test';
 import {
   createInput,
   createState,
+  COUNT_TICKS,
+  GOAL_PAUSE_TICKS,
   hashState,
   MAX_SCORE,
   R,
   RODS,
+  ROWS_GLIDE_TICKS,
+  ROWS_STAY_TICKS,
   rodBase,
   S,
   type SimState,
@@ -16,12 +20,14 @@ import {
   tossBall,
   toMm,
   toUnits,
+  TURN,
 } from '../src/core/index.ts';
+import { countAt } from '../src/client/countdown.ts';
 import { Game } from '../src/client/game.ts';
 import { InputQueue } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
 import { parseSettings } from '../src/client/settings.ts';
-import { ballSpeed, ballX, ballY, random } from './helpers.ts';
+import { ballSpeed, ballX, ballY, holdRod, random } from './helpers.ts';
 
 const input = createInput();
 /** Lets the ball run until it lies still, for at most eight seconds. */
@@ -111,6 +117,73 @@ test('after a goal the ball is thrown into the middle, and a finished match star
   expect(Math.abs(ballX(game.state))).toBeLessThan(100);
   expect(toMm(game.state[S.ballZ])).toBeGreaterThan(100);
   expect(game.before).toEqual(game.state);
+});
+
+test('after a goal all rows glide back to the middle, upright, before the toss, but not after the ball left play', () => {
+  const gliding = (s: SimState) => {
+    const passed = GOAL_PAUSE_TICKS - s[S.goalTimer] - ROWS_STAY_TICKS;
+    return passed >= 0 && passed < ROWS_GLIDE_TICKS;
+  };
+  /** The last tick of the pause, and the largest step of any row in it, in mm and turns. */
+  const played = (layout: Parameters<typeof createState>[0], vx: number) => {
+    const s = createState(layout);
+    s[S.ballVX] = toUnits(vx);
+    RODS.forEach((_, rod) => {
+      s[rodBase(rod) + R.y] = s[rodBase(rod) + R.slideTarget] = toUnits(50);
+      // Some are almost a turn and a half around.
+      s[rodBase(rod) + R.angle] = s[rodBase(rod) + R.target] = rod % 2 ? 1_000_000 : 1.4 * TURN;
+    });
+    while (s[S.goalTimer] === 0) step(s, input);
+    let slid = 0;
+    let turned = 0;
+    let waited = 0;
+    while (s[S.goalTimer] > 1) {
+      const last = s.slice();
+      // Hands that go on pushing do not keep the rows away.
+      step(s, gliding(s) ? holdRod(5, 200, 2000) : input);
+      let moved = false;
+      RODS.forEach((_, rod) => {
+        const y = Math.abs(s[rodBase(rod) + R.y] - last[rodBase(rod) + R.y]);
+        const angle = Math.abs(s[rodBase(rod) + R.angle] - last[rodBase(rod) + R.angle]);
+        slid = Math.max(slid, toMm(y));
+        turned = Math.max(turned, angle / TURN);
+        moved ||= y + angle > 0;
+      });
+      waited = moved ? 0 : waited + 1;
+    }
+    const upright = RODS.every((_, rod) => s[rodBase(rod) + R.y] === 0 && s[rodBase(rod) + R.angle] % TURN === 0);
+    step(s, input);
+    expect(s[S.stranded]).toBe(0);
+    return { s, slid, turned, waited, upright };
+  };
+  const goal = played({ ball: [570, 0] }, 6);
+  expect(goal.s[S.score_team_1]).toBe(1);
+  expect(goal.upright).toBe(true);
+  // No jumps, and in place well before the ball.
+  expect(goal.slid).toBeLessThan(0.3);
+  expect(goal.turned).toBeLessThan(0.005);
+  expect(goal.waited).toBeGreaterThan(1.5 * TICK_RATE);
+  // Halfway between two rows no foot reaches the ball.
+  const out = played({ ball: [150, 0] }, 0);
+  expect(out.s[S.score_team_1]).toBe(0);
+  expect(out.s[rodBase(4) + R.y]).toBe(toUnits(50));
+});
+
+test('a countdown of 3, 2, 1 ends when the new ball drops', () => {
+  const s = createState({ ball: [570, 0] });
+  s[S.ballVX] = toUnits(6);
+  while (s[S.goalTimer] === 0) step(s, input);
+  const shown: Record<number, number> = {};
+  const order: number[] = [];
+  while (s[S.goalTimer] > 0) {
+    const count = countAt(s[S.goalTimer]);
+    if (order.at(-1) !== count) order.push(count);
+    shown[count] = (shown[count] ?? 0) + 1;
+    step(s, input);
+  }
+  expect(order).toEqual([0, 3, 2, 1]);
+  expect([shown[3], shown[2], shown[1]]).toEqual([COUNT_TICKS, COUNT_TICKS, COUNT_TICKS]);
+  expect(countAt(0)).toBe(0);
 });
 
 test('a toss keeps the rows and the score, and ends the pause after a goal', () => {

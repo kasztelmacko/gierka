@@ -172,7 +172,7 @@ describe('ball and walls', () => {
   test('after a goal the ball comes back to its spot at rest', () => {
     const s = createState({ ball: [570, 60] });
     shoot(s, 40 / STEPS, 0);
-    for (let i = 0; i < 400 * STEPS; i++) step(s, createInput());
+    for (let i = 0; i < GOAL_PAUSE_TICKS + 40 * STEPS; i++) step(s, createInput());
     expect(s[S.score_team_1]).toBe(1);
     expect(s[S.goalTimer]).toBe(0);
     expect(ballX(s)).toBeCloseTo(570, 0);
@@ -426,12 +426,50 @@ describe('ball and figures', () => {
     expect(Math.abs(ballY(s) - ballY0)).toBeGreaterThan(1);
   });
 
-  test('a ball jammed against the side wall stops the rod', () => {
+  test('a ball pinched against the side wall holds the row back until it has slipped out', () => {
     // The outer attacker slides the ball into the wall and cannot go through it.
     const s = createState({ ball: [225, 300], rods: { 5: 60 } });
-    for (let i = 0; i < 240; i++) step(s, holdRod(5, 0, SLIDE_INPUT_ONE));
-    expect(figureGap(s)).toBeGreaterThan(-1);
-    expect(toMm(s[rodBase(5) + R.y])).toBeLessThan(RODS[5].travel);
+    let heldBack = 0;
+    for (let i = 0; i < 240; i++) {
+      step(s, holdRod(5, 0, SLIDE_INPUT_ONE));
+      expect(figureGap(s)).toBeGreaterThan(-1);
+      if (Math.abs(ballX(s) - 225) < 8 && s[rodBase(5) + R.vy] === 0) heldBack++;
+    }
+    expect(heldBack).toBeGreaterThan(5);
+    expect(Math.abs(ballX(s) - 225)).toBeGreaterThan(30);
+    expect(toMm(s[rodBase(5) + R.y])).toBe(RODS[5].travel);
+  });
+
+  test('a ball pinched against the side wall slips out, wherever the figure catches it', () => {
+    for (const side of [1, -1]) {
+      for (const deg of [0, 10, 30, -20]) {
+        for (const speed of [100, 500, 2000]) {
+          for (let off = -9; off <= 9; off += 1.5) {
+            const x = RODS[5].x + Math.tan((deg * Math.PI) / 180) * BALL_ARM + off;
+            const s = createState({ ball: [x, side * (FIELD_HALF_Y - BALL_R)], rods: { 5: side * 98 } });
+            s[rodBase(5) + R.angle] = s[rodBase(5) + R.target] = degToAngle(deg);
+            const slide = Math.round((side * speed * SLIDE_INPUT_ONE) / (SLIDE_MAX * TICK_RATE));
+            // The hand moves 16 mm, more than the 6 mm to the ball, and then keeps still.
+            const moving = (16 / speed) * TICK_RATE;
+            let fastest = 0;
+            for (let i = 0; i < 0.6 * TICK_RATE; i++) {
+              step(s, holdRod(5, 0, i < moving ? slide : 0));
+              fastest = Math.max(fastest, ballSpeed(s) * TICK_RATE);
+            }
+            expect(Math.abs(ballX(s) - x)).toBeGreaterThan(8);
+            expect(fastest).toBeLessThan(3000);
+          }
+        }
+      }
+    }
+  });
+
+  test('a ball pinched against the end wall slips out sideways', () => {
+    for (let off = -9; off <= 9; off += 1.5) {
+      const s = createState({ ball: [FIELD_HALF_X - BALL_R, 118 + off], rods: { 7: 118 } });
+      for (let i = 0; i < 0.6 * TICK_RATE; i++) step(s, holdRod(7, i < 200 ? 55 : 0));
+      expect(Math.abs(ballY(s) - 118 - off)).toBeGreaterThan(8);
+    }
   });
 
   test('a row speeds up only as its weight allows, ends where the hand is, and stops at once', () => {

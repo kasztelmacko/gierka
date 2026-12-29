@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  BALL_ARM,
   createState,
   R,
   RAD_PER_UNIT,
@@ -8,10 +9,12 @@ import {
   S,
   SLIDE_INPUT_ONE,
   step,
+  TICK_RATE,
   toMm,
+  TURN,
 } from '../src/core/index.ts';
 import { createContact } from '../src/core/collision.ts';
-import { ballX, ballY, degToAngle, figureGap, holdRod, legContact } from './helpers.ts';
+import { ballSpeed, ballX, ballY, degToAngle, figureGap, holdRod, legContact } from './helpers.ts';
 
 const ROD = 5;
 const ROD_X = RODS[ROD].x;
@@ -122,6 +125,41 @@ test('a fast move from the trap shoots the ball', () => {
   for (let i = 0; i < 10; i++) step(s, holdRod(ROD, 0));
   expect(speedOf(s)).toBeGreaterThan(Math.max(before + 0.8, 1.2));
   expect(figureGap(s, ROD)).toBeGreaterThan(1);
+});
+
+/** Turns a leg that leans over a ball back upright and on, at this speed of the hand in mm/s. */
+function flickOver(way: number, under: number, speed: number) {
+  const s = createState({ ball: [RODS[5].x - way * under, 0], rods: { 5: 0 } });
+  s[rodBase(5) + R.angle] = s[rodBase(5) + R.target] = way * degToAngle(-65);
+  const x = ballX(s);
+  const spin = Math.round(((speed / TICK_RATE / BALL_ARM) * 65536) / (2 * Math.PI));
+  let fastest = 0;
+  let moved = 0;
+  for (let i = 0; i < 0.5 * TICK_RATE; i++) {
+    step(s, holdRod(5, i * spin < 65536 / 4 ? way * spin : 0));
+    fastest = Math.max(fastest, ballSpeed(s) * TICK_RATE);
+    // Measured on the way, as the ball may bounce back off another row.
+    moved = Math.max(moved, Math.abs(ballX(s) - x));
+  }
+  const turned = (way * s[rodBase(5) + R.angle] * 360) / TURN;
+  return { moved, turned, fastest };
+}
+
+test('a hard flick gets past a ball under the foot and shoots it out, a gentle one is held', () => {
+  for (const way of [1, -1]) {
+    for (const under of [35, 45, 50, 55, 60, 65]) {
+      const gentle = flickOver(way, under, 300);
+      expect(gentle.turned).toBeLessThan(-45);
+      expect(gentle.moved).toBeLessThan(1);
+      for (const speed of [1000, 2000, 5000]) {
+        const hard = flickOver(way, under, speed);
+        expect(hard.turned).toBeGreaterThan(15);
+        expect(hard.moved).toBeGreaterThan(15);
+        // A leaning foot that strikes a free ball also gives it up to about 1.5 times the speed.
+        expect(hard.fastest).toBeLessThan(speed * 1.6);
+      }
+    }
+  }
 });
 
 test('an upright side hit still sends the ball away', () => {

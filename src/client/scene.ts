@@ -389,7 +389,7 @@ function footGeometry(): THREE.BufferGeometry {
 /** Draws the rim of the ball, and only the part of it that the table hides. */
 function outlineMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { color: { value: new THREE.Color(LOOK.lines) } },
+    uniforms: { color: { value: new THREE.Color(LOOK.hiddenBall) } },
     vertexShader: `
       varying vec3 vNormal;
       varying vec3 vView;
@@ -528,7 +528,7 @@ export class TableScene {
       bar.color.set(paint.bar);
       rubber.color.set(paint.bumper);
     }
-    (this.ballOutline.material as THREE.ShaderMaterial).uniforms.color.value.set(paint.lines);
+    (this.ballOutline.material as THREE.ShaderMaterial).uniforms.color.value.set(paint.hiddenBall);
     this.ink = theme?.ink ?? LOOK.dark;
     this.labels.clear();
     return view;

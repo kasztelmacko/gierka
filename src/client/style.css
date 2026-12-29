@@ -36,6 +36,18 @@ body.playing {
   cursor: none;
 }
 
+#countdown {
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  font-size: 34vh;
+  line-height: 1;
+  -webkit-text-stroke: 0.09em var(--main-dark);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
 #toast {
   position: fixed;
   left: 50%;
@@ -456,6 +468,43 @@ button[aria-disabled='true'] {
 #leave-lobby {
   width: calc(var(--block) * 4.6);
   margin-left: auto;
+}
+
+#gpu-notice {
+  width: min(var(--block) * 13, 100vw - 48px);
+  padding: calc(var(--block) * 0.7);
+  border: 1px solid color-mix(in srgb, var(--main-light) 22%, transparent);
+  border-radius: 12px;
+  background: var(--main-dark);
+  color: var(--main-light);
+  font-size: calc(var(--block) * 0.46);
+  line-height: 1.25;
+  /* The game hides it. */
+  cursor: default;
+}
+
+#gpu-notice::backdrop {
+  background: color-mix(in srgb, var(--main-dark) 60%, transparent);
+}
+
+#gpu-notice .board {
+  width: auto;
+}
+
+#gpu-notice h2 {
+  margin: 0;
+  font-size: 1.6em;
+}
+
+#gpu-notice ol {
+  margin: calc(var(--block) * 0.4) 0 0;
+  padding-left: 1.2em;
+}
+
+#gpu-notice button {
+  width: calc(var(--block) * 4);
+  margin: calc(var(--block) * 0.7) auto 0;
+  font-size: 1.2em;
 }
 
 .exits {
