@@ -319,19 +319,22 @@ em[data-block] {
   height: var(--block);
 }
 
-.arenas {
+.arenas,
+.choices {
   display: flex;
   gap: calc(var(--block) * 0.3);
 }
 
-.arenas label {
+.arenas label,
+.choices label {
   position: relative;
   flex: 1;
   height: var(--block);
 }
 
 .balls input,
-.arenas input {
+.arenas input,
+.choices input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
@@ -506,6 +509,17 @@ button[aria-disabled='true'] {
   display: flex;
   gap: calc(var(--block) * 0.4);
   margin-left: calc(var(--block) * 0.3);
+}
+
+/* Beside the name of the hand. */
+.choices {
+  flex: 1;
+  margin-left: calc(var(--block) * 0.3);
+}
+
+#panel-presets b {
+  width: calc(var(--block) * 2.9);
+  color: var(--main-dark);
 }
 
 #row-colors b {

@@ -10,12 +10,14 @@ import { GpuNotice } from './gpu-notice.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
 import { KeyPicker } from './key-picker.ts';
-import { actionOf } from './keybinds.ts';
+import { actionOf, PRESET_ACTIONS } from './keybinds.ts';
 import { Lobby } from './lobby.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { Meter } from './meter.ts';
 import { Online } from './online.ts';
 import { readHeight, SHORTEST, TALLEST } from './player-height.ts';
+import { PresetPicker } from './preset-picker.ts';
+import { describePair } from './presets.ts';
 import { RowColorPicker } from './row-colors.ts';
 import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
@@ -107,6 +109,7 @@ const rowColorPicker = new RowColorPicker(byId('row-colors'), (colors) => {
 function refreshRowColors(): void {
   rowColorPicker.show(settings.rowColors);
   scene.setRowColors(settings.rowColors);
+  refreshPresets();
 }
 
 const keyPicker = new KeyPicker(byId('panel-keys'), (keys) => {
@@ -118,6 +121,19 @@ const keyPicker = new KeyPicker(byId('panel-keys'), (keys) => {
 function refreshKeys(): void {
   keyPicker.show(settings.keys);
   controls.setKeys(settings.keys);
+}
+
+const presetPicker = new PresetPicker(byId('panel-presets'), keyPicker, (presets) => {
+  settings.presets = presets;
+  saveSettings(settings);
+  refreshPresets();
+});
+
+function refreshPresets(): void {
+  const { presets, rowColors } = settings;
+  presetPicker.show(presets, rowColors);
+  controls.setPresets(presets);
+  PRESET_ACTIONS.forEach((action, which) => keyPicker.describe(action, describePair(presets[which])));
 }
 
 /** The other tabs in the same list close. */
@@ -164,8 +180,8 @@ heightSlider.addEventListener('input', () => {
 function refresh(): void {
   refreshSensitivity();
   refreshHeight();
-  refreshRowColors();
   refreshKeys();
+  refreshRowColors();
   const look = currentLook();
   scene.setArena(look.arena);
   scene.setTeamColors(look.colors);

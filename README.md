@@ -39,17 +39,17 @@ the one before it becomes the secondary. Moving the mouse up and down slides the
 moving it left and right turns it. No mouse button is needed.
 
 These are the usual keys. Each player can change them in the settings, and the browser remembers them
-(`src/client/keybinds.ts`). A key that is taken changes places with the old one. Fixed are Esc, the mouse,
-`Q` and `E`, and also Ctrl in the last line below.
+(`src/client/keybinds.ts`). A key that is taken changes places with the old one. Fixed are Esc, the mouse
+and Ctrl in the last line below.
 
-`Q` and `E` pick both rods at once. In a team of two they work only for the player who has those
-rods. The presets are `PRESETS` in `src/client/input/rod-controls.ts`.
+`Q` and `E` pick both rods at once. These are the two presets, and players choose their rods in the settings. In a team of two they work only for the player who has those
+rods. The rules are in `src/client/presets.ts`.
 
 | Input | What it does |
 | --- | --- |
 | `1` to `4` | Pick the primary rod. The one before it becomes the secondary |
-| `Q` | Primary rod 1, secondary rod 2 |
-| `E` | Primary rod 4, secondary rod 3 |
+| `Q` | Preset 1, at first primary rod 1, secondary rod 2 |
+| `E` | Preset 2, at first primary rod 4, secondary rod 3 |
 | Mouse up / down | Slide the primary rod |
 | Mouse left / right | Turn the primary rod |
 | `W` / `S` | Slide the secondary rod up / down |
@@ -128,7 +128,7 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The page opens with a start menu: create a game or open the settings.
-The settings have three tabs: every key, which a click changes, the mouse sensitivity from 0 to 1, and the view. The view has the height of
+The settings have four tabs: every key, which a click changes, the two presets, the mouse sensitivity from 0 to 1, and the view. The view has the height of
 the player, from 150 to 210 cm, which raises or lowers the camera (`src/client/player-height.ts`), and the colours of
 the two rows in hand (`src/client/row-colors.ts`), which are none of the team colours. The team colours, the
 ball and the arena are picked in the lobby of a game, and the next game you create looks the same. A

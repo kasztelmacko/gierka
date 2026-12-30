@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
-import { PRESETS, RodControls } from '../src/client/input/rod-controls.ts';
+import { RodControls } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { type Action, DEFAULT_KEYS, KEY_GROUPS, keyName, readKeys, rebind, refusal } from '../src/client/keybinds.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, ROW_COLORS } from '../src/client/palette.ts';
+import { DEFAULT_PRESETS, readPresets, withRow } from '../src/client/presets.ts';
 import { DEFAULT_ROW_COLORS } from '../src/client/row-colors.ts';
 import { parseSettings, writeSettings } from '../src/client/settings.ts';
 import {
@@ -241,6 +242,35 @@ describe('presets', () => {
     expect(command(MIDFIELD, I.spin)).toBeGreaterThan(0);
     tick(down('KeyQ'));
     expect(command(DEFENCE, I.spin)).toBe(0);
+  });
+
+  test('take the rows and the keys that the player chose', () => {
+    const { controls, tick } = setUp();
+    controls.setPresets([{ primary: DEFENCE, secondary: ATTACK }, { primary: MIDFIELD, secondary: 0 }]);
+    controls.setKeys(rebind(DEFAULT_KEYS, 'presetTwo', 'Space'));
+    tick(down('KeyQ'));
+    expect(controls.held()).toEqual(hands(DEFENCE, ATTACK));
+    tick(down('KeyE'));
+    expect(controls.held()).toEqual(hands(DEFENCE, ATTACK));
+    tick(down('Space'));
+    expect(controls.held()).toEqual(hands(MIDFIELD, 0));
+  });
+
+  test('never have the same row twice', () => {
+    const pair = { primary: 0, secondary: 1 };
+    expect(withRow(pair, 'primary', 3)).toEqual({ primary: 3, secondary: 1 });
+    expect(withRow(pair, 'primary', 1)).toEqual({ primary: 1, secondary: 0 });
+    expect(withRow(pair, 'secondary', 0)).toEqual({ primary: 1, secondary: 0 });
+    expect(withRow(pair, 'secondary', 1)).toEqual(pair);
+  });
+
+  test('are saved, and broken ones go back to the default', () => {
+    const presets = [{ primary: 2, secondary: 0 }, { primary: 1, secondary: 3 }] as const;
+    expect(parseSettings(writeSettings({ ...parseSettings(null), presets })).presets).toEqual(presets);
+    expect(readPresets([{ primary: 2, secondary: 2 }, presets[1]])).toEqual([DEFAULT_PRESETS[0], presets[1]]);
+    for (const broken of [null, 'red', {}, [], [{ primary: 4, secondary: 1 }], [{ primary: '1', secondary: 2 }, null]]) {
+      expect(readPresets(broken)).toEqual(DEFAULT_PRESETS);
+    }
   });
 
   test('with a teammate only the preset of the own rows works', () => {
@@ -686,11 +716,11 @@ describe('keys of the player', () => {
   const ACTIONS = Object.keys(DEFAULT_KEYS) as Action[];
   const listed = KEY_GROUPS.flatMap(({ keys }) => keys);
 
-  test('the menu lists every action once, and every preset as fixed', () => {
+  test('the menu lists every action once, and only Esc as fixed', () => {
     const own = listed.flatMap((key) => ('action' in key ? [key.action] : []));
     expect(own.toSorted()).toEqual(ACTIONS.toSorted());
     const fixed = listed.flatMap((key) => ('code' in key ? [key.code] : []));
-    expect(fixed.toSorted()).toEqual([...Object.keys(PRESETS), 'Escape'].toSorted());
+    expect(fixed.toSorted()).toEqual(['Escape']);
   });
 
   test('a new key does the work and the old one no longer does', () => {
@@ -726,7 +756,7 @@ describe('keys of the player', () => {
   });
 
   test('keys that are fixed or belong to the browser are refused', () => {
-    for (const code of ['KeyQ', 'KeyE', 'Escape', 'ControlLeft', 'AltLeft', 'MetaLeft', 'CapsLock', 'F5', 'F11', '']) {
+    for (const code of ['Escape', 'ControlLeft', 'AltLeft', 'MetaLeft', 'CapsLock', 'F5', 'F11', '']) {
       expect(refusal('up', code)).not.toBeNull();
       expect(rebind(DEFAULT_KEYS, 'up', code)).toBe(DEFAULT_KEYS);
     }
@@ -737,7 +767,7 @@ describe('keys of the player', () => {
     const swapped = rebind(rebind(rebind(DEFAULT_KEYS, 'up', 'KeyS'), 'toss', 'Tab'), 'left', 'Digit4');
     const settings = { ...parseSettings(null), keys: swapped };
     expect(parseSettings(writeSettings(settings)).keys).toEqual(swapped);
-    expect(readKeys({ up: 'KeyQ', down: 7, dance: 'KeyZ' })).toEqual(DEFAULT_KEYS);
+    expect(readKeys({ up: 'F5', down: 7, dance: 'KeyZ' })).toEqual(DEFAULT_KEYS);
     for (const broken of [{ up: 'KeyX', down: 'KeyX' }, { up: 'KeyS' }, 'red', null, [], { left: 'KeyD', toss: 'KeyD' }]) {
       const { meter, ...rest } = readKeys(broken);
       expect(new Set(Object.values(rest)).size).toBe(ACTIONS.length - 1);

@@ -4,7 +4,7 @@ import { type Action, DEFAULT_KEYS, KEY_GROUPS, keyIcon, keyName, type Keys, reb
 
 interface OwnRow {
   readonly action: Action;
-  readonly does: string;
+  does: string;
   readonly cap: HTMLElement;
   readonly label: HTMLElement;
 }
@@ -17,7 +17,16 @@ function write(cap: HTMLElement, name: string, icon?: keyof typeof KEY_ICONS): v
   cap.replaceChildren(text);
 }
 
-/** The list of all controls in the settings. A click on a light block waits for the new key of that action. */
+function line(cap: HTMLElement, label: HTMLElement): HTMLElement {
+  const row = element('div', 'row');
+  row.append(cap, block('i', 'stick'), label);
+  return row;
+}
+
+/**
+ * The list of all controls in the settings, and the keys that other tabs show too. A click on a light block
+ * waits for the new key of that action.
+ */
 export class KeyPicker {
   private keys = DEFAULT_KEYS;
   private readonly rows: OwnRow[] = [];
@@ -30,14 +39,13 @@ export class KeyPicker {
       const section = element('section');
       section.append(element('h2', '', title));
       for (const key of keys) {
-        const own = 'action' in key;
-        const cap = block(own ? 'button' : 'kbd', own ? 'light' : 'dark');
-        const label = block('span', 'dark', key.does);
-        if (own) this.addOwn({ action: key.action, does: key.does, cap, label });
-        else write(cap, key.key, key.icon);
-        const row = element('div', 'row');
-        row.append(cap, block('i', 'stick'), label);
-        section.append(row);
+        if ('action' in key) {
+          section.append(this.row(key.action, key.does));
+          continue;
+        }
+        const cap = block('kbd', 'dark');
+        write(cap, key.key, key.icon);
+        section.append(line(cap, block('span', 'dark', key.does)));
       }
       host.append(section);
     }
@@ -48,8 +56,11 @@ export class KeyPicker {
     host.append(reset);
   }
 
-  private addOwn(row: OwnRow): void {
-    const { cap, label } = row;
+  /** A new line with the key of this action, to change it there. */
+  row(action: Action, does: string): HTMLElement {
+    const cap = block('button', 'light');
+    const label = block('span', 'dark', does);
+    const row: OwnRow = { action, does, cap, label };
     cap.classList.add('key');
     label.setAttribute('aria-live', 'polite');
     cap.addEventListener('click', () => {
@@ -63,6 +74,15 @@ export class KeyPicker {
       if (this.waiting === row) this.stop();
     });
     this.rows.push(row);
+    return line(cap, label);
+  }
+
+  /** Changes what the list says about this action. */
+  describe(action: Action, does: string): void {
+    const row = this.rows.find((other) => other.action === action)!;
+    if (row.does === does) return;
+    row.does = does;
+    this.refresh();
   }
 
   show(keys: Keys): void {

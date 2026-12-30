@@ -3,6 +3,7 @@ import { NAME_LENGTH } from '../net/seats.ts';
 import { type Keys, readKeys } from './keybinds.ts';
 import { COLOR_LIST } from './palette.ts';
 import { readHeight, USUAL_HEIGHT } from './player-height.ts';
+import { type Presets, readPresets } from './presets.ts';
 import { readRowColors, type RowColors } from './row-colors.ts';
 
 /** The look is that of the rooms this player opens. */
@@ -17,6 +18,8 @@ export interface Settings extends TableLook {
   rowColors: RowColors;
   /** The key of each action. */
   keys: Keys;
+  /** The rows that the two preset keys pick. */
+  presets: Presets;
 }
 
 const KEY = 'pilkarzyk-settings';
@@ -40,7 +43,7 @@ export function parseSettings(text: string | null): Settings {
   } catch {
     // Broken text; the defaults stay.
   }
-  const { name, mouseSensitivity, playerHeight, rowColors, keys, ball, arena, spinFoul, palette } = saved;
+  const { name, mouseSensitivity, playerHeight, rowColors, keys, presets, ball, arena, spinFoul, palette } = saved;
   return {
     ...readLook(palette === PALETTE_NOW ? saved : { ball, arena, spinFoul }),
     name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '',
@@ -48,6 +51,7 @@ export function parseSettings(text: string | null): Settings {
     playerHeight: Number.isFinite(playerHeight) ? readHeight(playerHeight as number) : USUAL_HEIGHT,
     rowColors: readRowColors(rowColors),
     keys: readKeys(keys),
+    presets: readPresets(presets),
   };
 }
 

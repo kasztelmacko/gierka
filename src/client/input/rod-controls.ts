@@ -15,7 +15,8 @@ import {
   type TickInput,
   toMm,
 } from '../../core/index.ts';
-import { type Action, actionOf, DEFAULT_KEYS, type Keys } from '../keybinds.ts';
+import { type Action, actionOf, DEFAULT_KEYS, type Keys, PRESET_ACTIONS } from '../keybinds.ts';
+import { DEFAULT_PRESETS, type Pair, type Presets } from '../presets.ts';
 import { angleToTravel, travelToAngle } from './foot-travel.ts';
 import { KeySlide, KeyTurn } from './key-row.ts';
 import type { InputEvent } from './queue.ts';
@@ -37,18 +38,6 @@ interface SampleContext {
 
 /** The actions that pick a primary rod, by its slot. */
 const PICK: readonly Action[] = ['goalkeeper', 'defence', 'midfield', 'attack'];
-
-/** The slots of the two rods in hand: the primary one for the mouse, the secondary one for the keyboard. */
-interface Pair {
-  readonly primary: number;
-  readonly secondary: number;
-}
-
-/** Pairs that one key picks together, by key code. Players cannot change these yet, so keybinds.ts lists them as fixed. */
-export const PRESETS: Readonly<Record<string, Pair>> = {
-  KeyQ: { primary: 0, secondary: 1 },
-  KeyE: { primary: 3, secondary: 2 },
-};
 
 /** Up and down the screen, as the mouse counts it. */
 const SLIDES: Partial<Record<Action, 1 | -1>> = { up: -1, down: 1 };
@@ -115,7 +104,8 @@ const wholeUnits = (exact: number, limit: number) =>
  * up and down movement and turns with its left and right movement. The secondary rod belongs
  * to the keyboard: W and S slide it, and A and D flick it. With Shift they slide it slowly and
  * tilt it. 1 to 4 pick the primary rod, and the one before it becomes the secondary. Q and E
- * pick both at once. Those are the usual keys; all but Q and E can be changed. Any other rod keeps the motion it already has.
+ * pick both at once, as the presets say. Those are the usual keys, which the player can change. Any other
+ * rod keeps the motion it already has.
  *
  * Gets every event of a tick, then is sampled once for that tick.
  */
@@ -132,6 +122,7 @@ export class RodControls {
   /** The keys for flicks as far as they are down since the last pick, the newest last. */
   private turnKeys: string[] = [];
   private keys = DEFAULT_KEYS;
+  private presets = DEFAULT_PRESETS;
   private slots: readonly number[] = [0, 1, 2, 3];
   private primary = 3;
   private secondary = 2;
@@ -141,6 +132,10 @@ export class RodControls {
     if (keys === this.keys) return;
     this.release();
     this.keys = keys;
+  }
+
+  setPresets(presets: Presets): void {
+    this.presets = presets;
   }
 
   /** Which rows this player has, two at least. The front two are picked first. */
@@ -192,11 +187,12 @@ export class RodControls {
       this.turnKeys.push(event.code);
       return;
     }
-    if (event.code in PRESETS) {
-      this.pick(PRESETS[event.code]);
+    const action = actionOf(this.keys, event.code);
+    const preset = PRESET_ACTIONS.findIndex((other) => other === action);
+    if (preset !== -1) {
+      this.pick(this.presets[preset]);
       return;
     }
-    const action = actionOf(this.keys, event.code);
     const slot = action ? PICK.indexOf(action) : -1;
     if (slot !== -1 && slot !== this.primary) this.pick({ primary: slot, secondary: this.primary });
   }

@@ -6,6 +6,8 @@ export type Action =
   | 'defence'
   | 'midfield'
   | 'attack'
+  | 'presetOne'
+  | 'presetTwo'
   | 'up'
   | 'down'
   | 'left'
@@ -24,6 +26,8 @@ export const DEFAULT_KEYS: Keys = {
   defence: 'Digit2',
   midfield: 'Digit3',
   attack: 'Digit4',
+  presetOne: 'KeyQ',
+  presetTwo: 'KeyE',
   up: 'KeyW',
   down: 'KeyS',
   left: 'KeyA',
@@ -34,6 +38,9 @@ export const DEFAULT_KEYS: Keys = {
   stats: 'Tab',
   meter: 'KeyI',
 };
+
+/** The actions that take the two rows of a preset, in the order of the presets. */
+export const PRESET_ACTIONS = ['presetOne', 'presetTwo'] as const;
 
 interface OwnKey {
   readonly action: Action;
@@ -68,10 +75,10 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     ],
   },
   {
-    title: 'choose both rows',
+    title: 'choose both rows (see presets)',
     keys: [
-      { key: 'Q', code: 'KeyQ', does: 'primary 1, secondary 2' },
-      { key: 'E', code: 'KeyE', does: 'primary 4, secondary 3' },
+      { action: 'presetOne', does: 'preset 1' },
+      { action: 'presetTwo', does: 'preset 2' },
     ],
   },
   {
