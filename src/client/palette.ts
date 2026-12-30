@@ -102,15 +102,21 @@ export const LOOK = {
   notHeld: mix(dark, light, 0.55),
 };
 
-/** The neon colours of the row numbers. Pick others from COLORS here. */
-export const NEON = {
-  /** The row your mouse moves. */
-  first: COLORS.pollen.hex,
-  /** The row your keys move. */
-  second: COLORS.emerald.hex,
-  /** Every row the other team holds. Which one is the main row stays their secret. */
-  enemy: COLORS.pink.hex,
-};
+/**
+ * The colours that players can pick for the two rows in their hands, the default ones first. They are
+ * brighter than the colours above and unlike all of them, so that no row looks like a team.
+ */
+export const ROW_COLORS = [
+  { hex: '#ff7a00', name: 'Neon orange' },
+  { hex: '#00ccff', name: 'Neon cyan' },
+  { hex: '#a8ff00', name: 'Neon lime' },
+  { hex: '#2f5bff', name: 'Neon blue' },
+  { hex: '#9b4dff', name: 'Neon violet' },
+  { hex: '#ff3df2', name: 'Neon magenta' },
+];
+
+/** The number of every row the other team holds. Which one is the main row stays their secret. */
+export const ENEMY_ROW = COLORS.pink.hex;
 
 /** The two accents that differ most from each other and from the pitch. */
 export function mostContrast(accents: readonly string[], pitch: string): [string, string] {

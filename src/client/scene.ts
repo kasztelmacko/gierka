@@ -67,8 +67,9 @@ import { castle } from './arenas/castle.ts';
 import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
 import { stadium } from './arenas/stadium.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
-import { LOOK, mix, NEON } from './palette.ts';
+import { ENEMY_ROW, LOOK, mix } from './palette.ts';
 import { eyesAbovePitch, USUAL_HEIGHT } from './player-height.ts';
+import { DEFAULT_ROW_COLORS, type RowColors } from './row-colors.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.
@@ -287,7 +288,7 @@ function plateGeometry(): THREE.BufferGeometry {
 const FILL_STEPS = 16;
 
 /** A rounded block with a number marks a rod. Only its filling is transparent, and it is as high as fill, from 0 to 1. */
-function labelTexture(text: string, color: string, ink: string, fill: number): THREE.Texture {
+function labelTexture(text: string, color: string, ink: string, fill: number, main: boolean): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d')!;
@@ -301,7 +302,7 @@ function labelTexture(text: string, color: string, ink: string, fill: number): T
   g.restore();
   g.globalAlpha = 1;
   // A light border would not show on the light table. The main row has the darkest one.
-  g.strokeStyle = color === NEON.first ? ink : mix(color, ink, 0.35);
+  g.strokeStyle = main ? ink : mix(color, ink, 0.35);
   g.lineWidth = 9;
   g.stroke();
   g.fillStyle = ink;
@@ -464,6 +465,7 @@ export class TableScene {
   /** The rows that this player can pick. */
   private slots: readonly number[] = WHOLE[0].slots;
   private colors = DEFAULT_TEAM_COLORS;
+  private rowColors = DEFAULT_ROW_COLORS;
   private readonly sky = new THREE.Color();
   /** Light from below, in the colour of the ground. */
   private readonly bounce = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.3);
@@ -771,11 +773,11 @@ export class TableScene {
     return { root, spinner, grip, plastic, trim, bar, rubber, team, label };
   }
 
-  private label(text: string, color: string, fill: number): THREE.Texture {
+  private label(text: string, color: string, fill: number, main: boolean): THREE.Texture {
     const level = Math.ceil(fill * FILL_STEPS) / FILL_STEPS;
-    const key = `${text}${color}/${level}`;
+    const key = `${text}${color}/${level}/${main}`;
     let texture = this.labels.get(key);
-    if (!texture) this.labels.set(key, (texture = labelTexture(text, color, this.ink, level)));
+    if (!texture) this.labels.set(key, (texture = labelTexture(text, color, this.ink, level, main)));
     return texture;
   }
 
@@ -783,6 +785,11 @@ export class TableScene {
   setPlayerHeight(height: number): void {
     this.eyes = eyesAbovePitch(height);
     this.resize();
+  }
+
+  /** Paints the two rows that this player holds, from the next setHeld() on. */
+  setRowColors(colors: RowColors): void {
+    this.rowColors = colors;
   }
 
   /** Puts the camera where the player with these rows of that team stands. */
@@ -845,14 +852,14 @@ export class TableScene {
       const inHand = state[rodBase(index) + R.held] !== 0;
       const mine = own ? held.find((h) => h.slot === slot) : undefined;
       let color = LOOK.notHeld;
-      if (mine) color = mine.selected ? NEON.first : NEON.second;
-      else if (!own && inHand) color = NEON.enemy;
+      if (mine) color = this.rowColors[mine.selected ? 0 : 1];
+      else if (!own && inHand) color = ENEMY_ROW;
       bar.color.set(mine ? color : this.view.paint.bar);
 
       label.visible = own ? this.slots.includes(slot) : inHand;
       // The far ones look smaller.
       label.scale.setScalar(own ? 46 : 56);
-      const texture = this.label(String(slot + 1), color, mine && !mine.selected ? strength : 1);
+      const texture = this.label(String(slot + 1), color, mine && !mine.selected ? strength : 1, mine?.selected ?? false);
       if (label.material.map !== texture) {
         label.material.map = texture;
         label.material.needsUpdate = true;

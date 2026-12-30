@@ -496,6 +496,10 @@ button[aria-disabled='true'] {
   margin-left: calc(var(--block) * 0.3);
 }
 
+#row-colors b {
+  width: calc(var(--block) * 2.6);
+}
+
 .swatches input {
   appearance: none;
   width: calc(var(--block) * 0.82);

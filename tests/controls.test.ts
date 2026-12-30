@@ -4,7 +4,8 @@ import type { InputEvent } from '../src/client/input/queue.ts';
 import { PICK, RodControls, SHIFT, SLIDE_KEYS, TURN_KEYS } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { KEY_GROUPS } from '../src/client/keybinds.ts';
-import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from '../src/client/palette.ts';
+import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, ROW_COLORS } from '../src/client/palette.ts';
+import { DEFAULT_ROW_COLORS } from '../src/client/row-colors.ts';
 import { parseSettings, writeSettings } from '../src/client/settings.ts';
 import {
   BALL_ARM,
@@ -602,6 +603,17 @@ describe('saved settings', () => {
     }
   });
 
+  test('keep two different row colors and replace any others with the defaults', () => {
+    const [orange, cyan, lime] = ROW_COLORS.map(({ hex }) => hex);
+    expect(parseSettings(null).rowColors).toEqual(DEFAULT_ROW_COLORS);
+    expect(read({ rowColors: [lime, orange] }).rowColors).toEqual([lime, orange]);
+    // The row colors have their own list, so a change of the team colors leaves them alone.
+    expect(read({ rowColors: [cyan, lime], palette: '#17181b' }).rowColors).toEqual([cyan, lime]);
+    for (const rowColors of [[lime, lime], [lime, first], [lime], 'red', null]) {
+      expect(read({ rowColors }).rowColors).toEqual(DEFAULT_ROW_COLORS);
+    }
+  });
+
   test('go back to the default colors when the palette has changed, and keep the rest', () => {
     const free = COLOR_LIST.find(({ hex }) => hex !== first && hex !== second)!.hex;
     const old = { colors: [second, first], ballColor: free, name: 'Ala', ball: 'dice' };
@@ -649,6 +661,14 @@ describe('the palette', () => {
     const different = new Set(COLOR_LIST.map(({ hex }) => hex.toLowerCase())).size;
     expect(different).toBe(COLOR_LIST.length);
     expect(different).toBeGreaterThanOrEqual(4);
+  });
+
+  test('has row colors that look like no team color and not like each other', () => {
+    ROW_COLORS.forEach(({ hex }, i) => {
+      expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+      for (const other of COLOR_LIST) expect(contrast(hex, other.hex)).toBeGreaterThan(0.14);
+      for (const other of ROW_COLORS.slice(i + 1)) expect(contrast(hex, other.hex)).toBeGreaterThan(0.14);
+    });
   });
 
   test('gives the teams the accents with the most contrast by default', () => {

@@ -119,8 +119,9 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The page opens with a start menu: create a game or open the settings.
-The settings have three tabs: every key, the mouse sensitivity from 0 to 1, and the height of the
-player, from 150 to 210 cm, which raises or lowers the camera (`src/client/player-height.ts`). The team colours, the
+The settings have three tabs: every key, the mouse sensitivity from 0 to 1, and the view. The view has the height of
+the player, from 150 to 210 cm, which raises or lowers the camera (`src/client/player-height.ts`), and the colours of
+the two rows in hand (`src/client/row-colors.ts`), which are none of the team colours. The team colours, the
 ball and the arena are picked in the lobby of a game, and the next game you create looks the same. A
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
 dice, any that no team has; the rules are in `src/net/look.ts`. The host also picks there whether a
@@ -176,7 +177,7 @@ only deflected a shot in the last half second. The rule is in `src/server/scorer
 Only the rows you can pick are numbered, with one colour for your main row and one for your second.
 The bars of these two rows have the same colours, on your own screen only.
 Every row the other team holds has a number in a third colour, so nobody sees which of them is the
-main one. The colours are `NEON` in `src/client/palette.ts`.
+main one. The colours are `ROW_COLORS` and `ENEMY_ROW` in `src/client/palette.ts`.
 
 ## How it works
 

@@ -16,6 +16,7 @@ import { MenuBlocks } from './menu-blocks.ts';
 import { Meter } from './meter.ts';
 import { Online } from './online.ts';
 import { readHeight, SHORTEST, TALLEST } from './player-height.ts';
+import { RowColorPicker } from './row-colors.ts';
 import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
 import { loadSettings, readSensitivity, saveSettings } from './settings.ts';
@@ -97,6 +98,17 @@ function refreshHeight(): void {
   scene.setPlayerHeight(playerHeight);
 }
 
+const rowColorPicker = new RowColorPicker(byId('row-colors'), (colors) => {
+  settings.rowColors = colors;
+  saveSettings(settings);
+  refreshRowColors();
+});
+
+function refreshRowColors(): void {
+  rowColorPicker.show(settings.rowColors);
+  scene.setRowColors(settings.rowColors);
+}
+
 function keyGroup({ title, keys }: KeyGroup): HTMLElement {
   const section = document.createElement('section');
   const heading = document.createElement('h2');
@@ -168,6 +180,7 @@ heightSlider.addEventListener('input', () => {
 function refresh(): void {
   refreshSensitivity();
   refreshHeight();
+  refreshRowColors();
   const look = currentLook();
   scene.setArena(look.arena);
   scene.setTeamColors(look.colors);
