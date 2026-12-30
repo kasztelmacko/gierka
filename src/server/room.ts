@@ -54,20 +54,31 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       const member = this.member(client);
       // In a match, only someone who watches may step in for a player who left.
       if (this.state.playing && member.seat >= 0) return;
+      if (place === -1) {
+        this.move(member, -1);
+        return;
+      }
       if (!this.places.includes(place as number) || place === member.seat) return;
       const there = this.inSeat(place as number);
       if (there?.here) return;
       // Whoever is away has to come back in time.
       if (there) there.seat = -1;
-      member.seat = place as number;
-      member.ready = false;
-      this.checkTeams();
+      this.move(member, place as number);
     },
-    swap: (client: Client) => {
+    /**
+     * Asks the teammate to trade positions, or agrees if they asked first. Anything but true takes
+     * the own question back and turns theirs down.
+     */
+    swap: (client: Client, wanted: unknown) => {
       const member = this.member(client);
-      if (this.state.playing || member.seat < 0) return;
-      const mate = this.inSeat(otherPlace(member.seat));
-      if (!mate) return;
+      const mate = this.mateOf(member);
+      if (this.state.playing || !mate?.here) return;
+      if (wanted === true && !mate.asks) {
+        member.asks = true;
+        return;
+      }
+      member.asks = mate.asks = false;
+      if (wanted !== true) return;
       [member.seat, mate.seat] = [mate.seat, member.seat];
       member.ready = mate.ready = false;
     },
@@ -137,7 +148,8 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
   override onJoin(client: Client, options?: { name?: unknown }): void {
     const member = new Member();
     member.name = cleanName(options?.name) || this.usualName();
-    member.seat = this.freePlace();
+    // In the lobby everyone picks a place. A match that waits for a player gets the next one who comes.
+    if (this.state.playing) member.seat = this.freePlace();
     this.state.members.set(client.sessionId, member);
     this.hearing.set(client.sessionId, new Hearing());
     this.state.host ||= client.sessionId;
@@ -203,11 +215,19 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     return this.members.find((member) => member.seat === seat);
   }
 
-  /** The first place that nobody has, in the smaller team if there is one, or -1. */
+  private mateOf({ seat }: Member): Member | undefined {
+    return seat < 0 ? undefined : this.inSeat(otherPlace(seat));
+  }
+
+  private move(member: Member, place: number): void {
+    member.seat = place;
+    member.ready = member.asks = false;
+    this.checkTeams();
+  }
+
+  /** The first place of the match that nobody has, or -1. */
   private freePlace(): number {
-    const [one, two] = this.sizes;
-    const free = this.places.filter((place) => !this.inSeat(place));
-    return free.find((place) => teamAt(place) === (two < one ? team_2 : team_1)) ?? free[0] ?? -1;
+    return this.places.find((place) => !this.inSeat(place)) ?? -1;
   }
 
   /** "Player 1", or the next one that nobody has. */
@@ -224,6 +244,10 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       const teams = seatedIn(state).map(({ seat }) => teamAt(seat));
       state.size1 = teams.filter((team) => team === team_1).length;
       state.size2 = teams.length - state.size1;
+    }
+    // A question ends when one of the two is gone, or when the match starts.
+    for (const member of this.members) {
+      if (state.playing || !member.here || !this.mateOf(member)?.here) member.asks = false;
     }
     state.waiting = state.playing && freePlace(state) !== null;
   }
@@ -283,8 +307,8 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     this.spins = new Spins();
     for (const member of this.members) member.goals = member.ownGoals = 0;
     this.world.seed = randomSeed();
-    // Nobody has an advantage from the first ball.
-    this.world.toss(randomSeed());
+    // The toss gives nobody an advantage, and the countdown before it lets everyone get to the table.
+    this.world.open();
     this.world.write(this.state.world);
   }
 }

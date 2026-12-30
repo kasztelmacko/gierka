@@ -13,6 +13,8 @@ export const Member = schema(
     /** False while the connection is broken. The seat is kept for a while. */
     here: t.boolean().default(true),
     ready: t.boolean().default(false),
+    /** Whether they asked their teammate to trade positions, who has not answered yet. */
+    asks: t.boolean().default(false),
     /** What they did in this match. */
     goals: t.uint8().default(0),
     ownGoals: t.uint8().default(0),

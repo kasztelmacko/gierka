@@ -2,7 +2,7 @@ import { type Member, type RoomState, sizesOf } from '../net/state.ts';
 import { teamAt } from '../net/seats.ts';
 
 /** What the two places of a team are called: rows 1 and 2, and rows 3 and 4. */
-const POSITIONS = ['goalie', 'attacker'];
+export const POSITIONS = ['goalie', 'attacker'];
 
 export const nameOf = ({ name, here }: Member) => (here ? name : `${name} (away)`);
 

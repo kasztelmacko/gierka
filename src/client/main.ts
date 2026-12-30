@@ -37,6 +37,8 @@ const queue = new InputQueue();
 const controls = new RodControls();
 /** The table behind the menus. Nothing moves on it. */
 const table = createState(START_LAYOUT);
+// The ball lies on its spot.
+table[S.ballX] = table[S.ballY] = 0;
 /** The room, and its match if one is on. */
 const online: Online = new Online(queue, settings, controls, {
   room: followRoom,
@@ -322,6 +324,7 @@ document.addEventListener('keydown', (event) => {
     if (event.repeat) return;
     escapeDown = true;
     if (gpuNotice.open) gpuNotice.close();
+    else if (screen === 'lobby' && lobby.settingsOpen) lobby.openSettings(false);
     else if (playing || event.timeStamp - releasedAt > SAME_PRESS_MS) toggleSettings();
     return;
   }
@@ -436,12 +439,14 @@ function followRoom(next: RoomState | null): void {
     if (!arrived) gpuNotice.close();
     inMatch = true;
     lastGoals = 0;
+    // The countdown at the start is not one after a goal.
+    wasPaused = true;
     if (playing) online.start();
     else play();
     askForMouse();
   } else if (!room?.playing && (inMatch || arrived || left)) {
     // Still as part of the match, if there was one, so that it lets go of the rows.
-    openTab(byId<HTMLButtonElement>('tab-lobby'));
+    lobby.openSettings(false);
     openMenu(room ? 'lobby' : 'start');
     hideToast();
     inMatch = false;
@@ -466,7 +471,7 @@ function leaveRoom(): void {
   forgetRoom();
 }
 
-const lobby: Lobby = new Lobby(settings.name, {
+const lobby: Lobby = new Lobby(settings.name, scene, {
   create: () => enterRoom(null),
   leave: leaveRoom,
   sit: online.sit,
@@ -501,6 +506,10 @@ byId('exit').addEventListener('click', () => {
   else openMenu(room ? 'lobby' : 'start');
 });
 
+/** Whether the lobby is on the pitch. Whoever sets their height needs the view from the table instead. */
+const onField = () =>
+  room !== null && !inMatch && !(screen === 'settings' && !byId('panel-view').hidden);
+
 function frame(): void {
   const now = performance.now();
   online.frame(now);
@@ -514,6 +523,7 @@ function frame(): void {
   }
   const score = inMatch ? online.settled : table;
   scene.setScore(score[S.score_team_1], score[S.score_team_2]);
+  lobby.frame(now, onField());
   scene.render(shown, shown, 0);
   if (room && stats.shown) stats.render(room, online.id!, online.settled);
   followEnd();
@@ -526,7 +536,7 @@ function frame(): void {
 refresh();
 const invited = Online.invited();
 if (invited) enterRoom(invited);
-const blocks = ['start-blocks', 'lobby-tab-blocks', 'lobby-blocks', 'tab-blocks', 'panel-blocks', 'exit-blocks', 'end-blocks', 'notice-blocks'].map(
+const blocks = ['start-blocks', 'lobby-blocks', 'look-blocks', 'tab-blocks', 'panel-blocks', 'exit-blocks', 'end-blocks', 'notice-blocks'].map(
   (id) => new MenuBlocks(byId<HTMLCanvasElement>(id)),
 );
 requestAnimationFrame(frame);

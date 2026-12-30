@@ -166,7 +166,7 @@ export class Online {
       for (const field of ['size1', 'size2', 'look', 'host', 'playing', 'waiting'] as const) callbacks.listen(field, later(update), false);
       // Goals and pings change during a match, and nothing but the stats shows them.
       const follow = (member: Member) => {
-        for (const field of ['name', 'seat', 'here', 'ready'] as const) callbacks.listen(member, field, later(update), false);
+        for (const field of ['name', 'seat', 'here', 'ready', 'asks'] as const) callbacks.listen(member, field, later(update), false);
       };
       callbacks.onAdd('members', (member) => {
         follow(member);
@@ -240,7 +240,7 @@ export class Online {
   }
 
   sit = (place: number) => this.say('seat', place);
-  swap = () => this.say('swap');
+  swap = (wanted: boolean) => this.say('swap', wanted);
   ready = (ready: boolean) => this.say('ready', ready);
   decorate = (look: TableLook) => this.say('look', look);
   begin = () => this.say('start');

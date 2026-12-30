@@ -27,87 +27,40 @@
       </main>
 
       <main id="screen-lobby" hidden>
-        <div class="lobby">
-          <div class="board tabs" role="tablist" aria-label="Lobby">
-            <canvas id="lobby-tab-blocks"></canvas>
-            <button type="button" role="tab" id="tab-lobby" aria-controls="panel-lobby" aria-selected="true" data-block="dark"><span>lobby</span></button>
-            <i data-block="stick"></i>
-            <button type="button" role="tab" id="tab-game" aria-controls="panel-game" aria-selected="false" tabindex="-1" data-block="dark"><span>game settings</span></button>
-          </div>
-
-          <div class="board lobby-panels">
-            <canvas id="lobby-blocks"></canvas>
-            <div role="tabpanel" id="panel-lobby" aria-labelledby="tab-lobby">
-              <div class="teams">
-                <div class="team" role="group" aria-label="Team 1">
-                  <div class="pitch" id="pitch-0" aria-hidden="true"></div>
-                  <div class="players">
-                    <div class="player" id="card-0">
-                      <button type="button" class="nick" id="player-0" data-block="dark"><span></span></button>
-                      <label class="nick field" id="nick-0" data-block="light"><input class="player-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your name" title="Click to change your name" /></label>
-                      <div class="row">
-                        <button type="button" class="fill" id="position-0" data-block="dark"><span></span></button>
-                        <i data-block="stick"></i>
-                        <button type="button" class="fill" id="ready-0" data-block="dark"><span></span></button>
-                      </div>
-                    </div>
-                    <div class="player" id="card-1">
-                      <button type="button" class="nick" id="player-1" data-block="dark"><span></span></button>
-                      <label class="nick field" id="nick-1" data-block="light"><input class="player-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your name" title="Click to change your name" /></label>
-                      <div class="row">
-                        <button type="button" class="fill" id="position-1" data-block="dark"><span></span></button>
-                        <i data-block="stick"></i>
-                        <button type="button" class="fill" id="ready-1" data-block="dark"><span></span></button>
-                      </div>
-                    </div>
-                  </div>
-                  <button type="button" class="free" id="free-0" data-block="dark" aria-label="Empty place in team 1"><span>-</span></button>
-                </div>
-                <div class="team" role="group" aria-label="Team 2">
-                  <div class="pitch" id="pitch-1" aria-hidden="true"></div>
-                  <div class="players">
-                    <div class="player" id="card-3">
-                      <button type="button" class="nick" id="player-3" data-block="dark"><span></span></button>
-                      <label class="nick field" id="nick-3" data-block="light"><input class="player-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your name" title="Click to change your name" /></label>
-                      <div class="row">
-                        <button type="button" class="fill" id="position-3" data-block="dark"><span></span></button>
-                        <i data-block="stick"></i>
-                        <button type="button" class="fill" id="ready-3" data-block="dark"><span></span></button>
-                      </div>
-                    </div>
-                    <div class="player" id="card-2">
-                      <button type="button" class="nick" id="player-2" data-block="dark"><span></span></button>
-                      <label class="nick field" id="nick-2" data-block="light"><input class="player-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your name" title="Click to change your name" /></label>
-                      <div class="row">
-                        <button type="button" class="fill" id="position-2" data-block="dark"><span></span></button>
-                        <i data-block="stick"></i>
-                        <button type="button" class="fill" id="ready-2" data-block="dark"><span></span></button>
-                      </div>
-                    </div>
-                  </div>
-                  <button type="button" class="free" id="free-1" data-block="dark" aria-label="Empty place in team 2"><span>-</span></button>
-                </div>
-              </div>
-              <h2>link for your friends</h2>
+        <div class="board field-menu">
+          <canvas id="lobby-blocks"></canvas>
+          <div id="places"></div>
+          <div id="lobby-top">
+            <button type="button" id="leave-lobby" data-block="leave"><span>leave lobby</span></button>
+            <div class="invite">
               <div class="row">
-                <div class="link" id="room-link" data-block="light"></div>
+                <div class="link" data-block="light"><span id="room-link"></span></div>
                 <i data-block="stick"></i>
                 <button type="button" class="mark" id="copy-link" data-block="dark"><span>copy</span></button>
               </div>
-              <p id="local-link">This link starts with localhost, so it only works on this computer.</p>
-              <div class="actions">
-                <button type="button" class="fill" id="start-game" data-block="second"><span></span></button>
-                <button type="button" id="leave-lobby" data-block="leave"><span>leave lobby</span></button>
-              </div>
-              <p id="lobby-status" role="status"></p>
+              <p class="note" id="local-link">This link starts with localhost, so it only works on this computer.</p>
             </div>
-
-            <div role="tabpanel" id="panel-game" aria-labelledby="tab-game" hidden>
-              <div id="room-look"></div>
-              <p id="who-picks"></p>
+            <button type="button" id="open-look" data-block="dark" aria-expanded="false" aria-controls="look-panel"><span>game settings</span></button>
+          </div>
+          <div id="lobby-bottom">
+            <p class="note" id="lobby-status" role="status"></p>
+            <div class="actions">
+              <label class="field" id="nick" data-block="light"><input class="player-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your name" title="Click to change your name" /></label>
+              <button type="button" id="ask-swap" data-block="dark"><span></span></button>
+              <button type="button" id="refuse-swap" data-block="dark"><span>keep positions</span></button>
+              <button type="button" id="only-watch" data-block="dark"><span>only watch</span></button>
+              <button type="button" id="ready" data-block="dark"><span></span></button>
+              <button type="button" id="start-game" data-block="second"><span></span></button>
             </div>
           </div>
         </div>
+        <aside id="look-panel" aria-label="Game settings" hidden>
+          <div class="board">
+            <canvas id="look-blocks"></canvas>
+            <div id="room-look"></div>
+            <p id="who-picks"></p>
+          </div>
+        </aside>
       </main>
 
       <main id="screen-end" hidden>

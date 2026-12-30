@@ -4,7 +4,6 @@
   /* Height of a menu block. The rest of the menu is sized from it. */
   --block: clamp(38px, 5.4vh, 64px);
   --sheet: min(var(--block) * 15.8, 100vw - 48px);
-  --lobby: min(var(--block) * 20.4, 100vw - 48px);
   font-family: 'Jersey 25', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--main-light);
 }
@@ -438,104 +437,213 @@ button:disabled {
   font-size: 1.8em;
 }
 
-.lobby {
-  padding: calc(var(--block) * 0.4) 0;
+/* The lobby is on the pitch, with nothing in between. */
+#menu:has(#screen-lobby:not([hidden])) .veil {
+  display: none;
 }
 
-.lobby .board {
-  width: var(--lobby);
+#screen-lobby {
+  overflow: hidden;
 }
 
-/* As high in both tabs, so the tabs stay in place. */
-.lobby-panels {
-  min-height: calc(var(--block) * 15.6);
-}
-
-.teams {
-  display: flex;
-  gap: calc(var(--block) * 0.8);
-  padding-top: calc(var(--block) * 0.9);
-}
-
-/* Room for an empty place, so nothing below moves when someone comes. */
-.team {
-  flex: 1;
-  min-width: 0;
-  height: calc(var(--block) * 9.1);
-}
-
-.pitch {
-  position: relative;
-  height: calc(var(--block) * 4.1);
-  margin-bottom: calc(var(--block) * 0.45);
-}
-
-.pitch i {
+.field-menu {
   position: absolute;
-  translate: -50% -50%;
-}
-
-.pitch .frame,
-.pitch .grass {
   inset: 0;
   width: auto;
-  height: auto;
-  translate: none;
 }
 
-.pitch .grass {
-  inset: calc(var(--block) * 0.17);
+#lobby-blocks {
+  --past: 0px;
 }
 
-.pitch .goal {
-  top: 50%;
-  width: calc(var(--block) * 0.5);
-  height: calc(var(--block) * 1.4);
+/* Over every place on the pitch. player-cards.ts moves them. */
+.place {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
-.pitch .bar {
-  top: calc(var(--block) * -0.2);
-  width: calc(var(--block) * 0.17);
-  height: calc(100% + var(--block) * 0.3);
-  translate: -50% 0;
+.place:disabled {
+  pointer-events: none;
 }
 
-/* Down to the block of the player. */
-.pitch .bar.held {
-  height: calc(100% + var(--block) * 0.75);
+#lobby-top,
+#lobby-bottom {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 18px 24px;
+  /* The places behind it can be clicked. */
+  pointer-events: none;
 }
 
-.pitch .figure {
-  width: calc(var(--block) * 0.48);
-  height: calc(var(--block) * 0.42);
+#lobby-top > *,
+#lobby-bottom > * {
+  pointer-events: auto;
 }
 
-.players {
+#lobby-top {
   display: flex;
-  gap: calc(var(--block) * 0.4);
+  gap: calc(var(--block) * 0.5);
+  align-items: flex-start;
+  justify-content: space-between;
 }
 
-.player {
-  flex: 1;
+#lobby-top > button {
+  flex: none;
+  width: calc(var(--block) * 3.7);
+}
+
+.invite {
   min-width: 0;
+  text-align: center;
 }
 
-.nick {
-  width: 100%;
-  height: calc(var(--block) * 1.15);
+.invite .row {
+  margin: 0;
 }
 
-.player .row {
-  margin: calc(var(--block) * 0.45) 0;
+.invite .link {
+  min-width: 0;
+  padding: 0 calc(var(--block) * 0.4);
 }
 
-.free {
-  width: 100%;
+.link span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Room for the letters that reach below the line, which would be cut off. */
+  line-height: 1.4;
 }
 
-.team .field input {
+.note {
+  display: inline-block;
+  padding: 0.35em 0.9em;
+  border-radius: 8px;
+  background: var(--main-dark);
+  color: var(--main-text);
+  line-height: 1.2;
+}
+
+.note:empty {
+  visibility: hidden;
+}
+
+#lobby-bottom {
+  inset: auto 0 0;
+  padding-bottom: 26px;
+  text-align: center;
+}
+
+#lobby-status {
+  margin: 0;
+  font-size: 1.1em;
+}
+
+#lobby-bottom .actions {
+  flex-wrap: wrap;
+  gap: calc(var(--block) * 0.35);
+  align-items: center;
+  justify-content: center;
+  margin-top: calc(var(--block) * 0.35);
+  pointer-events: none;
+}
+
+#lobby-bottom .actions > * {
+  height: var(--block);
+  font-size: 1em;
+  pointer-events: auto;
+}
+
+#lobby-bottom button {
+  width: calc(var(--block) * 3.3);
+}
+
+#nick {
+  width: calc(var(--block) * 4);
+}
+
+#nick input {
   min-width: 0;
   cursor: text;
+}
+
+/* The name that the room gave is as good as any other. */
+#nick input::placeholder {
+  color: inherit;
+}
+
+#lobby-bottom #start-game {
+  width: calc(var(--block) * 5.6);
+  height: calc(var(--block) * 1.25);
+  font-size: 1.3em;
+}
+
+#start-game:disabled span {
+  opacity: 0.45;
+}
+
+/* Beside the pitch, which shows every change. */
+#look-panel {
+  --look: calc(var(--block) * 11.2);
+  position: absolute;
+  inset: calc(var(--block) + 34px) 0 0 auto;
+  width: min(var(--look), 100vw);
+  overflow: hidden auto;
+  padding: 4px 24px 26px;
+  border-radius: 16px 0 0;
+  background: color-mix(in srgb, var(--main-dark) 95%, transparent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--main-light) transparent;
+  animation: look-panel 0.24s ease-out;
+}
+
+@keyframes look-panel {
+  from {
+    translate: 100% 0;
+  }
+}
+
+.field-menu:has(+ #look-panel:not([hidden])) #lobby-bottom {
+  right: min(calc(var(--block) * 11.2), 100vw);
+}
+
+/* It would reach under the panel. */
+.field-menu:has(+ #look-panel:not([hidden])) #local-link {
+  visibility: hidden;
+}
+
+#look-panel .board {
+  width: auto;
+}
+
+#look-panel .sides {
+  display: block;
+}
+
+#look-panel .sides b {
+  width: calc(var(--block) * 1.6);
+  font-size: 1.05em;
+}
+
+#look-panel .balls {
+  gap: calc(var(--block) * 0.2);
+}
+
+#look-panel .balls label {
+  width: calc(var(--block) * 1.72);
+  font-size: 0.9em;
+}
+
+#look-panel .arenas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+#look-panel .arenas:last-child {
+  grid-template-columns: 1fr 1fr;
 }
 
 button[aria-disabled='true'] {
@@ -616,11 +724,6 @@ button[aria-disabled='true'] {
   font-size: 1.2em;
 }
 
-#leave-lobby {
-  width: calc(var(--block) * 4.6);
-  margin-left: auto;
-}
-
 #gpu-notice {
   width: min(var(--block) * 13, 100vw - 48px);
   padding: calc(var(--block) * 0.7);
@@ -666,16 +769,6 @@ button[aria-disabled='true'] {
 
 #esc-note {
   text-align: center;
-}
-
-/* The name that the room gave is as good as any other. */
-.team .field input::placeholder {
-  color: inherit;
-}
-
-button.nick,
-.team .field input {
-  font-size: 1.35em;
 }
 
 /* Over the match, which goes on. */
@@ -743,12 +836,6 @@ button.nick,
 .stats-table [role='columnheader'].player {
   font-size: 1em;
   text-align: left;
-}
-
-/* Two lines, so the lobby stays in place when the note gets shorter. */
-#lobby-status {
-  min-height: 2.4em;
-  line-height: 1.2;
 }
 
 #screen-end .actions {

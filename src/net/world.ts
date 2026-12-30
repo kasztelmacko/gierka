@@ -1,5 +1,5 @@
 import {
-  attackSign,   type ArenaId, createInput, createState, I, MAX_SCORE, R, ROD_COUNT, rodBase, S, type SimState, START_LAYOUT, step,
+  attackSign,   type ArenaId, createInput, createState, GOAL_PAUSE_TICKS, I, MAX_SCORE, R, ROD_COUNT, rodBase, S, type SimState, START_LAYOUT, step,
   type Team, team_1, team_2, TEAM_RODS, RODS, TICK_RATE, toUnits, type TickInput, tossBall,
 } from '../core/index.ts';
 
@@ -84,6 +84,11 @@ export class World {
     this.foul = 0;
     this.state[S.ballX] = toUnits(RODS[TEAM_RODS[team][FOUL_SLOT]].x + attackSign(team) * IN_FRONT);
     this.state[S.ballY] = 0;
+  }
+
+  /** Counts down to the first toss, which is made from the seed. */
+  open(): void {
+    this.state[S.goalTimer] = GOAL_PAUSE_TICKS;
   }
 
   toss(seed: number): void {

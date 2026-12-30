@@ -69,6 +69,7 @@ import { gym } from './arenas/gym.ts';
 import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
 import { stadium } from './arenas/stadium.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
+import { calm, fall, glide } from './motion.ts';
 import { ENEMY_ROW, LOOK, mix } from './palette.ts';
 import { eyesAbovePitch, USUAL_HEIGHT } from './player-height.ts';
 import { DEFAULT_ROW_COLORS, type RowColors } from './row-colors.ts';
@@ -98,12 +99,35 @@ const OUTLINE_ORDER = -1;
 const SCORE_EDGE = 2.6;
 const SCORE_SLIDE_MS = 280;
 
+/** Where the camera of the lobby is, and what it looks at. */
+export const LOBBY_EYE = new THREE.Vector3(-300, 830, 1130);
+const LOBBY_AIM = new THREE.Vector3(0, 45, 0);
+/** What it keeps in view to each side of that and above it, in mm. */
+const LOBBY_HALF_WIDTH = 715;
+const LOBBY_HALF_HEIGHT = 400;
+/** From the lobby to the place at the table. The countdown before the first ball is longer. */
+const FLIGHT_MS = 1200;
+/** The rows come down one after another, once the cards are gone. */
+const ROWS_AFTER_MS = 250;
+const ROW_AFTER_MS = 70;
+
 const standard = (color: string, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The belt and the shoes of a figure in this colour. */
+export const trimOf = (hex: string): string =>
+  luminance(hex) < 0.45 ? mix(hex, LOOK.light, 0.82) : mix(hex, LOOK.dark, 0.72);
+
+/** What the menu covers at each side of the screen, in pixels. */
+export interface Margins {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
 }
 
 interface RodView {
@@ -485,6 +509,13 @@ export class TableScene {
   /** The end of the last goal, 1 or -1, and when it was. */
   private goalEnd = 1;
   private goalAt = -Infinity;
+  /** The menu over the lobby, or null at the table. */
+  private lobby: Margins | null = null;
+  /** The same on its way there, so that the view does not jump. */
+  private margins: Margins | null = null;
+  /** When the player went from the lobby to the table. */
+  private leftLobby = -Infinity;
+  private lastFrame = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -522,6 +553,52 @@ export class TableScene {
     sun.shadow.camera.far = 2400;
     sun.shadow.bias = -0.0006;
     this.scene.add(this.bounce, sun, front);
+  }
+
+  add(object: THREE.Object3D): void {
+    this.scene.add(object);
+  }
+
+  /** Where a point of the scene is on the screen, in pixels. */
+  onScreen(x: number, y: number, z: number): { x: number; y: number } {
+    const at = new THREE.Vector3(x, y, z).project(this.camera);
+    const { clientWidth: w, clientHeight: h } = this.renderer.domElement;
+    return { x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h };
+  }
+
+  /**
+   * Shows the empty pitch from the side, between what the menu covers. With null the rows drop in
+   * and the camera flies to the place of the player.
+   */
+  setLobby(margins: Margins | null): void {
+    if (this.lobby && !margins) this.leftLobby = performance.now();
+    else if (!this.lobby) this.margins = margins;
+    this.lobby = margins;
+  }
+
+  /** Moves the camera in the lobby and out of it, and the rows into their places. */
+  private follow(now: number): void {
+    const passed = now - this.lastFrame;
+    this.lastFrame = now;
+    const since = now - this.leftLobby;
+    const flying = !this.lobby && this.margins !== null;
+    // Lights what stands upright, and leaves the ground as it is.
+    this.front.visible = this.lobby !== null || flying || THEMES[this.arena] !== undefined;
+    this.rods.forEach(({ root, label }, i) => {
+      const falling = since - ROWS_AFTER_MS - i * ROW_AFTER_MS;
+      root.visible = !this.lobby && (calm || falling > 0);
+      root.position.y = ROD_HEIGHT + fall(falling);
+      if (this.lobby || flying) label.visible = false;
+    });
+    if (this.lobby && this.margins) {
+      const [from, to, share] = [this.margins, this.lobby, glide(passed)];
+      const between = (side: keyof Margins) => from[side] + (to[side] - from[side]) * share;
+      this.margins = { top: between('top'), right: between('right'), bottom: between('bottom') };
+      this.resize();
+    } else if (flying) {
+      if (calm || since >= FLIGHT_MS) this.margins = null;
+      this.resize();
+    }
   }
 
   setArena(arena: ArenaId): void {
@@ -820,14 +897,15 @@ export class TableScene {
       const hex = this.colors[view.team];
       view.plastic.color.set(hex);
       view.grip.color.set(mix(hex, LOOK.dark, 0.22));
-      view.trim.color.set(luminance(hex) < 0.45 ? mix(hex, LOOK.light, 0.82) : mix(hex, LOOK.dark, 0.72));
+      view.trim.color.set(trimOf(hex));
     }
   }
 
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.renderer.domElement;
     if (w === 0 || h === 0) return;
-    this.renderer.setSize(w, h, false);
+    const size = this.renderer.getSize(new THREE.Vector2());
+    if (size.x !== w || size.y !== h) this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     const near = attackSign(this.team);
     // Whoever has only the back rows stands at the second one. The view is moved instead of turned, so
@@ -843,7 +921,29 @@ export class TableScene {
     this.camera.fov = (2 * Math.atan(halfHeight) * 180) / Math.PI;
     const pixelsPerMm = h / (2 * halfHeight * eye);
     this.camera.setViewOffset(w, h, BACK_ROWS_X * pixelsPerMm * (aside === 0 ? 0 : 1), 0, w, h);
+    if (this.margins) this.viewLobby(this.margins, w, h);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+  }
+
+  /** Moves the camera from the player's place to the lobby, or part of the way during the flight. */
+  private viewLobby({ top, right, bottom }: Margins, w: number, h: number): void {
+    const { camera } = this;
+    const flown = this.lobby ? 0 : Math.min(1, (performance.now() - this.leftLobby) / FLIGHT_MS);
+    const t = flown * flown * (3 - 2 * flown);
+    const seat = { position: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, x: camera.view!.offsetX };
+    // At least a part of the screen is left for the pitch, however small the window is.
+    const wide = Math.max(w - right, w * 0.3);
+    const high = Math.max(h - top - bottom, h * 0.35);
+    const distance = LOBBY_EYE.distanceTo(LOBBY_AIM);
+    const half = Math.max((LOBBY_HALF_WIDTH * h) / wide, (LOBBY_HALF_HEIGHT * h) / high) / distance;
+    camera.position.copy(LOBBY_EYE);
+    camera.lookAt(LOBBY_AIM);
+    camera.position.lerp(seat.position, t);
+    camera.quaternion.slerp(seat.turn, t);
+    const halfAtSeat = Math.tan((seat.fov * Math.PI) / 360);
+    camera.fov = (2 * Math.atan(half + (halfAtSeat - half) * t) * 180) / Math.PI;
+    camera.setViewOffset(w, h, (right / 2) * (1 - t) + seat.x * t, ((bottom - top) / 2) * (1 - t), w, h);
   }
 
   /**
@@ -913,6 +1013,7 @@ export class TableScene {
     // A ball that fell off the table is out of play and needs no outline.
     this.ballOutline.visible = !isOutside(ARENAS[this.arena], x, y);
     this.celebrate();
+    this.follow(performance.now());
     this.renderer.render(this.scene, this.camera);
   }
 }

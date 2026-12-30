@@ -148,19 +148,21 @@ physics. Every 0.25 more doubles it.
 
 ## Play alone or with friends
 
-"Create game" opens a lobby, and whoever opens its link lands in it. The lobby has two tabs. In the
-first, everyone picks one of the two teams, and the teams decide what is played: 1v1, 1v2 or 2v2. A
-player who is alone in a team has all four rows. With two, one is the goalie, with rows 1 and 2 and a
-view from above them, and the other is the attacker, with rows 3 and 4. A click on the own position
-trades it with the teammate, and one on the own name changes it. Up to four more people can watch.
-A small pitch for each team shows who holds which rows. Whoever shares a team sees only their own two
-rows in colour. Below is the link. The second tab, the game settings, has the colours, the ball and
-the arena.
+"Create game" opens a lobby, and whoever opens its link lands in it. The lobby is on the pitch of the
+chosen arena, which has no rows yet. It is empty at first, with a mark for the goalie and the attacker of
+each team. A click on a free mark takes that place, and the player then stands there as a card with their
+name, position and whether they are ready (`src/client/player-cards.ts`). The teams decide what is
+played: 1v1, 1v2 or 2v2. A player who is alone in a team has all four rows. With two, the goalie has rows
+1 and 2 and a view from above them, and the attacker rows 3 and 4. "Ask to swap" asks the teammate to
+trade positions, and nothing changes before they agree. "Only watch" leaves the pitch. Up to eight people
+can be in a lobby, and those without a place watch. The game settings open beside the pitch, which shows
+the colours, the ball and the arena at once.
 
-Everyone marks themselves ready with the cube under their name, and again after changing the team
-or position. The host, who has been there longest, picks the colours, the ball, the arena and that rule for
-everyone. Once all players are ready, the host starts the game. In the settings, the host can take
-everyone back to the lobby, and anyone can leave the game.
+Everyone marks themselves ready with a click on their card or the button below, and again after changing
+the team or position. The host, who has been there longest, picks the colours, the ball, the arena and that
+rule for everyone. Once all players are ready, the host starts the game: the rows drop in and the camera
+flies to the player's place. In the settings, the host can take everyone back to the lobby, and anyone can
+leave the game.
 
 Whoever is alone in the lobby can start at once and plays with nobody at the rows of the other team.
 Friends who open the link during such a game watch until the host takes everyone back to the lobby.
@@ -174,7 +176,7 @@ the other team. An own goal always counts. The rule is off by default and is in 
 The first team with ten goals wins. Its players see "Victory" and the others "Defeat", and then the
 final table. From there the host starts another match with the same teams or takes everyone to the lobby.
 
-A match starts with a toss. It goes on while a player has the settings open, and waits while one is
+A match starts with a countdown and a toss. It goes on while a player has the settings open, and waits while one is
 missing. A broken connection repairs itself, and loading the page again leads back into the match.
 The place is kept for 30 seconds, but someone who watches may take it at once, from the settings.
 `R` throws the ball in for everyone, `T` works only when one person plays alone.

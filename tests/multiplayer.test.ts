@@ -7,7 +7,7 @@ import {
 import { verdict } from '../src/client/ending.ts';
 import { HandsInput, packStep, unpackStep } from '../src/net/hands.ts';
 import { readLook } from '../src/net/look.ts';
-import { coloredRows, PLACES, seatAt, WHOLE } from '../src/net/seats.ts';
+import { PLACES, seatAt, WHOLE } from '../src/net/seats.ts';
 import { ballAfterFoul, STEPS, World } from '../src/net/world.ts';
 import { Hearing } from '../src/server/hearing.ts';
 import { cleanName, TableRoom } from '../src/server/room.ts';
@@ -117,15 +117,6 @@ test('a match that is won tells each player how it ended', () => {
   expect([verdict(numbers, 0), verdict(numbers, 1), verdict(numbers, null)]).toEqual(['Defeat', 'Victory', 'Game over']);
 });
 
-test('the lobby colours only the own rows for whoever shares a team', () => {
-  const seen = (place: number, sizes: [number, number]) => ([0, 1] as const).map((team) => coloredRows(team, place, sizes));
-  const all = [0, 1, 2, 3];
-  expect(PLACES.map((place) => seen(place, [2, 2]))).toEqual([[[0, 1], []], [[2, 3], []], [[], [0, 1]], [[], [2, 3]]]);
-  expect(seen(-1, [2, 2])).toEqual([all, all]);
-  expect(seen(0, [1, 1])).toEqual([all, all]);
-  expect(seen(0, [1, 0])).toEqual([all, []]);
-});
-
 describe('a room', () => {
   let room: TableRoom;
   const client = (id: string) => ({ sessionId: id }) as Client;
@@ -134,19 +125,60 @@ describe('a room', () => {
     room.state.look = JSON.stringify(readLook(null));
     room.broadcast = () => {};
     room.allowReconnection = (() => {}) as never;
-    for (const id of ids) room.onJoin(client(id), { name: id });
+    // One after another they take the free places, evenly on both teams, and the fifth one watches.
+    ids.forEach((id, i) => {
+      room.onJoin(client(id), { name: id });
+      if (i < PLACES.length) say(id, 'seat', [0, 2, 1, 3][i]);
+    });
   };
+  /** Ends the countdown at the start of a match. */
+  const skipCountdown = () => room['world'].toss(1);
   const say = (id: string, type: keyof TableRoom['messages'], message?: unknown) =>
     (room.messages[type] as (from: Client, message?: unknown) => void)(client(id), message);
   const seats = () => Object.fromEntries([...room.state.members.values()].map(({ name, seat }) => [name, seat]));
   const sizes = () => [room.state.size1, room.state.size2];
+  const asking = () => [...room.state.members.values()].filter(({ asks }) => asks).map(({ name }) => name);
   const readyAll = (...ids: string[]) => ids.forEach((id) => say(id, 'ready', true));
   afterEach(() => room.clock.stop());
 
-  test('fills the teams evenly, and the fifth one watches', () => {
-    enter('a', 'b', 'c', 'd', 'e');
-    expect(seats()).toEqual({ a: 0, b: 2, c: 1, d: 3, e: -1 });
-    expect(sizes()).toEqual([2, 2]);
+  test('has an empty field, on which everyone takes a place or leaves it again', () => {
+    enter();
+    for (const id of ['a', 'b']) room.onJoin(client(id), { name: id });
+    expect(seats()).toEqual({ a: -1, b: -1 });
+    say('a', 'start');
+    expect(room.state.playing).toBe(false);
+    say('a', 'seat', 3);
+    say('b', 'seat', 3);
+    expect(seats()).toEqual({ a: 3, b: -1 });
+    expect(sizes()).toEqual([0, 1]);
+    readyAll('a');
+    say('a', 'seat', -1);
+    expect(seats()).toEqual({ a: -1, b: -1 });
+    expect(sizes()).toEqual([0, 0]);
+    expect(room.state.members.get('a')!.ready).toBe(false);
+  });
+
+  test('gives the free place of a match to the next one who comes', () => {
+    enter('a', 'b');
+    readyAll('a', 'b');
+    say('a', 'start');
+    say('a', 'seat', -1);
+    expect(seats()).toEqual({ a: 0, b: 2 });
+    room.onLeave(client('b'));
+    room.onJoin(client('c'), { name: 'c' });
+    expect(seats()).toEqual({ a: 0, c: 2 });
+    expect(room.state.waiting).toBe(false);
+  });
+
+  test('counts down to the first toss of a match', () => {
+    enter('a');
+    say('a', 'start');
+    const { state } = room['world'];
+    expect(state[S.goalTimer]).toBe(GOAL_PAUSE_TICKS);
+    for (let i = 0; i < GOAL_PAUSE_TICKS; i++) room['step'](createInput());
+    expect(state[S.goalTimer]).toBe(0);
+    expect(toMm(state[S.ballZ])).toBeGreaterThan(BALL_R);
+    expect([state[S.score_team_1], state[S.score_team_2]]).toEqual([0, 0]);
   });
 
   test('starts at once for someone who is alone, on either side', () => {
@@ -173,6 +205,7 @@ describe('a room', () => {
     enter('a');
     say('a', 'seat', 2);
     say('a', 'start');
+    skipCountdown();
     inner()[S.score_team_2] = 3;
     say('a', 'reset');
     // Mirrored, as they play in team 2.
@@ -182,6 +215,7 @@ describe('a room', () => {
     enter('a', 'b');
     readyAll('a', 'b');
     say('a', 'start');
+    skipCountdown();
     const before = inner().slice();
     say('a', 'reset');
     expect(inner()).toEqual(before);
@@ -235,21 +269,55 @@ describe('a room', () => {
   test('lets players change places and trade rows, who then have to get ready again', () => {
     enter('a', 'b', 'c');
     readyAll('a', 'b', 'c');
-    for (const place of [2, 9, -1, 0.5, '1', null]) say('a', 'seat', place);
+    for (const place of [2, 9, -2, 0.5, '1', null]) say('a', 'seat', place);
     expect(seats()).toEqual({ a: 0, b: 2, c: 1 });
     expect(room.state.members.get('a')!.ready).toBe(true);
-    say('a', 'swap');
+    say('a', 'swap', true);
+    // Nothing happens before the teammate agrees.
+    expect(seats()).toEqual({ a: 0, b: 2, c: 1 });
+    say('c', 'swap', true);
     expect(seats()).toEqual({ a: 1, b: 2, c: 0 });
+    expect(asking()).toEqual([]);
     expect(['a', 'b', 'c'].map((id) => room.state.members.get(id)!.ready)).toEqual([false, true, false]);
-    say('b', 'swap');
-    expect(seats().b).toBe(2);
+    // Without a teammate there is nobody to ask.
+    say('b', 'swap', true);
+    expect(asking()).toEqual([]);
     say('a', 'seat', 3);
     expect(seats()).toEqual({ a: 3, b: 2, c: 0 });
     readyAll('a', 'c');
     say('a', 'start');
     say('a', 'seat', 1);
-    say('a', 'swap');
+    say('a', 'swap', true);
+    say('b', 'swap', true);
     expect(seats()).toEqual({ a: 3, b: 2, c: 0 });
+  });
+
+  test('forgets the question to trade when it is refused, taken back or has nobody to answer it', () => {
+    const ask = () => {
+      enter('a', 'b', 'c');
+      say('a', 'swap', true);
+      expect(asking()).toEqual(['a']);
+    };
+    const refuse = (id: string) => () => say(id, 'swap', false);
+    const ends = [
+      refuse('a'), refuse('c'), () => say('a', 'seat', 3), () => say('c', 'seat', 3), () => say('c', 'seat', -1),
+      () => room.onDrop(client('c')), () => room.onDrop(client('a')), () => room.onLeave(client('c')),
+      () => {
+        readyAll('a', 'b', 'c');
+        say('a', 'start');
+      },
+    ];
+    for (const end of ends) {
+      ask();
+      const before = seats().a;
+      end();
+      expect(asking()).toEqual([]);
+      if (end === ends[1]) expect(seats().a).toBe(before);
+    }
+    // Asking twice is not agreeing.
+    ask();
+    say('a', 'swap', true);
+    expect(seats().a).toBe(0);
   });
 
   test('has one look, which the host picks outside of a match', () => {
@@ -282,6 +350,7 @@ describe('a room', () => {
     say('a', 'look', { ...JSON.parse(room.state.look), spinFoul });
     readyAll('a', 'b');
     say('a', 'start');
+    skipCountdown();
     const { state } = room['world'];
     const rod = TEAM_RODS[own ? 1 : 0][3];
     const input = createInput();
