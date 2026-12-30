@@ -29,7 +29,7 @@ import {
 // all of them, so play on the ground does not depend on the arena. They differ in what a ball
 // meets that flies higher than the walls.
 
-export const ARENA_IDS = ['standard', 'backyard', 'castle', 'stadium'] as const;
+export const ARENA_IDS = ['standard', 'backyard', 'castle', 'stadium', 'cyberpunk'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 
 export interface Arena {
@@ -165,6 +165,11 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
     at(740, 772, -190, 190, 164, 108),
     ...stands(at),
   ], { scoreX: 722, scoreHeight: 152 }),
+  /** Low city blocks, and a skyscraper behind the flat roof over either goal. */
+  cyberpunk: onGround({ halfY: 380, halfX: 844, endHalfY: 183, endX: 636 }, (at) => [
+    at(FIELD_HALF_X, 844, -183, 183, 128, OVER_GOAL),
+    at(698, 836, -120, 120, 540, 128),
+  ], { scoreX: 642, scoreHeight: 152 }),
 };
 
 /** Whether a ball at this place has left the arena, or lies on the ground beside it. */
