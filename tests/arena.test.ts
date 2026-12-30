@@ -10,6 +10,7 @@ import { World } from '../src/net/world.ts';
 import { holdRod, random } from './helpers.ts';
 
 const NEW = ARENA_IDS.filter((id) => id !== 'standard');
+const OPEN_GOALS: readonly ArenaId[] = ['stadium', 'gym'];
 
 /** Starts the ball in the air, in mm and mm per tick. */
 function launch([x, y, z]: number[], [vx, vy, vz]: number[]): SimState {
@@ -87,8 +88,8 @@ describe.each([...NEW])('the %s', (id) => {
     expect([s[S.score_team_1], s[S.score_team_2]]).toEqual([0, 0]);
   });
 
-  // The goals of the stadium are open above, as the test after these shows.
-  test.if(id !== 'stadium')('stops a ball that flies at what stands behind the goal', () => {
+  // Some goals are open above, as the test after these shows.
+  test.if(!OPEN_GOALS.includes(id))('stops a ball that flies at what stands behind the goal', () => {
     for (const end of [1, -1]) {
       const s = launch([end * 500, 30, 115], [end * 12, 0, 1]);
       let furthest = 0;
@@ -120,11 +121,11 @@ describe.each([...NEW])('the %s', (id) => {
   });
 });
 
-test('a ball that flies over a goal of the stadium is out of play, and no goal', () => {
+test.each(OPEN_GOALS)('a ball that flies over a goal of the %s is out of play, and no goal', (id) => {
   for (const end of [1, -1]) {
     const s = launch([end * 500, 30, 115], [end * 6, 0, 3]);
-    for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput(), 'stadium');
-    expect(isOutside(ARENAS.stadium, place(s)[0], place(s)[1])).toBe(true);
+    for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput(), id);
+    expect(isOutside(ARENAS[id], place(s)[0], place(s)[1])).toBe(true);
     expect([s[S.goalTimer], s[S.score_team_1], s[S.score_team_2]]).toEqual([GOAL_PAUSE_TICKS, 0, 0]);
   }
 });

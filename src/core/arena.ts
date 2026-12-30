@@ -29,7 +29,7 @@ import {
 // all of them, so play on the ground does not depend on the arena. They differ in what a ball
 // meets that flies higher than the walls.
 
-export const ARENA_IDS = ['standard', 'backyard', 'castle', 'stadium', 'cyberpunk'] as const;
+export const ARENA_IDS = ['standard', 'backyard', 'castle', 'stadium', 'cyberpunk', 'gym'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 
 export interface Arena {
@@ -179,6 +179,18 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
     // Not under the goal, where the ball rolls on the pitch.
     at(BACK_X, 844, -183, 183, 0, FOG_FLOOR),
   ], { scoreX: 642, scoreHeight: 152, ground: FOG_FLOOR }),
+  /** A school sports hall: vaulting boxes, open goals, and behind them mats under a basket. A ball can go through the rim. */
+  gym: onGround({ halfY: 377, halfX: 700, endHalfY: 112, endX: 627 }, (at) => [
+    at(706, 850, -186, 186, 96),
+    // The board of the basket, its arm and its stand.
+    at(786, 800, -78, 78, 311, 213),
+    at(800, 862, -8, 8, 256, 218),
+    at(862, 878, -8, 8, 253),
+    at(881, 947, -41, 41, 47),
+    // The walls of the hall.
+    at(1080, 1140, -780, 780, 520),
+    ...[1, -1].map((s) => at(0, 1080, s * 720, s * 780, 520)),
+  ], { scoreX: 726, scoreHeight: 128 }),
 };
 
 /** Whether a ball at this place has left the arena, or lies on the ground beside it. */

@@ -65,6 +65,7 @@ import type { HeldRod } from './input/rod-controls.ts';
 import { backyard } from './arenas/backyard.ts';
 import { castle } from './arenas/castle.ts';
 import { cyberpunk } from './arenas/cyberpunk.ts';
+import { gym } from './arenas/gym.ts';
 import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
 import { stadium } from './arenas/stadium.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
@@ -127,7 +128,7 @@ interface ScoreCube {
 type Paint = typeof LOOK;
 
 /** The arenas besides the standard one, which is the table built here. */
-const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard, castle, stadium, cyberpunk };
+const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard, castle, stadium, cyberpunk, gym };
 
 /** An arena that has been built. It is kept, so that coming back to it takes no time. */
 interface ArenaView {
