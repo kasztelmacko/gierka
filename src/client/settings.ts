@@ -1,6 +1,7 @@
 import { readLook, type TableLook } from '../net/look.ts';
 import { NAME_LENGTH } from '../net/seats.ts';
 import { COLOR_LIST } from './palette.ts';
+import { readHeight, USUAL_HEIGHT } from './player-height.ts';
 
 /** The look is that of the rooms this player opens. */
 export interface Settings extends TableLook {
@@ -8,6 +9,8 @@ export interface Settings extends TableLook {
   name: string;
   /** From 0, slow and precise, to 1, fast. */
   mouseSensitivity: number;
+  /** How tall the player at the table is, in cm. Sets the height of the camera. */
+  playerHeight: number;
 }
 
 const KEY = 'pilkarzyk-settings';
@@ -31,11 +34,12 @@ export function parseSettings(text: string | null): Settings {
   } catch {
     // Broken text; the defaults stay.
   }
-  const { name, mouseSensitivity, ball, arena, spinFoul, palette } = saved;
+  const { name, mouseSensitivity, playerHeight, ball, arena, spinFoul, palette } = saved;
   return {
     ...readLook(palette === PALETTE_NOW ? saved : { ball, arena, spinFoul }),
     name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '',
     mouseSensitivity: Number.isFinite(mouseSensitivity) ? readSensitivity(mouseSensitivity as number) : 0.5,
+    playerHeight: Number.isFinite(playerHeight) ? readHeight(playerHeight as number) : USUAL_HEIGHT,
   };
 }
 

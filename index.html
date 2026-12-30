@@ -131,6 +131,8 @@
             <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" data-block="dark"><span>keybinds</span></button>
             <i data-block="stick"></i>
             <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
+            <i data-block="stick"></i>
+            <button type="button" role="tab" id="tab-view" aria-controls="panel-view" aria-selected="false" tabindex="-1" data-block="dark"><span>view</span></button>
           </div>
 
           <div class="scroller">
@@ -150,6 +152,20 @@
                   <b data-block="light">Fast</b>
                 </div>
                 <p>Lower is more precise, higher is faster. The hardest shot is the same at any setting.</p>
+              </div>
+
+              <div class="panel" role="tabpanel" id="panel-view" aria-labelledby="tab-view" hidden>
+                <h2>your height</h2>
+                <div class="slider">
+                  <b data-block="light">Short</b>
+                  <div class="track">
+                    <i data-block="stick"></i>
+                    <input id="height" type="range" step="1" aria-label="Your height in cm" />
+                    <output id="height-value" data-block="second"></output>
+                  </div>
+                  <b data-block="light">Tall</b>
+                </div>
+                <p>In cm. A taller player sees the table more from above, a shorter one more from the side.</p>
               </div>
             </div>
           </div>

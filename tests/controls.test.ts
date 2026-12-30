@@ -557,6 +557,7 @@ describe('saved settings', () => {
       expect(settings).not.toHaveProperty('mouseDpi');
       expect(settings).toMatchObject({
         mouseSensitivity: 0.5,
+        playerHeight: 180,
         colors: [...DEFAULT_TEAM_COLORS],
       });
     }
@@ -571,6 +572,13 @@ describe('saved settings', () => {
   test('keep the sensitivity from 0 to 1', () => {
     expect(parseSettings('{"mouseSensitivity":99}').mouseSensitivity).toBe(1);
     expect(parseSettings('{"mouseSensitivity":-1}').mouseSensitivity).toBe(0);
+  });
+
+  test('keep the height of the player within what people at a table have', () => {
+    expect(parseSettings('{"playerHeight":999}').playerHeight).toBe(210);
+    expect(parseSettings('{"playerHeight":0}').playerHeight).toBe(150);
+    expect(parseSettings('{"playerHeight":172.4}').playerHeight).toBe(172);
+    expect(parseSettings('{"playerHeight":null}').playerHeight).toBe(180);
   });
 
   test('that are missing or broken fall back to the defaults', () => {

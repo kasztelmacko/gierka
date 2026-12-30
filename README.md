@@ -119,7 +119,8 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The page opens with a start menu: create a game or open the settings.
-The settings have two tabs, every key and the mouse sensitivity from 0 to 1. The team colours, the
+The settings have three tabs: every key, the mouse sensitivity from 0 to 1, and the height of the
+player, from 150 to 210 cm, which raises or lowers the camera (`src/client/player-height.ts`). The team colours, the
 ball and the arena are picked in the lobby of a game, and the next game you create looks the same. A
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
 dice, any that no team has; the rules are in `src/net/look.ts`. The host also picks there whether a

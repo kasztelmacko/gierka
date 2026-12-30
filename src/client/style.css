@@ -96,6 +96,12 @@ main {
   backdrop-filter: blur(6px);
 }
 
+/* The table shows what the height does. */
+#menu:has(#screen-settings:not([hidden]) #panel-view:not([hidden])) .veil {
+  background: color-mix(in srgb, var(--main-dark) 45%, transparent);
+  backdrop-filter: none;
+}
+
 main {
   display: grid;
   place-items: center;

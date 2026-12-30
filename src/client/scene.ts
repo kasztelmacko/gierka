@@ -68,6 +68,7 @@ import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scener
 import { stadium } from './arenas/stadium.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
 import { LOOK, mix, NEON } from './palette.ts';
+import { eyesAbovePitch, USUAL_HEIGHT } from './player-height.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.
@@ -457,6 +458,8 @@ export class TableScene {
   /** Simulated time last drawn, in ticks. */
   private lastTime = 0;
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1.9);
+  /** Height of the camera above the pitch, in mm. */
+  private eyes = eyesAbovePitch(USUAL_HEIGHT);
   private team: Team = team_1;
   /** The rows that this player can pick. */
   private slots: readonly number[] = WHOLE[0].slots;
@@ -778,6 +781,12 @@ export class TableScene {
     return texture;
   }
 
+  /** Raises or lowers the camera to the eyes of a player this tall, in cm. */
+  setPlayerHeight(height: number): void {
+    this.eyes = eyesAbovePitch(height);
+    this.resize();
+  }
+
   /** Puts the camera where the player with these rows of that team stands. */
   setSeat({ team, slots }: Seat): void {
     this.team = team;
@@ -808,17 +817,18 @@ export class TableScene {
     if (w === 0 || h === 0) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // Keeps the full length of the table in view on narrower windows.
-    const halfWidth = 0.685;
-    const halfHeight = Math.max(halfWidth / this.camera.aspect, 0.335);
-    this.camera.fov = (2 * Math.atan(halfHeight) * 180) / Math.PI;
     const near = attackSign(this.team);
     // Whoever has only the back rows stands at the second one. The view is moved instead of turned, so
     // the rows still run straight up the screen, as the mouse does, and the table stays in view.
     const aside = this.slots.includes(3) ? 0 : -near * BACK_ROWS_X;
-    this.camera.position.set(aside, 1090, near * 800);
+    this.camera.position.set(aside, this.eyes, near * 800);
     this.camera.lookAt(aside, 0, near * 105);
     const eye = this.camera.position.distanceTo(new THREE.Vector3(aside, 0, near * 105));
+    // Keeps the full length of the table in view on narrower windows, and the table as large on
+    // the screen for every height of the player.
+    const halfWidth = 886 / eye;
+    const halfHeight = Math.max(halfWidth / this.camera.aspect, 433 / eye);
+    this.camera.fov = (2 * Math.atan(halfHeight) * 180) / Math.PI;
     const pixelsPerMm = h / (2 * halfHeight * eye);
     this.camera.setViewOffset(w, h, BACK_ROWS_X * pixelsPerMm * (aside === 0 ? 0 : 1), 0, w, h);
     this.camera.updateProjectionMatrix();

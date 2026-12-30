@@ -15,6 +15,7 @@ import { Lobby } from './lobby.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { Meter } from './meter.ts';
 import { Online } from './online.ts';
+import { readHeight, SHORTEST, TALLEST } from './player-height.ts';
 import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
 import { loadSettings, readSensitivity, saveSettings } from './settings.ts';
@@ -83,6 +84,19 @@ function refreshSensitivity(): void {
   knob.style.setProperty('--at', String(settings.mouseSensitivity));
 }
 
+const heightSlider = byId<HTMLInputElement>('height');
+heightSlider.min = String(SHORTEST);
+heightSlider.max = String(TALLEST);
+
+function refreshHeight(): void {
+  const { playerHeight } = settings;
+  heightSlider.value = String(playerHeight);
+  const knob = byId('height-value');
+  knob.textContent = String(playerHeight);
+  knob.style.setProperty('--at', String((playerHeight - SHORTEST) / (TALLEST - SHORTEST)));
+  scene.setPlayerHeight(playerHeight);
+}
+
 function keyGroup({ title, keys }: KeyGroup): HTMLElement {
   const section = document.createElement('section');
   const heading = document.createElement('h2');
@@ -145,8 +159,15 @@ sensitivitySlider.addEventListener('input', () => {
   refreshSensitivity();
 });
 
+heightSlider.addEventListener('input', () => {
+  settings.playerHeight = readHeight(heightSlider.valueAsNumber);
+  saveSettings(settings);
+  refreshHeight();
+});
+
 function refresh(): void {
   refreshSensitivity();
+  refreshHeight();
   const look = currentLook();
   scene.setArena(look.arena);
   scene.setTeamColors(look.colors);
