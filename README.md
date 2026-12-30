@@ -38,9 +38,14 @@ down slides it, and moving it left and right turns it. The rod you
 picked before it goes to the keyboard, so you play two rods at once, like with two
 hands. No mouse button is needed.
 
+`Q` and `E` pick both rods at once. In a team of two they work only for the player who has those
+rods. The presets are `PRESETS` in `src/client/input/rod-controls.ts`.
+
 | Input | What it does |
 | --- | --- |
 | `1` to `4` | Pick the rod for the mouse. The one before it goes to the keys |
+| `Q` | Pick rod 1 for the mouse and rod 2 for the keys |
+| `E` | Pick rod 4 for the mouse and rod 3 for the keys |
 | Mouse up / down | Slide the rod |
 | Mouse left / right | Turn the rod |
 | `W` / `S` | Slide the keyboard rod up / down |

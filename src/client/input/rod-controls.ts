@@ -35,6 +35,11 @@ interface SampleContext {
 }
 
 export const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+/** Picks both rows with one key. Players cannot change these yet. */
+export const PRESETS: Record<string, { readonly mouse: number; readonly keys: number }> = {
+  KeyQ: { mouse: 0, keys: 1 },
+  KeyE: { mouse: 3, keys: 2 },
+};
 /** Up and down the screen, as the mouse counts it. */
 export const SLIDE_KEYS: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 };
 /** Left and right on the screen. */
@@ -101,8 +106,8 @@ const wholeUnits = (exact: number, limit: number) =>
  * Turns keys and mouse movement into rod commands. The rod picked last with 1 to 4
  * slides with the mouse's up and down movement and turns with its left and right
  * movement. The rod picked before it belongs to the keys: W and S slide it, and A and D
- * flick it. With Shift they slide it slowly and tilt it. Any other rod keeps the motion it
- * already has.
+ * flick it. With Shift they slide it slowly and tilt it. Q and E pick both rods at once. Any
+ * other rod keeps the motion it already has.
  *
  * Gets every event of a tick, then is sampled once for that tick.
  */
@@ -164,12 +169,22 @@ export class RodControls {
       this.turnKeys.push(event.code);
       return;
     }
+    if (event.code in PRESETS) {
+      const { mouse, keys } = PRESETS[event.code];
+      this.hold(mouse, keys);
+      return;
+    }
     const slot = PICK.indexOf(event.code);
-    if (!this.slots.includes(slot) || slot === this.selected) return;
-    this.previous = this.selected;
-    this.selected = slot;
-    // The rod that the mouse leaves stays put until a new press.
-    this.turnKeys = [];
+    if (slot !== this.selected) this.hold(slot, this.selected);
+  }
+
+  /** Gives one row to the mouse and one to the keys. Does nothing if a teammate has either. */
+  private hold(mouse: number, keys: number): void {
+    if (!this.slots.includes(mouse) || !this.slots.includes(keys)) return;
+    // A rod that comes to the keys stays put until a new press.
+    if (keys !== this.previous) this.turnKeys = [];
+    this.selected = mouse;
+    this.previous = keys;
   }
 
   sample({ team, mmPerCount, state }: SampleContext, out: TickInput): void {

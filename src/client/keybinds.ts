@@ -22,6 +22,8 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       { key: '2', does: 'hold defence row', codes: ['Digit2'] },
       { key: '3', does: 'hold midfield row', codes: ['Digit3'] },
       { key: '4', does: 'hold attack row', codes: ['Digit4'] },
+      { key: 'Q', does: 'mouse on row 1, keys on 2', codes: ['KeyQ'] },
+      { key: 'E', does: 'mouse on row 4, keys on 3', codes: ['KeyE'] },
     ],
   },
   {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
-import { PICK, RodControls, SHIFT, SLIDE_KEYS, TURN_KEYS } from '../src/client/input/rod-controls.ts';
+import { PICK, PRESETS, RodControls, SHIFT, SLIDE_KEYS, TURN_KEYS } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
 import { KEY_GROUPS } from '../src/client/keybinds.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, ROW_COLORS } from '../src/client/palette.ts';
@@ -197,6 +197,63 @@ describe('changing the pick', () => {
     run(240);
     expect(rod(ATTACK, R.angle)).toBe(tilted);
     expect(rod(MIDFIELD, R.angle)).not.toBe(tilted);
+  });
+});
+
+describe('presets', () => {
+  const hands = (mouse: number, keys: number) => [
+    { slot: mouse, selected: true },
+    { slot: keys, selected: false },
+  ];
+
+  test('Q takes rows 1 and 2 and E rows 4 and 3, whatever was held before', () => {
+    for (const first of PICK) {
+      for (const second of PICK) {
+        const { controls, tick } = setUp();
+        tick(down(first), down(second), down('KeyQ'));
+        expect(controls.held()).toEqual(hands(0, DEFENCE));
+        tick(down(first), down(second), down('KeyE'));
+        expect(controls.held()).toEqual(hands(ATTACK, MIDFIELD));
+      }
+    }
+  });
+
+  test('the mouse moves the first row and the keys the second', () => {
+    const { tick, command } = setUp();
+    tick(down('KeyQ'), down('KeyS'), move(0, -20));
+    expect(command(0, I.slide)).toBeLessThan(0);
+    expect(command(DEFENCE, I.slide)).toBeGreaterThan(0);
+    expect(command(MIDFIELD, I.slide)).toBe(0);
+    expect(command(ATTACK, I.slide)).toBe(0);
+  });
+
+  test('a number key after a preset works as always', () => {
+    const { controls, tick } = setUp();
+    tick(down('KeyQ'), down('Digit3'));
+    expect(controls.held()).toEqual(hands(MIDFIELD, 0));
+  });
+
+  test('a flick goes on if its row stays with the keys, and does not jump to another row', () => {
+    const { tick, command } = setUp(0, 300);
+    tick(down('KeyD'));
+    tick(down('KeyE'));
+    expect(command(MIDFIELD, I.spin)).toBeGreaterThan(0);
+    tick(down('KeyQ'));
+    expect(command(DEFENCE, I.spin)).toBe(0);
+  });
+
+  test('with a teammate only the preset of the own rows works', () => {
+    const { controls, tick } = setUp();
+    controls.setSlots([0, 1]);
+    tick(down('KeyQ'));
+    expect(controls.held()).toEqual(hands(0, DEFENCE));
+    tick(down('KeyE'));
+    expect(controls.held()).toEqual(hands(0, DEFENCE));
+    controls.setSlots([2, 3]);
+    tick(down('Digit3'), down('KeyQ'));
+    expect(controls.held()).toEqual(hands(MIDFIELD, ATTACK));
+    tick(down('KeyE'));
+    expect(controls.held()).toEqual(hands(ATTACK, MIDFIELD));
   });
 });
 
@@ -626,7 +683,7 @@ describe('saved settings', () => {
 
 test('the menu lists every key that moves or picks a row', () => {
   const listed = KEY_GROUPS.flatMap(({ keys }) => keys.flatMap(({ codes }) => codes));
-  for (const code of [...PICK, ...Object.keys(SLIDE_KEYS), ...Object.keys(TURN_KEYS), ...SHIFT]) {
+  for (const code of [...PICK, ...Object.keys(PRESETS), ...Object.keys(SLIDE_KEYS), ...Object.keys(TURN_KEYS), ...SHIFT]) {
     expect(listed).toContain(code);
   }
   expect(new Set(listed).size).toBe(listed.length);
