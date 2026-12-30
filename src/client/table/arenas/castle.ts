@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RODS } from '../../core/index.ts';
+import { RODS } from '../../../core/index.ts';
 import { type ArenaLook, cheerAt, glowing, groundMesh, patch, pitchPaint, randomFrom, Scenery, surface, Swarm, WALL_ORDER } from './scenery.ts';
 
 // A castle. Its curtain wall holds the rows, and the goals are the gates of two gatehouses, with the

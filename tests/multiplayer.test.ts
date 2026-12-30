@@ -4,7 +4,7 @@ import {
   BALL_R, createInput, createState, FIELD_HALF_X, GOAL_PAUSE_TICKS, I, INPUT_SIZE, RODS, S, SLIDE_INPUT_ONE, SPIN_INPUT_SHIFT,
   START_LAYOUT, TEAM_RODS, type TickInput, toMm, toUnits, TURN,
 } from '../src/core/index.ts';
-import { bestOf, verdict } from '../src/client/verdict.ts';
+import { bestOf, verdict } from '../src/client/field/verdict.ts';
 import { HandsInput, packStep, unpackStep } from '../src/net/hands.ts';
 import { readLook } from '../src/net/look.ts';
 import { PLACES, seatAt, WHOLE } from '../src/net/seats.ts';

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RODS } from '../../core/index.ts';
+import { RODS } from '../../../core/index.ts';
 import { type ArenaLook, cheerAt, glowing, groundMesh, patch, pitchPaint, randomFrom, Scenery, surface, Swarm, WALL_ORDER } from './scenery.ts';
 
 // A lawn behind the house. The fence is the wall that holds the rows, and a farmhouse stands behind

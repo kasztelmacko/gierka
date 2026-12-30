@@ -1,5 +1,5 @@
 import { ARENA_IDS, type ArenaId } from '../core/index.ts';
-import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, VIVID } from '../client/palette.ts';
+import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, VIVID } from './palette.ts';
 
 // How a table looks and what counts as a goal, as players may choose it. A room has one look for everyone in it.
 

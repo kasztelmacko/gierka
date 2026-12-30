@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { BallLook } from '../net/look.ts';
-import { ballGeometry, ballTexture } from './ball-look.ts';
-import { LOOK } from './palette.ts';
+import type { BallLook } from '../../net/look.ts';
+import { ballGeometry, ballTexture } from '../table/ball-look.ts';
+import { LOOK } from '../../net/palette.ts';
 
 // Draws a 3D block behind every menu element with data-block, in the look of the scoreboard
 // cubes. The page keeps the layout, the text and the clicks. One unit is one CSS pixel from the

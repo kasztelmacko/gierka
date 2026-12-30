@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { teamAt } from '../net/seats.ts';
-import { LOOK, mix } from './palette.ts';
-import { FIELD_EYE, trimOf } from './scene.ts';
+import { teamAt } from '../../net/seats.ts';
+import { LOOK, mix } from '../../net/palette.ts';
+import { FIELD_EYE, trimOf } from '../table/scene.ts';
 
 // What the cards that stand on the pitch are made of, in the lobby and after a match.
 
@@ -77,11 +77,39 @@ export function picture(width: number, height: number, draw: (g: CanvasRendering
 }
 
 /** Fills the shape between these points. */
-export function facet(g: CanvasRenderingContext2D, color: string, ...points: [number, number][]): void {
+function facet(g: CanvasRenderingContext2D, color: string, ...points: [number, number][]): void {
   g.fillStyle = color;
   g.beginPath();
   for (const [x, y] of points) g.lineTo(x, y);
   g.fill();
+}
+
+/** What is behind the player on a card. */
+interface Backdrop {
+  /** The colours at the top and at this distance from it, with a smooth change between them. */
+  readonly top: string;
+  readonly bottom: string;
+  readonly length: number;
+  /** Four colours cut it like a gem. Two only put a shadow across it. */
+  readonly facets: readonly [string, string, string, string] | readonly [string, string];
+}
+
+/** Fills a face of this height. */
+export function drawBackdrop(g: CanvasRenderingContext2D, height: number, { top, bottom, length, facets }: Backdrop): void {
+  const shade = g.createLinearGradient(0, 0, 0, length);
+  shade.addColorStop(0, top);
+  shade.addColorStop(1, bottom);
+  g.fillStyle = shade;
+  g.fillRect(0, 0, WIDTH, height);
+  if (facets.length === 4) {
+    facet(g, facets[0], [60, 0], [104, 0], [70, 90], [34, 62]);
+    facet(g, facets[1], [104, 0], [158, 30], [158, 62], [70, 90]);
+    facet(g, facets[2], [158, 62], [158, 150], [96, 130], [70, 90]);
+    facet(g, facets[3], [34, 62], [70, 90], [96, 130], [40, 190], [0, 150]);
+  } else {
+    facet(g, facets[0], [158, 20], [158, 120], [30, 226], [0, 226], [0, 170]);
+    facet(g, facets[1], [158, 120], [158, 226], [30, 226]);
+  }
 }
 
 /** Text around this point, smaller if it would be wider than the limit. */
@@ -169,6 +197,13 @@ export function standingCard(shapes: CardShapes, base: number, look: CardLook): 
   card.rotation.x = LEAN;
   card.add(solid(shapes.body, frame, 0.4), face, bust, sign, text);
   return card;
+}
+
+/** Puts a card of this size on the spot of a place, turned towards the camera. */
+export function putAt(place: number, root: THREE.Object3D, size: number): void {
+  root.position.set(SPOTS[place].x, 0, SPOTS[place].z);
+  root.rotation.y = TURNS[place];
+  root.scale.setScalar(size);
 }
 
 /** Takes something off the pitch for good. */

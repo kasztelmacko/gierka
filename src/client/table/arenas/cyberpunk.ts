@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RODS } from '../../core/index.ts';
+import { RODS } from '../../../core/index.ts';
 import { type ArenaLook, cheerAt, glowing, patch, pitchPaint, randomFrom, Scenery, WALL_ORDER } from './scenery.ts';
 
 // Cyberpunk. The pitch is on a roof between two higher skyscrapers, over a city that fades into fog. Low blocks

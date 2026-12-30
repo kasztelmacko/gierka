@@ -39,11 +39,11 @@ the one before it becomes the secondary. Moving the mouse up and down slides the
 moving it left and right turns it. No mouse button is needed.
 
 These are the usual keys. Each player can change them in the settings, and the browser remembers them
-(`src/client/keybinds.ts`). A key that is taken changes places with the old one. Fixed are Esc, the mouse
+(`src/client/settings/keybinds.ts`). A key that is taken changes places with the old one. Fixed are Esc, the mouse
 and Ctrl in the last line below.
 
 `Q` and `E` pick both rods at once. These are the two presets, and players choose their rods in the settings. In a team of two they work only for the player who has those
-rods. The rules are in `src/client/presets.ts`.
+rods. The rules are in `src/client/settings/presets.ts`.
 
 | Input | What it does |
 | --- | --- |
@@ -129,18 +129,18 @@ its bearings stop it.
 
 The page opens with a start menu: create a game or open the settings.
 The settings have three tabs: the keybinds (split into row movement, presets and other), the mouse sensitivity from 0 to 1, and the view. The view has the height of
-the player, from 150 to 210 cm, which raises or lowers the camera (`src/client/player-height.ts`), and the colours of
-the two rows in hand (`src/client/row-colors.ts`), which are none of the team colours. The team colours, the
+the player, from 150 to 210 cm, which raises or lowers the camera (`src/client/settings/player-height.ts`), and the colours of
+the two rows in hand (`src/client/settings/row-colors.ts`), which are none of the team colours. The team colours, the
 ball and the arena are picked in the lobby of a game, and the next game you create looks the same. A
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
 dice, any that no team has; the rules are in `src/net/look.ts`. The host also picks there whether a
 goal with a full spin counts (see below). The arena is the plain table,
 a backyard, a castle, a football stadium, a cyberpunk city or a school sports hall. In all of
 them the pitch, the walls and the goals are the same for a ball that stays low, and a ball that flies out lands on what
-stands there: `src/core/arena.ts` has the solid shapes, and `src/client/arenas` draws the scenery in
-its own colours. All other colours are set at the top of `src/client/palette.ts`, and so is the list
-of those that players can pick. The key list is in `src/client/keybinds.ts`.
-`src/client/menu-blocks.ts` draws a 3D block behind each menu element. The font, Jersey 25,
+stands there: `src/core/arena.ts` has the solid shapes, and `src/client/table/arenas` draws the scenery in
+its own colours. All other colours are set at the top of `src/net/palette.ts`, and so is the list
+of those that players can pick. The key list is in `src/client/settings/keybinds.ts`.
+`src/client/ui/menu-blocks.ts` draws a 3D block behind each menu element. The font, Jersey 25,
 comes from Google Fonts, so without a connection the menu falls back to a system font.
 
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
@@ -151,7 +151,7 @@ physics. Every 0.25 more doubles it.
 "Create game" opens a lobby, and whoever opens its link lands in it. The lobby is on the pitch of the
 chosen arena, which has no rows yet. It is empty at first, with a mark for the goalie and the attacker of
 each team. A click on a free mark takes that place, and the player then stands there as a card with their
-name, position and whether they are ready (`src/client/player-cards.ts`). The teams decide what is
+name, position and whether they are ready (`src/client/field/player-cards.ts`). The teams decide what is
 played: 1v1, 1v2 or 2v2. A player who is alone in a team has all four rows. With two, the goalie has rows
 1 and 2 and a view from above them, and the attacker rows 3 and 4. "Ask to swap" asks the teammate to
 trade positions, and nothing changes before they agree. "Only watch" leaves the pitch. Up to eight people
@@ -173,7 +173,7 @@ one. After the foul the rows go back to the middle, and after the countdown the 
 the other team. An own goal always counts. The rule is off by default and is in `src/server/spins.ts`.
 
 The first team with ten goals wins. Its players see "Victory" and the others "Defeat", and then the
-players stand on the pitch as cards again (`src/client/result-cards.ts`), the winners higher. Each card has
+players stand on the pitch as cards again (`src/client/field/result-cards.ts`), the winners higher. Each card has
 a cube for every goal, the own goals, the fastest shot (for a goalie the saved shots) and the share of the
 time with the ball, which `src/server/touches.ts` and `src/server/saves.ts` count. The best player, with the most goals after taking off own goals, has an
 ice blue card. From there the host starts another match with the same teams or takes everyone to the lobby.
@@ -190,15 +190,21 @@ only deflected a shot in the last half second. The rule is in `src/server/scorer
 Only the rows you can pick are numbered, with one colour for your primary row and one for your secondary.
 The bars of these two rows have the same colours, on your own screen only.
 Every row the other team holds has a number in a third colour, so nobody sees which of them is the
-primary one. The colours are `ROW_COLORS` and `ENEMY_ROW` in `src/client/palette.ts`.
+primary one. The colours are `ROW_COLORS` and `ENEMY_ROW` in `src/net/palette.ts`.
 
 ## How it works
 
 | Folder | What it holds |
 | --- | --- |
 | `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and on the server |
-| `src/net` | What the server and the browsers share: rooms, seats, messages and the running of a match |
-| `src/client` | three.js view, input and controls |
+| `src/net` | What the server and the browsers share: rooms, seats, messages, colours and the running of a match |
+| `src/client` | The page: `main.ts` ties it together and `online.ts` plays a match over the network |
+| `src/client/table` | The table, the ball and the arenas in three.js |
+| `src/client/field` | The lobby and the screen after a match, with the players as cards on the pitch |
+| `src/client/settings` | Keys, presets, row colours and the other settings |
+| `src/client/input` | From the mouse and the keyboard to the rows |
+| `src/client/hud` | Countdown, stats and meter over a match |
+| `src/client/ui` | Building blocks of all menus |
 | `src/server` | The rooms, on [Colyseus](https://colyseus.io) |
 
 **Ticks.** The simulation advances at 480 Hz from the previous state and one

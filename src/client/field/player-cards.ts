@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { PLACES, teamAt } from '../net/seats.ts';
+import { PLACES, teamAt } from '../../net/seats.ts';
 import {
-  BASE, BASE_COLOR, cardShapes, facet, flat, pedestal, picture, remove, SPOTS, standingCard, TURNS, WIDTH, write,
+  BASE, BASE_COLOR, cardShapes, drawBackdrop, flat, pedestal, picture, putAt, remove, SPOTS, standingCard, TURNS, WIDTH, write,
 } from './card-parts.ts';
-import { calm, fall } from './motion.ts';
-import { inkOn, LOOK, mix } from './palette.ts';
-import { POSITIONS } from './players.ts';
-import type { TableScene } from './scene.ts';
+import { calm, fall } from '../table/motion.ts';
+import { inkOn, LOOK, mix } from '../../net/palette.ts';
+import { POSITIONS } from '../ui/players.ts';
+import type { TableScene } from '../table/scene.ts';
 
 // The players in the lobby as cards that stand on the pitch, and the marks of the free places.
 // Every place has a real button over it, so that it can be clicked and reached with the keyboard.
@@ -35,20 +35,14 @@ const SHAPES = cardShapes(HEIGHT);
 /** What is behind the portrait. */
 function drawFace(g: CanvasRenderingContext2D, color: string, { mine, host }: Card): void {
   const top = mine ? mix(color, LOOK.text, 0.12) : mix(color, LOOK.dark, 0.3);
-  const back = g.createLinearGradient(0, 0, 0, HEIGHT);
-  back.addColorStop(0, top);
-  back.addColorStop(1, mix(color, LOOK.dark, 0.7));
-  g.fillStyle = back;
-  g.fillRect(0, 0, WIDTH, HEIGHT);
-  if (mine) {
-    facet(g, mix(color, LOOK.text, 0.35), [60, 0], [104, 0], [70, 90], [34, 62]);
-    facet(g, mix(color, LOOK.text, 0.6), [104, 0], [158, 30], [158, 62], [70, 90]);
-    facet(g, mix(color, LOOK.dark, 0.25), [158, 62], [158, 150], [96, 130], [70, 90]);
-    facet(g, mix(color, LOOK.text, 0.2), [34, 62], [70, 90], [96, 130], [40, 190], [0, 150]);
-  } else {
-    facet(g, mix(color, LOOK.dark, 0.5), [158, 20], [158, 120], [30, 226], [0, 226], [0, 170]);
-    facet(g, mix(color, LOOK.dark, 0.66), [158, 120], [158, 226], [30, 226]);
-  }
+  drawBackdrop(g, HEIGHT, {
+    top,
+    bottom: mix(color, LOOK.dark, 0.7),
+    length: HEIGHT,
+    facets: mine
+      ? [mix(color, LOOK.text, 0.35), mix(color, LOOK.text, 0.6), mix(color, LOOK.dark, 0.25), mix(color, LOOK.text, 0.2)]
+      : [mix(color, LOOK.dark, 0.5), mix(color, LOOK.dark, 0.66)],
+  });
   if (!host) return;
   const behind = mine ? mix(color, LOOK.text, 0.4) : top;
   write(g, 'host', WIDTH / 2, 20, 20, 60, inkOn(behind));
@@ -75,7 +69,7 @@ function build(card: Card, place: number, teamColor: string): THREE.Group {
     plate: { height: 54, y: 38 },
     drawFace: (g) => drawFace(g, color, card),
   }));
-  root.scale.setScalar(SIZE);
+  putAt(place, root, SIZE);
   return root;
 }
 
@@ -170,8 +164,6 @@ export class PlayerCards {
     const old = this.standing.get(card.id);
     if (old?.key === key) return;
     const root = build(card, place, color);
-    root.position.set(SPOTS[place].x, 0, SPOTS[place].z);
-    root.rotation.y = TURNS[place];
     this.root.add(root);
     if (old) remove(old.root);
     this.standing.set(card.id, { root, key, place, since: old?.since ?? now });

@@ -3,11 +3,11 @@ import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
-import { type Action, DEFAULT_KEYS, KEY_GROUPS, keyName, readKeys, rebind, refusal } from '../src/client/keybinds.ts';
-import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, ROW_COLORS } from '../src/client/palette.ts';
-import { DEFAULT_PRESETS, readPresets, withRow } from '../src/client/presets.ts';
-import { DEFAULT_ROW_COLORS } from '../src/client/row-colors.ts';
-import { parseSettings, writeSettings } from '../src/client/settings.ts';
+import { type Action, DEFAULT_KEYS, KEY_GROUPS, keyName, readKeys, rebind, refusal } from '../src/client/settings/keybinds.ts';
+import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, ROW_COLORS } from '../src/net/palette.ts';
+import { DEFAULT_PRESETS, readPresets, withRow } from '../src/client/settings/presets.ts';
+import { DEFAULT_ROW_COLORS } from '../src/client/settings/row-colors.ts';
+import { parseSettings, writeSettings } from '../src/client/settings/settings.ts';
 import {
   BALL_ARM,
   createInput,
@@ -841,7 +841,7 @@ describe('the palette', () => {
     const files = [...new Bun.Glob('**/*.{ts,css,html}').scanSync('src/client')];
     expect(files.length).toBeGreaterThan(5);
     for (const file of files) {
-      if (file.endsWith('palette.ts') || /^arenas[\\/]/.test(file)) continue;
+      if (/^table[\\/]arenas[\\/]/.test(file)) continue;
       const text = await Bun.file(`src/client/${file}`).text();
       // White light (0xffffff) is no paint.
       const found = text.match(/#[0-9a-f]{3,8}\b(?=['";\s)])|\brgba?\(|\bhsla?\(|0x(?!ffffff)[0-9a-f]{6}\b/gi);

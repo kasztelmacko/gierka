@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FIELD_HALF_X, FIELD_HALF_Y, RODS } from '../../core/index.ts';
+import { FIELD_HALF_X, FIELD_HALF_Y, RODS } from '../../../core/index.ts';
 import { type ArenaLook, cheerAt, groundMesh, patch, pitchPaint, randomFrom, Scenery, WALL_ORDER } from './scenery.ts';
 
 // School sports hall. The pitch is on the parquet between the painted lines of other sports. Wooden vaulting

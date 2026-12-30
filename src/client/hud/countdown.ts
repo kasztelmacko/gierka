@@ -1,4 +1,4 @@
-import { COUNT_FROM, COUNT_TICKS } from '../core/index.ts';
+import { COUNT_FROM, COUNT_TICKS } from '../../core/index.ts';
 
 /** The number to show this many ticks before a new ball, or 0 for none. */
 export function countAt(ticksLeft: number): number {

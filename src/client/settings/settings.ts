@@ -1,7 +1,7 @@
-import { readLook, type TableLook } from '../net/look.ts';
-import { NAME_LENGTH } from '../net/seats.ts';
+import { readLook, type TableLook } from '../../net/look.ts';
+import { NAME_LENGTH } from '../../net/seats.ts';
 import { type Keys, readKeys } from './keybinds.ts';
-import { COLOR_LIST } from './palette.ts';
+import { COLOR_LIST } from '../../net/palette.ts';
 import { readHeight, USUAL_HEIGHT } from './player-height.ts';
 import { type Presets, readPresets } from './presets.ts';
 import { readRowColors, type RowColors } from './row-colors.ts';

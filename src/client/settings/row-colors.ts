@@ -1,5 +1,5 @@
-import { block, element, radioGroup, swatch } from './dom.ts';
-import { ROW_COLORS } from './palette.ts';
+import { block, element, radioGroup, swatch } from '../ui/dom.ts';
+import { ROW_COLORS } from '../../net/palette.ts';
 
 /** The colours of the primary row, which the mouse moves, and of the secondary row, which the keyboard moves. */
 export type RowColors = readonly [primary: string, secondary: string];

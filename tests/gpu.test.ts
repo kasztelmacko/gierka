@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { drawsOnProcessor } from '../src/client/gpu.ts';
+import { drawsOnProcessor } from '../src/client/ui/gpu.ts';
 
 test('programs that draw without a graphics card are recognised', () => {
   for (const name of [

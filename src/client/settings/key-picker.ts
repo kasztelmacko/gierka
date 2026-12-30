@@ -1,4 +1,4 @@
-import { block, element } from './dom.ts';
+import { block, element } from '../ui/dom.ts';
 import { KEY_ICONS } from './key-icons.ts';
 import {
   type Action,

@@ -1,4 +1,4 @@
-import { block, element, radio, radioGroup } from './dom.ts';
+import { block, element, radio, radioGroup } from '../ui/dom.ts';
 import type { KeyPicker } from './key-picker.ts';
 import { PRESET_ACTIONS } from './keybinds.ts';
 import { DEFAULT_PRESETS, type Pair, type Presets, withRow } from './presets.ts';

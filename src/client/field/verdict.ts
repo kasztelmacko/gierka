@@ -1,5 +1,5 @@
-import { S, type Team, team_1, team_2 } from '../core/index.ts';
-import { teamAt } from '../net/seats.ts';
+import { S, type Team, team_1, team_2 } from '../../core/index.ts';
+import { teamAt } from '../../net/seats.ts';
 
 // How a match ended, going by its numbers.
 

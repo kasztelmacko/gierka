@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { LOOK } from '../palette.ts';
+import type { LOOK } from '../../../net/palette.ts';
 
 /** What an arena looks like, apart from what every arena has: the pitch, the rows and the score. */
 export interface ArenaLook {

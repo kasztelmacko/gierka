@@ -15,8 +15,8 @@ import {
   type TickInput,
   toMm,
 } from '../../core/index.ts';
-import { type Action, actionOf, DEFAULT_KEYS, type Keys, PRESET_ACTIONS } from '../keybinds.ts';
-import { DEFAULT_PRESETS, type Pair, type Presets } from '../presets.ts';
+import { type Action, actionOf, DEFAULT_KEYS, type Keys, PRESET_ACTIONS } from '../settings/keybinds.ts';
+import { DEFAULT_PRESETS, type Pair, type Presets } from '../settings/presets.ts';
 import { angleToTravel, travelToAngle } from './foot-travel.ts';
 import { KeySlide, KeyTurn } from './key-row.ts';
 import type { InputEvent } from './queue.ts';

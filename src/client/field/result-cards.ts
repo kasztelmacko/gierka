@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {
-  BASE, BASE_COLOR, box, cardShapes, facet, pedestal, remove, sideOf, SPOTS, standingCard, TURNS, WIDTH, write,
+  BASE, BASE_COLOR, box, cardShapes, drawBackdrop, pedestal, putAt, remove, sideOf, SPOTS, standingCard, TURNS, WIDTH, write,
 } from './card-parts.ts';
-import { calm, fall } from './motion.ts';
-import { inkOn, LOOK, mix } from './palette.ts';
-import type { TableScene } from './scene.ts';
+import { calm, fall } from '../table/motion.ts';
+import { inkOn, LOOK, mix } from '../../net/palette.ts';
+import type { TableScene } from '../table/scene.ts';
 
 /** What one player did in a match. */
 export interface Result {
@@ -46,20 +46,14 @@ const SHAPES = cardShapes(HEIGHT);
 /** The picture behind the player, and the stats below the name. */
 function drawFace(g: CanvasRenderingContext2D, { color, best, stats }: Result, frame: string): void {
   const back = best ? mix(LOOK.best, LOOK.dark, 0.35) : mix(color, LOOK.dark, 0.3);
-  const shade = g.createLinearGradient(0, 0, 0, STATS_TOP);
-  shade.addColorStop(0, back);
-  shade.addColorStop(1, mix(back, LOOK.dark, 0.6));
-  g.fillStyle = shade;
-  g.fillRect(0, 0, WIDTH, HEIGHT);
-  if (best) {
-    facet(g, LOOK.best, [60, 0], [104, 0], [70, 90], [34, 62]);
-    facet(g, LOOK.text, [104, 0], [158, 30], [158, 62], [70, 90]);
-    facet(g, mix(LOOK.best, LOOK.dark, 0.5), [158, 62], [158, 170], [96, 130], [70, 90]);
-    facet(g, mix(LOOK.best, LOOK.dark, 0.2), [34, 62], [70, 90], [96, 130], [40, 190], [0, 150]);
-  } else {
-    facet(g, mix(back, LOOK.dark, 0.25), [158, 20], [158, 120], [30, 226], [0, 226], [0, 170]);
-    facet(g, mix(back, LOOK.dark, 0.5), [158, 120], [158, 226], [30, 226]);
-  }
+  drawBackdrop(g, HEIGHT, {
+    top: back,
+    bottom: mix(back, LOOK.dark, 0.6),
+    length: STATS_TOP,
+    facets: best
+      ? [LOOK.best, LOOK.text, mix(LOOK.best, LOOK.dark, 0.5), mix(LOOK.best, LOOK.dark, 0.2)]
+      : [mix(back, LOOK.dark, 0.25), mix(back, LOOK.dark, 0.5)],
+  });
   g.fillStyle = frame;
   g.fillRect(0, STATS_TOP, WIDTH, HEIGHT - STATS_TOP);
   const ink = inkOn(frame);
@@ -82,9 +76,7 @@ function build(result: Result, frame: string): THREE.Group {
     plate: { height: 50, y: 144 },
     drawFace: (g) => drawFace(g, result, frame),
   }));
-  root.position.set(SPOTS[place].x, 0, SPOTS[place].z);
-  root.rotation.y = TURNS[place];
-  root.scale.setScalar(SIZE);
+  putAt(place, root, SIZE);
   return root;
 }
 

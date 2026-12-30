@@ -1,12 +1,12 @@
-import { readLook, type TableLook } from '../net/look.ts';
-import { otherPlace, PLACES } from '../net/seats.ts';
-import { canStart, isSolo, type Member, type RoomState, seatedIn, sizesOf } from '../net/state.ts';
-import { byId } from './dom.ts';
+import { readLook, type TableLook } from '../../net/look.ts';
+import { otherPlace, PLACES } from '../../net/seats.ts';
+import { canStart, isSolo, type Member, type RoomState, seatedIn, sizesOf } from '../../net/state.ts';
+import { byId } from '../ui/dom.ts';
 import { LookPicker } from './look-picker.ts';
-import { Online } from './online.ts';
+import { Online } from '../online.ts';
 import { type Card, PlayerCards } from './player-cards.ts';
-import { positionOf } from './players.ts';
-import type { Margins, TableScene } from './scene.ts';
+import { positionOf } from '../ui/players.ts';
+import type { Margins, TableScene } from '../table/scene.ts';
 
 const write = (id: string, text: string) => (byId(id).querySelector('span')!.textContent = text);
 

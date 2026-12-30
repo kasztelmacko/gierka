@@ -1,13 +1,13 @@
-import { S } from '../core/index.ts';
-import { readLook } from '../net/look.ts';
-import { teamAt } from '../net/seats.ts';
-import { type Member, type RoomState, seatedIn } from '../net/state.ts';
-import { byId, element } from './dom.ts';
-import { calm } from './motion.ts';
-import { inkOn, LOOK } from './palette.ts';
-import { positionOf, POSITIONS } from './players.ts';
+import { S } from '../../core/index.ts';
+import { readLook } from '../../net/look.ts';
+import { teamAt } from '../../net/seats.ts';
+import { type Member, type RoomState, seatedIn } from '../../net/state.ts';
+import { byId, element } from '../ui/dom.ts';
+import { calm } from '../table/motion.ts';
+import { inkOn, LOOK } from '../../net/palette.ts';
+import { positionOf, POSITIONS } from '../ui/players.ts';
 import { type Result, ResultCards } from './result-cards.ts';
-import type { Margins, TableScene } from './scene.ts';
+import type { Margins, TableScene } from '../table/scene.ts';
 import { bestOf, verdict, winnerOf } from './verdict.ts';
 
 const CUBES = 70;

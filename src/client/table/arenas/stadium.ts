@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RODS } from '../../core/index.ts';
+import { RODS } from '../../../core/index.ts';
 import { type ArenaLook, cheerAt, groundMesh, patch, pitchPaint, randomFrom, Scenery, WALL_ORDER } from './scenery.ts';
 
 // Football stadium. Advertising boards hold the rows, the goals are white frames with a net, and a bowl of

@@ -1,7 +1,7 @@
-import { ARENA_IDS, type ArenaId } from '../core/index.ts';
-import { BALL_LOOKS, type BallLook, colorOfBall, readLook, type TableLook, takenBallColors, TEAM_COLORS } from '../net/look.ts';
-import { block, element, radio, radioGroup, swatch } from './dom.ts';
-import { COLOR_LIST } from './palette.ts';
+import { ARENA_IDS, type ArenaId } from '../../core/index.ts';
+import { BALL_LOOKS, type BallLook, colorOfBall, readLook, type TableLook, takenBallColors, TEAM_COLORS } from '../../net/look.ts';
+import { block, element, radio, radioGroup, swatch } from '../ui/dom.ts';
+import { COLOR_LIST } from '../../net/palette.ts';
 
 /** The part of the look that a row of colours belongs to: a team, or the ball. */
 type Owner = 0 | 1 | 'ball';

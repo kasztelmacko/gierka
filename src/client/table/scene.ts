@@ -57,11 +57,11 @@ import {
   TORSO_HALF_WIDTH,
   TORSO_TOP,
   TURN,
-} from '../core/index.ts';
-import { FOOT_PROFILE } from '../core/collision.ts';
-import { type BallLook, DEFAULT_TEAM_COLORS } from '../net/look.ts';
-import { type Seat, WHOLE } from '../net/seats.ts';
-import type { HeldRod } from './input/rod-controls.ts';
+} from '../../core/index.ts';
+import { FOOT_PROFILE } from '../../core/collision.ts';
+import { type BallLook, DEFAULT_TEAM_COLORS } from '../../net/look.ts';
+import { type Seat, WHOLE } from '../../net/seats.ts';
+import type { HeldRod } from '../input/rod-controls.ts';
 import { backyard } from './arenas/backyard.ts';
 import { castle } from './arenas/castle.ts';
 import { cyberpunk } from './arenas/cyberpunk.ts';
@@ -70,9 +70,9 @@ import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scener
 import { stadium } from './arenas/stadium.ts';
 import { ballGeometry, ballTexture } from './ball-look.ts';
 import { calm, fall, glide } from './motion.ts';
-import { ENEMY_ROW, LOOK, mix } from './palette.ts';
-import { eyesAbovePitch, USUAL_HEIGHT } from './player-height.ts';
-import { DEFAULT_ROW_COLORS, type RowColors } from './row-colors.ts';
+import { ENEMY_ROW, LOOK, mix } from '../../net/palette.ts';
+import { eyesAbovePitch, USUAL_HEIGHT } from '../settings/player-height.ts';
+import { DEFAULT_ROW_COLORS, type RowColors } from '../settings/row-colors.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.

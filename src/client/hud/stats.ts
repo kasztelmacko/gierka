@@ -1,10 +1,10 @@
-import { S } from '../core/index.ts';
-import { readLook } from '../net/look.ts';
-import { PLACES, teamAt } from '../net/seats.ts';
-import { type RoomState, seatedIn } from '../net/state.ts';
-import { byId } from './dom.ts';
-import { MenuBlocks } from './menu-blocks.ts';
-import { nameOf, positionOf } from './players.ts';
+import { S } from '../../core/index.ts';
+import { readLook } from '../../net/look.ts';
+import { PLACES, teamAt } from '../../net/seats.ts';
+import { type RoomState, seatedIn } from '../../net/state.ts';
+import { byId } from '../ui/dom.ts';
+import { MenuBlocks } from '../ui/menu-blocks.ts';
+import { nameOf, positionOf } from '../ui/players.ts';
 
 const COLUMNS = ['player', 'role', 'goals', 'own goals', 'ping'] as const;
 type Column = (typeof COLUMNS)[number];

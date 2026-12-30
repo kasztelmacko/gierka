@@ -22,7 +22,7 @@ import {
   toUnits,
   TURN,
 } from '../src/core/index.ts';
-import { countAt } from '../src/client/countdown.ts';
+import { countAt } from '../src/client/hud/countdown.ts';
 import { World } from '../src/net/world.ts';
 import { ballSpeed, ballX, ballY, holdRod, random } from './helpers.ts';
 

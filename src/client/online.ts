@@ -11,7 +11,7 @@ import { STEPS, World } from '../net/world.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import { mmPerCount } from './input/sensitivity.ts';
-import type { Settings } from './settings.ts';
+import type { Settings } from './settings/settings.ts';
 
 const STEP_MS = 1000 / TICK_RATE;
 /** What was guessed wrong glides to its right place in about this time. */

@@ -4,7 +4,7 @@ import {
   R, RODS, rodBase, S, type SimState, step, TICK_RATE, toMm, toUnits,
 } from '../src/core/index.ts';
 import { createContact, solidContact } from '../src/core/collision.ts';
-import { parseSettings, writeSettings } from '../src/client/settings.ts';
+import { parseSettings, writeSettings } from '../src/client/settings/settings.ts';
 import { readLook } from '../src/net/look.ts';
 import { World } from '../src/net/world.ts';
 import { holdRod, random } from './helpers.ts';
