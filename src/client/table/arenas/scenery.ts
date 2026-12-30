@@ -18,6 +18,8 @@ export interface ArenaLook {
   readonly football?: boolean;
   /** Paints the pitch in place of its tiles, in mm from its middle. */
   readonly floor?: (g: CanvasRenderingContext2D) => void;
+  /** Drawn like a comic by comic/printer.ts, with lines in this colour far away. The haze is the sky. */
+  readonly comic?: { readonly farInk: string };
   build(): ArenaScenery;
 }
 
