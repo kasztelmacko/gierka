@@ -90,9 +90,6 @@ function build() {
         g.ellipse(s * 860, 0, 330, 330, 0, -Math.PI / 2, Math.PI / 2, s > 0);
         g.lineTo(s * 940, 330);
       });
-      line('#5a9a72', 8, () => {
-        for (const x of [-300, 300]) g.moveTo(x, s * 380), g.lineTo(x, s * 545);
-      });
       line('#e9e3d2', 9, () => (g.moveTo(0, s * 380), g.lineTo(0, s * 545)));
     }
     for (let i = 0; i < 26; i++) patch(g, span(-HALL_X, HALL_X), span(-HALL_Z, HALL_Z), span(120, 260), i % 2 ? '255,226,180' : '92,60,36', 0.12);
