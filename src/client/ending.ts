@@ -1,20 +1,15 @@
-import { S, type Team, team_1, team_2 } from '../core/index.ts';
+import { S } from '../core/index.ts';
 import { readLook } from '../net/look.ts';
-import type { RoomState } from '../net/state.ts';
-import { byId } from './dom.ts';
-import { LOOK } from './palette.ts';
-import { COLUMNS, StatsTable } from './stats.ts';
+import { teamAt } from '../net/seats.ts';
+import { type RoomState, seatedIn } from '../net/state.ts';
+import { byId, element } from './dom.ts';
+import { inkOn, LOOK } from './palette.ts';
+import { positionOf } from './players.ts';
+import { type Result, ResultCards } from './result-cards.ts';
+import type { Margins, TableScene } from './scene.ts';
+import { bestOf, verdict, winnerOf } from './verdict.ts';
 
 const CUBES = 70;
-
-const winnerOf = (numbers: ArrayLike<number>): Team =>
-  numbers[S.score_team_1] > numbers[S.score_team_2] ? team_1 : team_2;
-
-/** The big word for a player of that team, or for someone who watches. */
-export function verdict(numbers: ArrayLike<number>, team: Team | null): string {
-  if (team === null) return 'Game over';
-  return team === winnerOf(numbers) ? 'Victory' : 'Defeat';
-}
 
 /** Lets cubes fall over the table, many of them in the colour of the winners. */
 export function rainCubes(state: RoomState, numbers: ArrayLike<number>): void {
@@ -48,23 +43,70 @@ interface Actions {
   leave(): void;
 }
 
-/** The screen after a match, with the final table. */
+/** The screen after a match: the players stand on the pitch with what they did. */
 export class Ending {
-  private readonly table = new StatsTable(
-    byId('screen-end'),
-    COLUMNS.filter((name) => name !== 'ping'),
-  );
   private readonly again = byId<HTMLButtonElement>('play-again');
+  private readonly cards: ResultCards;
+  private results: readonly Result[] = [];
+  private onField = false;
 
-  constructor(actions: Actions) {
+  constructor(scene: TableScene, actions: Actions) {
+    this.cards = new ResultCards(scene);
     this.again.addEventListener('click', actions.again);
     byId('end-lobby').addEventListener('click', actions.lobby);
     byId('end-leave').addEventListener('click', actions.leave);
   }
 
-  /** Called once for each match, so whoever leaves afterwards stays in the table. */
+  /** Called once for each match, so whoever leaves afterwards keeps their card. */
   fill(state: RoomState, you: string, numbers: ArrayLike<number>): void {
-    this.table.fill(state, you, numbers, winnerOf(numbers));
+    const { colors } = readLook(JSON.parse(state.look));
+    const winner = winnerOf(numbers);
+    const me = state.members.get(you)!;
+    const players = seatedIn(state);
+    const best = bestOf(players, winner);
+    this.results = players.map((player) => ({
+      place: player.seat,
+      name: player.name,
+      role: positionOf(player.seat, state),
+      color: colors[teamAt(player.seat)],
+      mine: player === me,
+      won: teamAt(player.seat) === winner,
+      best: player === best,
+      goals: player.goals,
+      stats: [
+        ['own goals', String(player.ownGoals)],
+        ['best shot', player.bestShot > 0 ? `${player.bestShot} km/h` : '-'],
+        ['on the ball', `${player.ballTime}%`],
+      ],
+    }));
+    byId('verdict').textContent = verdict(numbers, me.seat < 0 ? null : teamAt(me.seat));
+    [S.score_team_1, S.score_team_2].forEach((word, team) => {
+      const cube = byId(`end-score-${team}`);
+      cube.dataset.block = colors[team];
+      cube.style.color = inkOn(colors[team]);
+      cube.querySelector('span')!.textContent = String(numbers[word]);
+    });
+    // The cards are only a picture.
+    byId('end-players').replaceChildren(
+      ...this.results.map(({ name, role, goals, stats, best }) =>
+        element('li', '', [`${name}, ${role}`, `goals ${goals}`, ...stats.map((stat) => stat.join(' ')), ...(best ? ['best player'] : [])].join(', ')),
+      ),
+    );
+    if (this.onField) this.cards.show(this.results);
+  }
+
+  /** What the menu covers of the pitch: nothing while another one is open over it. */
+  get margins(): Margins {
+    return { top: byId('end-top').offsetHeight, right: 0, bottom: byId('end-bottom').offsetHeight };
+  }
+
+  /** Runs whenever the page draws. */
+  frame(now: number, onField: boolean): void {
+    if (onField !== this.onField) {
+      this.onField = onField;
+      this.cards.show(onField ? this.results : []);
+    }
+    this.cards.frame(now);
   }
 
   /** Who can go on, and how. */

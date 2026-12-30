@@ -6,7 +6,7 @@ import { LookPicker } from './look-picker.ts';
 import { Online } from './online.ts';
 import { type Card, PlayerCards } from './player-cards.ts';
 import { positionOf } from './players.ts';
-import type { TableScene } from './scene.ts';
+import type { Margins, TableScene } from './scene.ts';
 
 const write = (id: string, text: string) => (byId(id).querySelector('span')!.textContent = text);
 
@@ -56,7 +56,7 @@ export class Lobby {
   private answer = '';
   private answerTimer = 0;
 
-  constructor(name: string, private readonly scene: TableScene, private readonly actions: Actions) {
+  constructor(name: string, scene: TableScene, private readonly actions: Actions) {
     this.picker = new LookPicker(byId('room-look'), actions.decorate);
     this.cards = new PlayerCards(scene, byId('places'), (place) => this.choose(place));
     for (const field of this.names) {
@@ -204,17 +204,17 @@ export class Lobby {
     this.cards.show(this.onField ? cards : null, readLook(JSON.parse(state.look)).colors);
   }
 
+  /** What the lobby covers of the pitch: nothing while another menu is open over it. */
+  get margins(): Margins {
+    const height = (id: string) => byId(id).offsetHeight;
+    return { top: height('lobby-top'), right: this.panel.offsetWidth, bottom: height('lobby-bottom') };
+  }
+
   /** Runs whenever the page draws. The field is only shown in a lobby. */
   frame(now: number, onField: boolean): void {
     if (onField !== this.onField) {
       this.onField = onField;
       this.showCards();
-      if (!onField) this.scene.setLobby(null);
-    }
-    if (onField) {
-      // Another menu may be open over the lobby, which then has no size.
-      const height = (id: string) => byId(id).offsetHeight;
-      this.scene.setLobby({ top: height('lobby-top'), right: this.panel.offsetWidth, bottom: height('lobby-bottom') });
     }
     this.cards.frame(now);
   }

@@ -4,7 +4,7 @@ import {
   BALL_R, createInput, createState, FIELD_HALF_X, GOAL_PAUSE_TICKS, I, INPUT_SIZE, RODS, S, SLIDE_INPUT_ONE, SPIN_INPUT_SHIFT,
   START_LAYOUT, TEAM_RODS, type TickInput, toMm, toUnits, TURN,
 } from '../src/core/index.ts';
-import { verdict } from '../src/client/ending.ts';
+import { bestOf, verdict } from '../src/client/verdict.ts';
 import { HandsInput, packStep, unpackStep } from '../src/net/hands.ts';
 import { readLook } from '../src/net/look.ts';
 import { PLACES, seatAt, WHOLE } from '../src/net/seats.ts';
@@ -115,6 +115,13 @@ test('a match that is won tells each player how it ended', () => {
   const numbers = createState(START_LAYOUT);
   numbers[S.score_team_2] = 10;
   expect([verdict(numbers, 0), verdict(numbers, 1), verdict(numbers, null)]).toEqual(['Defeat', 'Victory', 'Game over']);
+});
+
+test('the best player has the most goals after taking off own goals, and has won if that is equal', () => {
+  const player = (seat: number, goals: number, ownGoals = 0) => ({ seat, goals, ownGoals });
+  expect(bestOf([player(0, 5), player(2, 7)], 0)?.seat).toBe(2);
+  expect(bestOf([player(0, 5), player(2, 7, 3)], 0)?.seat).toBe(0);
+  expect(bestOf([player(0, 4), player(3, 4)], 1)?.seat).toBe(3);
 });
 
 describe('a room', () => {
@@ -476,6 +483,40 @@ describe('a room', () => {
     expect(room.state.playing).toBe(true);
     expect(seats()).toEqual({ a: 0, b: 2, c: 1 });
     expect(goals()).toEqual({ a: [0, 0], b: [0, 0], c: [0, 0] });
+  });
+
+  test('sums up the shots and the time with the ball once the match is won', () => {
+    enter('a', 'b', 'c');
+    readyAll('a', 'b', 'c');
+    say('a', 'start');
+    skipCountdown();
+    const { state } = room['world'];
+    const { time, best } = room['touches'];
+    // The goalie, the attacker and the one who plays alone.
+    [[TEAM_RODS[0][0], 100, 9], [TEAM_RODS[0][1], 200, 21.4], [TEAM_RODS[0][3], 300, 30], [TEAM_RODS[1][2], 400, 12]].forEach(
+      ([rod, steps, speed]) => ([time[rod], best[rod]] = [steps, speed]),
+    );
+    const stats = () => ['a', 'c', 'b'].map((id) => room.state.members.get(id)!).map(({ bestShot, ballTime }) => [bestShot, ballTime]);
+    const score = () => {
+      room['forgetTouches']();
+      state[S.goalTimer] = 0;
+      state[S.ballX] = toUnits(FIELD_HALF_X + BALL_R + 2);
+      state[S.ballY] = state[S.ballVX] = state[S.ballVY] = state[S.ballVZ] = 0;
+      state[S.ballZ] = toUnits(BALL_R);
+      room['scorers'].follow(state, 1 << TEAM_RODS[0][3]);
+      room['step'](createInput());
+    };
+    state[S.score_team_1] = 8;
+    room['scorers'].follow(state, 0);
+    score();
+    expect(state[S.score_team_1]).toBe(9);
+    expect(stats()).toEqual([[0, 0], [0, 0], [0, 0]]);
+    score();
+    expect(state[S.score_team_1]).toBe(10);
+    expect(stats()).toEqual([[21, 30], [30, 30], [12, 40]]);
+    state[S.goalTimer] = 0;
+    say('a', 'start');
+    expect(stats()).toEqual([[0, 0], [0, 0], [0, 0]]);
   });
 
   test('passes on the ping of each player, whatever a browser sends', () => {

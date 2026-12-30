@@ -5,7 +5,7 @@ import { freePlace, isSolo, type RoomState } from '../net/state.ts';
 import { ballAfterFoul, isOver, isWon } from '../net/world.ts';
 import { countAt, Countdown } from './countdown.ts';
 import { byId } from './dom.ts';
-import { Ending, rainCubes, verdict } from './ending.ts';
+import { Ending, rainCubes } from './ending.ts';
 import { GpuNotice } from './gpu-notice.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
@@ -22,6 +22,7 @@ import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
 import { loadSettings, readSensitivity, saveSettings } from './settings.ts';
 import { Stats } from './stats.ts';
+import { verdict } from './verdict.ts';
 
 // The stylesheet takes its colours from here.
 for (const name of ['light', 'second', 'dark', 'text'] as const) {
@@ -491,7 +492,7 @@ const lobby: Lobby = new Lobby(settings.name, scene, {
   },
 });
 
-const ending = new Ending({ again: online.begin, lobby: online.end, leave: leaveRoom });
+const ending = new Ending(scene, { again: online.begin, lobby: online.end, leave: leaveRoom });
 
 byId('open-settings').addEventListener('click', () => openMenu('settings'));
 byId('end-match').addEventListener('click', online.end);
@@ -506,9 +507,9 @@ byId('exit').addEventListener('click', () => {
   else openMenu(room ? 'lobby' : 'start');
 });
 
-/** Whether the lobby is on the pitch. Whoever sets their height needs the view from the table instead. */
+/** Whether the players stand on the pitch, before or after a match. To set their height they need the view from the table. */
 const onField = () =>
-  room !== null && !inMatch && !(screen === 'settings' && !byId('panel-view').hidden);
+  room !== null && (!inMatch || (ended && screen !== 'play')) && !(screen === 'settings' && !byId('panel-view').hidden);
 
 function frame(): void {
   const now = performance.now();
@@ -516,17 +517,20 @@ function frame(): void {
   // The others see it in the stats.
   if (meter.shown || inMatch) online.measurePing(now);
   meter.frame(now, online.ping);
-  const shown = inMatch ? online.state : table;
+  followEnd();
+  const field = onField();
+  const shown = inMatch && !(field && ended) ? online.state : table;
   scene.setHeld(watching() ? [] : controls.held(), shown, controls.strength);
   if (inMatch) {
     announceOut(online.settled);
   }
   const score = inMatch ? online.settled : table;
   scene.setScore(score[S.score_team_1], score[S.score_team_2]);
-  lobby.frame(now, onField());
+  scene.setLobby(field ? (inMatch ? ending : lobby).margins : null, inMatch);
+  lobby.frame(now, field && !inMatch);
+  ending.frame(now, field && inMatch);
   scene.render(shown, shown, 0);
   if (room && stats.shown) stats.render(room, online.id!, online.settled);
-  followEnd();
   if (ended) ending.update(room!, online.id!);
   announce(shown[S.goalTimer]);
   if (!playing || gpuNotice.open) for (const part of blocks) part.render();

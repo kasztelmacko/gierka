@@ -110,6 +110,8 @@ const FLIGHT_MS = 1200;
 /** The rows come down one after another, once the cards are gone. */
 const ROWS_AFTER_MS = 250;
 const ROW_AFTER_MS = 70;
+/** From the table back to the pitch, so long that the last row is in its place at first. */
+const BACK_MS = 1400;
 
 const standard = (color: string, roughness = 0.6, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -509,12 +511,14 @@ export class TableScene {
   /** The end of the last goal, 1 or -1, and when it was. */
   private goalEnd = 1;
   private goalAt = -Infinity;
-  /** The menu over the lobby, or null at the table. */
+  /** The menu over the lobby or the end of a match, or null at the table. */
   private lobby: Margins | null = null;
   /** The same on its way there, so that the view does not jump. */
   private margins: Margins | null = null;
   /** When the player went from the lobby to the table. */
   private leftLobby = -Infinity;
+  /** When the camera flew back from the table, after a match. */
+  private leftTable = -Infinity;
   private lastFrame = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -568,25 +572,34 @@ export class TableScene {
 
   /**
    * Shows the empty pitch from the side, between what the menu covers. With null the rows drop in
-   * and the camera flies to the place of the player.
+   * and the camera flies to the place of the player. After a match it flies the same way back.
    */
-  setLobby(margins: Margins | null): void {
-    if (this.lobby && !margins) this.leftLobby = performance.now();
-    else if (!this.lobby) this.margins = margins;
+  setLobby(margins: Margins | null, fly = false): void {
+    const now = performance.now();
+    if (this.lobby && !margins) this.leftLobby = now;
+    else if (!this.lobby && margins) {
+      this.margins = margins;
+      this.leftTable = fly && !calm ? now : -Infinity;
+    }
     this.lobby = margins;
+  }
+
+  /** How long ago the camera left the lobby, in ms. On the way back this runs backwards. */
+  private sinceLobby(now: number): number {
+    return this.lobby ? BACK_MS - (now - this.leftTable) : now - this.leftLobby;
   }
 
   /** Moves the camera in the lobby and out of it, and the rows into their places. */
   private follow(now: number): void {
     const passed = now - this.lastFrame;
     this.lastFrame = now;
-    const since = now - this.leftLobby;
+    const since = this.sinceLobby(now);
     const flying = !this.lobby && this.margins !== null;
     // Lights what stands upright, and leaves the ground as it is.
     this.front.visible = this.lobby !== null || flying || THEMES[this.arena] !== undefined;
     this.rods.forEach(({ root, label }, i) => {
       const falling = since - ROWS_AFTER_MS - i * ROW_AFTER_MS;
-      root.visible = !this.lobby && (calm || falling > 0);
+      root.visible = falling > 0 || (calm && !this.lobby);
       root.position.y = ROD_HEIGHT + fall(falling);
       if (this.lobby || flying) label.visible = false;
     });
@@ -929,7 +942,7 @@ export class TableScene {
   /** Moves the camera from the player's place to the lobby, or part of the way during the flight. */
   private viewLobby({ top, right, bottom }: Margins, w: number, h: number): void {
     const { camera } = this;
-    const flown = this.lobby ? 0 : Math.min(1, (performance.now() - this.leftLobby) / FLIGHT_MS);
+    const flown = Math.min(1, Math.max(0, this.sinceLobby(performance.now()) / FLIGHT_MS));
     const t = flown * flown * (3 - 2 * flown);
     const seat = { position: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, x: camera.view!.offsetX };
     // At least a part of the screen is left for the pitch, however small the window is.

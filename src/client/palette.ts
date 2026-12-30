@@ -82,6 +82,10 @@ export function contrast(one: string, other: string): number {
   return Math.hypot(...perceived(one).map((v, i) => v - to[i]));
 }
 
+/** The colour for text on something of that colour: the dark one or white. */
+export const inkOn = (hex: string): string =>
+  contrast(hex, COLORS.teal.hex) > contrast(hex, '#ffffff') ? COLORS.teal.hex : '#ffffff';
+
 /** The main colours of the table and the menu. */
 const light = COLORS.vanilla.hex;
 const second = COLORS.amber.hex;
@@ -117,6 +121,8 @@ export const LOOK = {
   bumper: dark,
   scoreUnused: mix(light, dark, 0.6),
   notHeld: mix(dark, light, 0.55),
+  /** The card of the best player. */
+  best: '#bbe7f0',
 };
 
 /**

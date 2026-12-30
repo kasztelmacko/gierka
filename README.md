@@ -173,7 +173,10 @@ one. After the foul the rows go back to the middle, and after the countdown the 
 the other team. An own goal always counts. The rule is off by default and is in `src/server/spins.ts`.
 
 The first team with ten goals wins. Its players see "Victory" and the others "Defeat", and then the
-final table. From there the host starts another match with the same teams or takes everyone to the lobby.
+players stand on the pitch as cards again (`src/client/result-cards.ts`), the winners higher. Each card has
+a cube for every goal, the own goals, the fastest shot and the share of the time with the ball, which
+`src/server/touches.ts` counts. The best player, with the most goals after taking off own goals, has an
+ice blue card. From there the host starts another match with the same teams or takes everyone to the lobby.
 
 A match starts with a countdown and a toss. It goes on while a player has the settings open, and waits while one is
 missing. A broken connection repairs itself, and loading the page again leads back into the match.

@@ -437,12 +437,13 @@ button:disabled {
   font-size: 1.8em;
 }
 
-/* The lobby is on the pitch, with nothing in between. */
-#menu:has(#screen-lobby:not([hidden])) .veil {
+/* The lobby and the end of a match are on the pitch, with nothing in between. */
+#menu:has(:is(#screen-lobby, #screen-end):not([hidden])) .veil {
   display: none;
 }
 
-#screen-lobby {
+#screen-lobby,
+#screen-end {
   overflow: hidden;
 }
 
@@ -452,7 +453,8 @@ button:disabled {
   width: auto;
 }
 
-#lobby-blocks {
+#lobby-blocks,
+#end-blocks {
   --past: 0px;
 }
 
@@ -470,8 +472,7 @@ button:disabled {
   pointer-events: none;
 }
 
-#lobby-top,
-#lobby-bottom {
+:is(#lobby-top, #lobby-bottom, #end-top, #end-bottom) {
   position: absolute;
   inset: 0 0 auto;
   padding: 18px 24px;
@@ -479,8 +480,7 @@ button:disabled {
   pointer-events: none;
 }
 
-#lobby-top > *,
-#lobby-bottom > * {
+:is(#lobby-top, #lobby-bottom, #end-top, #end-bottom) > * {
   pointer-events: auto;
 }
 
@@ -531,18 +531,20 @@ button:disabled {
   visibility: hidden;
 }
 
-#lobby-bottom {
+#lobby-bottom,
+#end-bottom {
   inset: auto 0 0;
   padding-bottom: 26px;
   text-align: center;
 }
 
-#lobby-status {
+#lobby-status,
+#end-status {
   margin: 0;
   font-size: 1.1em;
 }
 
-#lobby-bottom .actions {
+:is(#lobby-bottom, #end-bottom) .actions {
   flex-wrap: wrap;
   gap: calc(var(--block) * 0.35);
   align-items: center;
@@ -551,7 +553,7 @@ button:disabled {
   pointer-events: none;
 }
 
-#lobby-bottom .actions > * {
+:is(#lobby-bottom, #end-bottom) .actions > * {
   height: var(--block);
   font-size: 1em;
   pointer-events: auto;
@@ -575,13 +577,62 @@ button:disabled {
   color: inherit;
 }
 
-#lobby-bottom #start-game {
+#lobby-bottom #start-game,
+#end-bottom #play-again {
   width: calc(var(--block) * 5.6);
   height: calc(var(--block) * 1.25);
   font-size: 1.3em;
 }
 
-#start-game:disabled span {
+#end-top {
+  display: grid;
+  gap: calc(var(--block) * 0.22);
+  justify-items: center;
+}
+
+#end-leave {
+  position: absolute;
+  top: 18px;
+  left: 24px;
+  width: calc(var(--block) * 3.7);
+}
+
+#verdict {
+  margin: 0;
+  padding: 0.1em 0.5em 0.16em;
+  border-radius: 8px;
+  background: var(--main-dark);
+  font-size: 2.3em;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.end-score {
+  display: flex;
+  align-items: center;
+}
+
+.end-score b {
+  width: calc(var(--block) * 2);
+  height: calc(var(--block) * 1.3);
+  font-size: 2.6em;
+  font-weight: 400;
+}
+
+/* Only for screen readers. Everyone else sees the cards. */
+#end-players {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#end-bottom #end-lobby {
+  width: calc(var(--block) * 4.2);
+}
+
+:is(#start-game, #play-again):disabled span {
   opacity: 0.45;
 }
 
@@ -782,8 +833,7 @@ button[aria-disabled='true'] {
   pointer-events: none;
 }
 
-#stats .board,
-#screen-end .board {
+#stats .board {
   width: min(var(--block) * 22.5, 100vw - 48px);
 }
 
@@ -836,32 +886,6 @@ button[aria-disabled='true'] {
 .stats-table [role='columnheader'].player {
   font-size: 1em;
   text-align: left;
-}
-
-#screen-end .actions {
-  flex-wrap: wrap;
-  align-items: center;
-  margin-top: calc(var(--block) * 0.8);
-}
-
-#screen-end .actions button:not(.fill) {
-  width: calc(var(--block) * 4.6);
-}
-
-#end-leave {
-  margin-left: auto;
-}
-
-#end-status {
-  flex: 1;
-  margin: 0;
-}
-
-/* Below the buttons of the host. */
-#play-again:not([hidden]) ~ #end-status {
-  flex: 0 0 100%;
-  order: 1;
-  min-height: 1.2em;
 }
 
 /* Falls when a match is won. */

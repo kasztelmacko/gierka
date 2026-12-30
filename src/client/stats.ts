@@ -1,4 +1,4 @@
-import { S, type Team, team_1 } from '../core/index.ts';
+import { S } from '../core/index.ts';
 import { readLook } from '../net/look.ts';
 import { PLACES, teamAt } from '../net/seats.ts';
 import { type RoomState, seatedIn } from '../net/state.ts';
@@ -6,7 +6,7 @@ import { byId } from './dom.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { nameOf, positionOf } from './players.ts';
 
-export const COLUMNS = ['player', 'role', 'goals', 'own goals', 'ping'] as const;
+const COLUMNS = ['player', 'role', 'goals', 'own goals', 'ping'] as const;
 type Column = (typeof COLUMNS)[number];
 
 interface Line {
@@ -24,15 +24,15 @@ function add(host: HTMLElement, tag: string, block: string | null, role?: string
 }
 
 /** The score and what each player did, on the blocks of a board. */
-export class StatsTable {
+class StatsTable {
   private readonly score: HTMLElement;
   private readonly lines: Line[];
 
-  constructor(board: HTMLElement, private readonly columns: readonly Column[]) {
+  constructor(board: HTMLElement) {
     this.score = board.querySelector<HTMLElement>('.stats-score')!;
     const table = board.querySelector<HTMLElement>('.stats-table')!;
     const head = add(table, 'div', null, 'row');
-    for (const name of columns) {
+    for (const name of COLUMNS) {
       const title = add(head, 'span', null, 'columnheader');
       title.className = name.replace(' ', '-');
       title.textContent = name;
@@ -41,7 +41,7 @@ export class StatsTable {
       const row = add(table, 'div', null, 'row');
       const team = add(row, 'b', 'dark');
       const cells = Object.fromEntries(
-        columns.map((name) => {
+        COLUMNS.map((name) => {
           add(row, 'i', 'stick');
           const cell = add(row, 'div', 'dark', name === 'player' ? 'rowheader' : 'cell');
           cell.className = name.replace(' ', '-');
@@ -52,15 +52,14 @@ export class StatsTable {
     });
   }
 
-  /** Shows the match as this player sees it, with the players of one team first. */
-  fill(state: RoomState, you: string, numbers: ArrayLike<number>, first: Team = team_1): void {
+  /** Shows the match as this player sees it. */
+  fill(state: RoomState, you: string, numbers: ArrayLike<number>): void {
     this.score.textContent = `${numbers[S.score_team_1]} : ${numbers[S.score_team_2]}`;
     const { colors } = readLook(JSON.parse(state.look));
     const players = seatedIn(state);
     const most = Math.max(1, ...players.map(({ goals }) => goals));
     const me = state.members.get(you);
-    this.lines.forEach(({ row, team, cells }, line) => {
-      const place = first === team_1 ? line : (line + 2) % 4;
+    this.lines.forEach(({ row, team, cells }, place) => {
       const player = players.find(({ seat }) => seat === place);
       row.hidden = !player;
       if (!player) return;
@@ -73,7 +72,7 @@ export class StatsTable {
         'own goals': String(player.ownGoals),
         ping: player.here && player.ping > 0 ? `${player.ping} ms` : '-',
       };
-      for (const name of this.columns) cells[name]!.textContent = texts[name];
+      for (const name of COLUMNS) cells[name]!.textContent = texts[name];
       cells.player!.dataset.block = player === me ? 'light' : 'dark';
       cells.goals!.dataset.block = player.goals === most ? 'second' : 'dark';
     });
@@ -83,7 +82,7 @@ export class StatsTable {
 /** The table for as long as Tab is held in a match. */
 export class Stats {
   private readonly host = byId('stats');
-  private readonly table = new StatsTable(this.host, COLUMNS);
+  private readonly table = new StatsTable(this.host);
   private readonly blocks = new MenuBlocks(byId<HTMLCanvasElement>('stats-blocks'));
 
   get shown(): boolean {

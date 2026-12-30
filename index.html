@@ -63,15 +63,24 @@
       </main>
 
       <main id="screen-end" hidden>
-        <div class="board">
+        <div class="board field-menu">
           <canvas id="end-blocks"></canvas>
-          <div class="stats-score" data-block="light" aria-label="Final score"></div>
-          <div class="stats-table" role="table" aria-label="Players"></div>
-          <div class="actions">
-            <button type="button" class="fill" id="play-again" data-block="second"><span>play again</span></button>
-            <button type="button" id="end-lobby" data-block="dark"><span>lobby</span></button>
-            <p id="end-status" role="status"></p>
+          <div id="end-top">
             <button type="button" id="end-leave" data-block="leave"><span>leave game</span></button>
+            <h1 id="verdict"></h1>
+            <div class="end-score" role="group" aria-label="Final score">
+              <b id="end-score-0" data-block="dark"><span></span></b>
+              <i data-block="stick"></i>
+              <b id="end-score-1" data-block="dark"><span></span></b>
+            </div>
+            <ul id="end-players" aria-label="Players"></ul>
+          </div>
+          <div id="end-bottom">
+            <p class="note" id="end-status" role="status"></p>
+            <div class="actions">
+              <button type="button" id="play-again" data-block="second"><span>play again</span></button>
+              <button type="button" id="end-lobby" data-block="dark"><span>back to lobby</span></button>
+            </div>
           </div>
         </div>
       </main>

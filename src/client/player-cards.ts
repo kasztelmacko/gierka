@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PLACES, teamAt } from '../net/seats.ts';
+import { box, cardShapes, facing, flat, LEAN, picture, portrait, remove, solid, SPOTS, WIDTH, write } from './card-parts.ts';
 import { calm, fall } from './motion.ts';
-import { contrast, LOOK, mix } from './palette.ts';
+import { inkOn, LOOK, mix } from './palette.ts';
 import { POSITIONS } from './players.ts';
-import { LOBBY_EYE, type TableScene, trimOf } from './scene.ts';
+import type { TableScene } from './scene.ts';
 
 // The players in the lobby as cards that stand on the pitch, and the marks of the free places.
 // Every place has a real button over it, so that it can be clicked and reached with the keyboard.
@@ -22,84 +22,16 @@ export interface Card {
   readonly mine: boolean;
 }
 
-/** Where the places are on the pitch, in mm. No card hides another one. */
-const SPOTS = [[-440, -80], [-200, 130], [450, -70], [135, 120]];
-
-const WIDTH = 158;
 const HEIGHT = 226;
 /** Height of the block that the card stands on. */
 const BASE = 28;
 const NAME_HEIGHT = 54;
 /** Everything on a card is drawn this much larger. */
 const SIZE = 1.12;
-/** Leans back, towards the camera above. */
-const LEAN = -0.12;
 const MARK_WIDTH = 200;
 const MARK_DEPTH = 150;
 const LEAVE_MS = 260;
-/** Pixels of a picture for each mm. */
-const DETAIL = 4;
-
-/** The outline of a card: a shield with shoulders and a raised middle. */
-function shield(inset: number): THREE.Shape {
-  const x = WIDTH / 2 - inset;
-  const top = HEIGHT - inset;
-  return new THREE.Shape(
-    [
-      [-x + 8, inset], [x - 8, inset], [x, inset + 8], [x, top - 34], [x - 10, top - 20], [38, top - 10], [28, top],
-      [-28, top], [-38, top - 10], [-x + 10, top - 20], [-x, top - 34], [-x, inset + 8],
-    ].map(([px, py]) => new THREE.Vector2(px, py)),
-  );
-}
-
-const bodyShape = new THREE.ExtrudeGeometry(shield(3), { depth: 12, bevelThickness: 3, bevelSize: 3, bevelSegments: 4 })
-  .translate(0, 0, -15);
-const faceShape = new THREE.ShapeGeometry(shield(8));
-const uv = faceShape.getAttribute('uv') as THREE.BufferAttribute;
-for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / WIDTH + 0.5, uv.getY(i) / HEIGHT);
-/** Every card has these. The rest is its own. */
-const shared: ReadonlySet<THREE.BufferGeometry> = new Set([bodyShape, faceShape]);
-
-/** A picture that is drawn in mm from its top left corner. */
-function picture(width: number, height: number, draw: (g: CanvasRenderingContext2D) => void): THREE.Texture {
-  const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [width * DETAIL, height * DETAIL];
-  const g = canvas.getContext('2d')!;
-  g.scale(DETAIL, DETAIL);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  draw(g);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
-
-/** Text around this point, smaller if it would be wider than the limit. */
-function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, limit: number, color: string): void {
-  const font = (px: number) => (g.font = `${px}px "Jersey 25", system-ui, sans-serif`);
-  font(size);
-  const { width } = g.measureText(text);
-  if (width > limit) font((size * limit) / width);
-  g.fillStyle = color;
-  g.fillText(text, x, y);
-}
-
-/** The text on something flat, in the colours of the picture whatever the light. */
-const flat = (width: number, height: number, draw: (g: CanvasRenderingContext2D) => void) =>
-  new THREE.Mesh(
-    new THREE.PlaneGeometry(width, height),
-    new THREE.MeshBasicMaterial({ map: picture(width, height, draw), transparent: true }),
-  );
-
-function solid(geometry: THREE.BufferGeometry, color: string, roughness = 0.5): THREE.Mesh {
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness }));
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-
-const box = (width: number, height: number, depth: number, radius: number, color: string, roughness?: number) =>
-  solid(new RoundedBoxGeometry(width, height, depth, 4, radius), color, roughness);
+const { body: bodyShape, face: faceShape } = cardShapes(HEIGHT);
 
 /** What is behind the portrait. */
 function drawFace(g: CanvasRenderingContext2D, color: string, { mine, host }: Card): void {
@@ -126,18 +58,7 @@ function drawFace(g: CanvasRenderingContext2D, color: string, { mine, host }: Ca
   }
   if (!host) return;
   const behind = mine ? mix(color, LOOK.text, 0.4) : top;
-  write(g, 'host', WIDTH / 2, 20, 20, 60, contrast(behind, LOOK.dark) > contrast(behind, LOOK.text) ? LOOK.dark : LOOK.text);
-}
-
-/** The head and the shirt of a figure on the table. */
-function portrait(color: string): THREE.Group {
-  const bust = new THREE.Group();
-  const belt = box(77.5, 9, 35.5, 3, trimOf(color));
-  belt.position.y = 14;
-  const head = solid(new THREE.SphereGeometry(25, 32, 24), color, 0.38);
-  head.position.y = 62;
-  bust.add(box(76, 78, 34, 13, color, 0.38), belt, head);
-  return bust;
+  write(g, 'host', WIDTH / 2, 20, 20, 60, inkOn(behind));
 }
 
 function build(card: Card, teamColor: string, turned: number): THREE.Group {
@@ -185,19 +106,6 @@ function build(card: Card, teamColor: string, turned: number): THREE.Group {
   root.scale.setScalar(SIZE);
   return root;
 }
-
-function remove(root: THREE.Object3D): void {
-  root.traverse((part) => {
-    if (!(part instanceof THREE.Mesh)) return;
-    if (!shared.has(part.geometry)) part.geometry.dispose();
-    part.material.map?.dispose();
-    part.material.dispose();
-  });
-  root.removeFromParent();
-}
-
-/** Turned towards the camera, but not all the way. */
-const facing = ([x, z]: number[]) => Math.atan2(LOBBY_EYE.x - x, LOBBY_EYE.z - z) * 0.75;
 
 interface Standing {
   readonly root: THREE.Group;

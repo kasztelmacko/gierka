@@ -8,6 +8,7 @@ import { isOver, isWon, NET_RATE, STEPS, World } from '../net/world.ts';
 import { Hearing } from './hearing.ts';
 import { Scorers } from './scorers.ts';
 import { Spins } from './spins.ts';
+import { Touches } from './touches.ts';
 
 /** Four play, the others watch. */
 const MAX_VISITORS = 8;
@@ -40,6 +41,7 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
   private world = new World();
   private scorers = new Scorers();
   private spins = new Spins();
+  private touches = new Touches();
   private spinFoul = false;
   private readonly steps = Array.from({ length: STEPS }, createInput);
   private readonly hearing = new Map<string, Hearing>();
@@ -280,21 +282,35 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     const thrown = this.world.step(input);
     const touched = touchedRows & this.playedRows;
     this.spins.follow(state, touched);
+    this.touches.follow(state, touched);
     const goal = this.scorers.follow(state, touched);
     if (goal && !goal.own && this.spinFoul && this.spins.spun(goal.rod)) this.world.callFoul(RODS[goal.rod].team);
     else if (goal) {
       const player = this.members.find(({ seat }) => plays(seat, this.sizes, goal.rod));
       if (player) player[goal.own ? 'ownGoals' : 'goals']++;
+      if (isWon(state)) this.sumUp();
     }
     if (!thrown) return;
     this.world.seed = randomSeed();
     this.forgetTouches();
   }
 
+  /** Tells every player what their rows did in the match. */
+  private sumUp(): void {
+    const { time, best } = this.touches;
+    const all = time.reduce((sum, steps) => sum + steps, 0);
+    for (const member of seatedIn(this.state)) {
+      const own = RODS.map((_, rod) => rod).filter((rod) => plays(member.seat, this.sizes, rod));
+      member.bestShot = Math.round(Math.max(...own.map((rod) => best[rod])));
+      member.ballTime = Math.round((100 * own.reduce((sum, rod) => sum + time[rod], 0)) / Math.max(all, 1));
+    }
+  }
+
   /** There is a new ball, which nobody has touched. */
   private forgetTouches(): void {
     this.scorers.forget();
     this.spins.forget();
+    this.touches.forget();
   }
 
   /** A new match from 0:0. */
@@ -305,7 +321,8 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     this.spinFoul = spinFoul;
     this.scorers = new Scorers();
     this.spins = new Spins();
-    for (const member of this.members) member.goals = member.ownGoals = 0;
+    this.touches = new Touches();
+    for (const member of this.members) member.goals = member.ownGoals = member.bestShot = member.ballTime = 0;
     this.world.seed = randomSeed();
     // The toss gives nobody an advantage, and the countdown before it lets everyone get to the table.
     this.world.open();
