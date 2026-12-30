@@ -1,0 +1,121 @@
+#countdown {
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  /* The words are longer than the numbers. */
+  font-size: min(34vh, 22vw);
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.09em var(--main-dark);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--main-dark);
+  border: 1px solid color-mix(in srgb, var(--main-light) 22%, transparent);
+  font-size: 20px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+#toast.show {
+  opacity: 1;
+}
+
+#meter {
+  position: fixed;
+  left: 10px;
+  bottom: 10px;
+  /* Above the menu. */
+  z-index: 1;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--main-dark);
+  font-size: 20px;
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* Over the match, which goes on. */
+#stats {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--main-dark) 50%, transparent);
+  font-size: calc(var(--block) * 0.42);
+  pointer-events: none;
+}
+
+#stats .board {
+  width: min(var(--block) * 22.5, 100vw - 48px);
+}
+
+.stats-score {
+  width: calc(var(--block) * 4);
+  height: calc(var(--block) * 1.75);
+  margin: 0 auto calc(var(--block) * 0.9);
+  font-size: 3em;
+}
+
+.stats-table [role='row'] {
+  display: flex;
+  align-items: center;
+  margin-bottom: calc(var(--block) * 0.5);
+}
+
+.stats-table [role='row']:first-child {
+  gap: calc(var(--block) * 0.24);
+  margin-bottom: calc(var(--block) * 0.2);
+  text-align: center;
+}
+
+.stats-table b[data-block] {
+  width: var(--block);
+}
+
+.stats-table .player {
+  flex: 1;
+  font-size: 1.3em;
+}
+
+.stats-table .role {
+  flex: none;
+  width: calc(var(--block) * 4.5);
+}
+
+.stats-table :is(.goals, .own-goals, .ping) {
+  flex: none;
+  width: calc(var(--block) * 2.8);
+}
+
+.stats-table :is(.goals, .own-goals)[data-block] {
+  font-size: 1.4em;
+}
+
+.stats-table [role='columnheader'].player {
+  font-size: 1em;
+  text-align: left;
+}
+
+/* Falls when a match is won. */
+.cube {
+  position: fixed;
+  top: -6vh;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 3px;
+  background: var(--color);
+  box-shadow: 0 calc(var(--size) * 0.35) 0 color-mix(in srgb, var(--color) 60%, var(--main-dark));
+  pointer-events: none;
+}

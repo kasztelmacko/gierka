@@ -9,18 +9,15 @@ import { Ending, rainCubes } from './field/ending.ts';
 import { GpuNotice } from './ui/gpu-notice.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
-import { KeyPicker } from './settings/key-picker.ts';
 import { actionOf } from './settings/keybinds.ts';
 import { Lobby } from './field/lobby.ts';
 import { MenuBlocks } from './ui/menu-blocks.ts';
 import { Meter } from './hud/meter.ts';
 import { Online } from './online.ts';
-import { readHeight, SHORTEST, TALLEST } from './settings/player-height.ts';
-import { PresetPicker } from './settings/preset-picker.ts';
-import { RowColorPicker } from './settings/row-colors.ts';
+import { SettingsScreen } from './settings/settings-screen.ts';
 import { TableScene } from './table/scene.ts';
 import { LOOK } from '../net/palette.ts';
-import { loadSettings, readSensitivity, saveSettings } from './settings/settings.ts';
+import { loadSettings, saveSettings } from './settings/settings.ts';
 import { Stats } from './hud/stats.ts';
 import { verdict } from './field/verdict.ts';
 
@@ -36,6 +33,7 @@ const canvas = byId<HTMLCanvasElement>('table');
 const scene = new TableScene(canvas);
 const queue = new InputQueue();
 const controls = new RodControls();
+const settingsScreen = new SettingsScreen(settings, controls, scene);
 /** The table behind the menus. Nothing moves on it. */
 const table = createState(START_LAYOUT);
 // The ball lies on its spot.
@@ -80,117 +78,11 @@ let playing = false;
 let releasedAt = -Infinity;
 const SAME_PRESS_MS = 100;
 
-const sensitivitySlider = byId<HTMLInputElement>('sensitivity');
-
-function refreshSensitivity(): void {
-  sensitivitySlider.value = String(settings.mouseSensitivity);
-  const knob = byId('sensitivity-value');
-  knob.textContent = settings.mouseSensitivity.toFixed(2);
-  knob.style.setProperty('--at', String(settings.mouseSensitivity));
-}
-
-const heightSlider = byId<HTMLInputElement>('height');
-heightSlider.min = String(SHORTEST);
-heightSlider.max = String(TALLEST);
-
-function refreshHeight(): void {
-  const { playerHeight } = settings;
-  heightSlider.value = String(playerHeight);
-  const knob = byId('height-value');
-  knob.textContent = String(playerHeight);
-  knob.style.setProperty('--at', String((playerHeight - SHORTEST) / (TALLEST - SHORTEST)));
-  scene.setPlayerHeight(playerHeight);
-}
-
-const rowColorPicker = new RowColorPicker(byId('row-colors'), (colors) => {
-  settings.rowColors = colors;
-  saveSettings(settings);
-  refreshRowColors();
-});
-
-function refreshRowColors(): void {
-  rowColorPicker.show(settings.rowColors);
-  scene.setRowColors(settings.rowColors);
-  // The rows have the same colours in the menu as on the table.
-  for (const part of document.querySelectorAll<HTMLElement>('[data-hand]')) {
-    part.dataset.block = settings.rowColors[part.dataset.hand === 'primary' ? 0 : 1];
-  }
-}
-
-const keyPicker = new KeyPicker((keys) => {
-  settings.keys = keys;
-  saveSettings(settings);
-  refreshKeys();
-}, refreshNote);
-keyPicker.list(byId('panel-rows'), 'rows');
-keyPicker.list(byId('panel-other'), 'other');
-byId('panel-other').append(keyPicker.resetButton());
-
-function refreshKeys(): void {
-  keyPicker.show(settings.keys);
-  controls.setKeys(settings.keys);
-}
-
-const presetPicker = new PresetPicker(byId('panel-presets'), keyPicker, (presets) => {
-  settings.presets = presets;
-  saveSettings(settings);
-  refreshPresets();
-});
-
-function refreshPresets(): void {
-  presetPicker.show(settings.presets);
-  controls.setPresets(settings.presets);
-}
-
-/** The other tabs in the same list close. */
-function openTab(tab: HTMLButtonElement): void {
-  for (const other of tabsBeside(tab)) {
-    const open = other === tab;
-    other.setAttribute('aria-selected', String(open));
-    other.tabIndex = open ? 0 : -1;
-    byId(other.getAttribute('aria-controls')!).hidden = !open;
-  }
-  keyPicker.stop();
-  refreshNote();
-}
-
-const tabsBeside = (tab: HTMLButtonElement) => [
-  ...tab.closest('[role=tablist]')!.querySelectorAll<HTMLButtonElement>('[role=tab]'),
-];
-
-for (const tab of document.querySelectorAll<HTMLButtonElement>('[role=tab]')) {
-  tab.addEventListener('click', () => openTab(tab));
-  tab.addEventListener('keydown', (event) => {
-    const by = event.code === 'ArrowRight' ? 1 : event.code === 'ArrowLeft' ? -1 : 0;
-    if (by === 0) return;
-    const tabs = tabsBeside(tab);
-    const next = tabs[(tabs.indexOf(tab) + by + tabs.length) % tabs.length];
-    openTab(next);
-    next.focus();
-  });
-}
-
 /** The look of the room, or that of the next one this player opens. */
 const currentLook = (): TableLook => (room ? readLook(JSON.parse(room.look)) : settings);
 
-sensitivitySlider.addEventListener('input', () => {
-  settings.mouseSensitivity = readSensitivity(sensitivitySlider.valueAsNumber);
-  saveSettings(settings);
-  refreshSensitivity();
-});
-
-heightSlider.addEventListener('input', () => {
-  settings.playerHeight = readHeight(heightSlider.valueAsNumber);
-  saveSettings(settings);
-  refreshHeight();
-});
-
 function refresh(): void {
-  refreshSensitivity();
-  refreshHeight();
-  refreshKeys();
-  refreshRowColors();
-  refreshPresets();
+  settingsScreen.refresh();
   const look = currentLook();
   scene.setArena(look.arena);
   scene.setTeamColors(look.colors);
@@ -201,19 +93,12 @@ function refresh(): void {
   refreshExits();
 }
 
-/** The buttons under the settings, which depend on where the player came from. */
+/** The buttons under the settings and the line below them, which depend on where the player came from. */
 function refreshExits(): void {
   byId('take-place').hidden = !(watching() && room?.waiting);
   byId('end-match').hidden = !(inMatch && room?.host === online.id);
   byId('exit').querySelector('span')!.textContent = inMatch ? 'leave game' : room ? 'lobby' : 'start menu';
-  refreshNote();
-}
-
-/** The line at the bottom of the settings: what a click or a key does now. */
-function refreshNote(): void {
-  const back = { start: 'the start menu', lobby: 'the lobby', play: 'the game', end: 'the final table' }[behind];
-  const hint = byId('panel-keys').hidden ? '' : 'Click a light key to change it. ';
-  byId('esc-note').textContent = keyPicker.note ?? `${hint}Esc goes back to ${back}.`;
+  settingsScreen.leadTo({ start: 'the start menu', lobby: 'the lobby', play: 'the game', end: 'the final table' }[behind]);
 }
 
 let toastTimer = 0;
@@ -257,7 +142,7 @@ function tryCapture(): void {
 function show(next: Screen): void {
   if (next === 'settings' && screen !== 'settings') behind = screen;
   screen = next;
-  keyPicker.stop();
+  settingsScreen.stop();
   byId('menu').hidden = next === 'play';
   for (const name of ['start', 'lobby', 'settings', 'end'] as const) byId(`screen-${name}`).hidden = name !== next;
   refresh();
@@ -319,7 +204,7 @@ for (const type of ['mousedown', 'mouseup'] as const) {
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 
 document.addEventListener('keydown', (event) => {
-  if (keyPicker.take(event)) return;
+  if (settingsScreen.take(event)) return;
   if (event.code === 'Escape') {
     event.preventDefault();
     if (event.repeat) return;
@@ -509,7 +394,7 @@ byId('exit').addEventListener('click', () => {
 
 /** Whether the players stand on the pitch, before or after a match. To set their height they need the view from the table. */
 function onField(): boolean {
-  const settingHeight = screen === 'settings' && !byId('panel-view').hidden;
+  const settingHeight = screen === 'settings' && settingsScreen.settingHeight;
   const between = !inMatch || (ended && screen !== 'play');
   return room !== null && between && !settingHeight;
 }

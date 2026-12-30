@@ -1,0 +1,321 @@
+#menu,
+.veil,
+main {
+  position: absolute;
+  inset: 0;
+}
+
+.veil {
+  background: color-mix(in srgb, var(--main-dark) 76%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+main {
+  display: grid;
+  place-items: center;
+  overflow: hidden auto;
+  font-size: calc(var(--block) * 0.42);
+}
+
+/* Reaches past the blocks, whose lower sides and frames stand out. */
+canvas[id$='-blocks'] {
+  --past: 20px;
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--past) * -1);
+  width: calc(100% + var(--past) * 2);
+  height: calc(100% + var(--past) * 2);
+  pointer-events: none;
+}
+
+/* Every element with a block is only text and layout. menu-blocks.ts draws the block behind it. */
+[data-block] {
+  display: grid;
+  place-items: center;
+  height: var(--block);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--main-text);
+}
+
+[data-block='light'],
+[data-block='second'],
+[data-block][aria-selected='true'],
+[data-block]:has(:checked) {
+  color: var(--main-dark);
+}
+
+i[data-block] {
+  flex: none;
+  width: calc(var(--block) * 0.24);
+  height: calc(var(--block) * 0.16);
+}
+
+button,
+label {
+  cursor: pointer;
+}
+
+:focus-visible,
+label:has(:focus-visible),
+.track:has(:focus-visible) output {
+  outline: 2px solid var(--main-text);
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+
+.board {
+  position: relative;
+  z-index: 0;
+  width: var(--sheet);
+  margin: 0 auto;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+}
+
+.tabs button {
+  flex: 1;
+}
+
+h2 {
+  margin: calc(var(--block) * 0.5) 0 calc(var(--block) * 0.2);
+  font-size: 1em;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  margin-bottom: calc(var(--block) * 0.32);
+}
+
+.row > span {
+  flex: 1;
+}
+
+b[data-block] {
+  flex: none;
+  width: calc(var(--block) * 1.8);
+  font-size: 1.3em;
+}
+
+p {
+  margin: calc(var(--block) * 0.4) 0 0;
+}
+
+.balls {
+  display: flex;
+  gap: calc(var(--block) * 0.3);
+}
+
+.balls label {
+  position: relative;
+  width: calc(var(--block) * 2.3);
+  align-content: center;
+  gap: calc(var(--block) * 0.16);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+em[data-block] {
+  width: var(--block);
+  height: var(--block);
+}
+
+.arenas,
+.choices {
+  display: flex;
+  gap: calc(var(--block) * 0.3);
+}
+
+.arenas label,
+.choices label {
+  position: relative;
+  flex: 1;
+  height: var(--block);
+}
+
+.balls input,
+.arenas input,
+.choices input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.fill {
+  flex: 1;
+  min-width: 0;
+}
+
+.mark {
+  flex: none;
+  width: calc(var(--block) * 2.2);
+}
+
+.field input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+  font-size: 1.3em;
+  text-align: center;
+  color: inherit;
+}
+
+.field input::placeholder {
+  color: color-mix(in srgb, var(--main-dark) 55%, transparent);
+}
+
+.link {
+  flex: 1;
+  user-select: text;
+}
+
+.start {
+  display: grid;
+  gap: calc(var(--block) * 0.6);
+  width: calc(var(--block) * 7.9);
+}
+
+.start h2 {
+  margin: 0 0 calc(var(--block) * -0.4);
+}
+
+.start p {
+  min-height: 1.2em;
+  margin: 0;
+  text-align: center;
+}
+
+.start button {
+  height: calc(var(--block) * 1.25);
+  font-size: 1.2em;
+}
+
+#create-game {
+  height: calc(var(--block) * 1.75);
+  font-size: 1.8em;
+}
+
+button[aria-disabled='true'] {
+  pointer-events: none;
+}
+
+.swatches {
+  display: flex;
+  gap: calc(var(--block) * 0.4);
+  margin-left: calc(var(--block) * 0.3);
+}
+
+/* Beside the name of the hand. */
+.choices {
+  flex: 1;
+  margin-left: calc(var(--block) * 0.3);
+}
+
+.swatches input {
+  appearance: none;
+  width: calc(var(--block) * 0.82);
+  height: calc(var(--block) * 0.82);
+  cursor: pointer;
+}
+
+.swatches input:disabled {
+  cursor: not-allowed;
+}
+
+.ball {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--block) * 0.45);
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* The three shades of a colour are in one column. */
+.shades {
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  gap: calc(var(--block) * 0.24);
+}
+
+/* The colours of the two teams, side by side. */
+.sides {
+  display: flex;
+  justify-content: space-between;
+}
+
+.shades input {
+  width: calc(var(--block) * 0.62);
+  height: calc(var(--block) * 0.62);
+}
+
+.ball .swatches {
+  margin-left: 0;
+}
+
+.actions {
+  display: flex;
+  gap: calc(var(--block) * 0.5);
+  margin-top: calc(var(--block) * 0.7);
+}
+
+.actions button {
+  height: calc(var(--block) * 1.25);
+  font-size: 1.2em;
+}
+
+#gpu-notice {
+  width: min(var(--block) * 13, 100vw - 48px);
+  padding: calc(var(--block) * 0.7);
+  border: 1px solid color-mix(in srgb, var(--main-light) 22%, transparent);
+  border-radius: 12px;
+  background: var(--main-dark);
+  color: var(--main-light);
+  font-size: calc(var(--block) * 0.46);
+  line-height: 1.25;
+  /* The game hides it. */
+  cursor: default;
+}
+
+#gpu-notice::backdrop {
+  background: color-mix(in srgb, var(--main-dark) 60%, transparent);
+}
+
+#gpu-notice .board {
+  width: auto;
+}
+
+#gpu-notice h2 {
+  margin: 0;
+  font-size: 1.6em;
+}
+
+#gpu-notice ol {
+  margin: calc(var(--block) * 0.4) 0 0;
+  padding-left: 1.2em;
+}
+
+#gpu-notice button {
+  width: calc(var(--block) * 4);
+  margin: calc(var(--block) * 0.7) auto 0;
+  font-size: 1.2em;
+}

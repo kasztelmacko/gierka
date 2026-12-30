@@ -1,0 +1,156 @@
+/* The table shows what the height does. */
+#menu:has(#screen-settings:not([hidden]) #panel-view:not([hidden])) .veil {
+  background: color-mix(in srgb, var(--main-dark) 45%, transparent);
+  backdrop-filter: none;
+}
+
+/* As high in every tab, so the tabs stay in place when another one opens. */
+.scroller {
+  width: calc(var(--sheet) + 48px);
+  height: min(var(--block) * 12, 100vh - var(--block) * 4 - 64px);
+  margin-top: calc(var(--block) * 0.35);
+  overflow: hidden auto;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+  scrollbar-color: var(--main-light) transparent;
+}
+
+.panel {
+  display: flow-root;
+  padding-bottom: calc(var(--block) * 0.2);
+}
+
+/* The tabs in a tab. */
+.inner {
+  margin: calc(var(--block) * 0.25) calc(var(--block) * 1.6) 0;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--block) * 0.8);
+}
+
+.keys section {
+  flex: 1 0 40%;
+}
+
+.keys .wide {
+  flex-basis: 100%;
+}
+
+.wide .rows {
+  display: flex;
+  gap: calc(var(--block) * 0.35);
+}
+
+.wide .row {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+/* The colour of the row, in front of its title. */
+h2 i[data-block] {
+  display: inline-block;
+  width: calc(var(--block) * 0.3);
+  height: calc(var(--block) * 0.3);
+  margin-right: calc(var(--block) * 0.25);
+  vertical-align: middle;
+}
+
+#panel-presets section {
+  margin-top: calc(var(--block) * 0.7);
+}
+
+#reset-keys {
+  width: 100%;
+  margin-top: calc(var(--block) * 0.7);
+}
+
+kbd[data-block],
+.key {
+  flex: none;
+  width: calc(var(--block) * 1.25);
+  font-size: 1.6em;
+}
+
+/* Names like "PgUp" on a block made for one letter. */
+:is(kbd, .key) .long {
+  font-size: 0.6em;
+}
+
+:is(kbd, .key) svg {
+  display: block;
+  width: calc(var(--block) * 0.72);
+  height: calc(var(--block) * 0.72);
+  fill: currentColor;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+}
+
+.track {
+  --knob: calc(var(--block) * 1.4);
+  position: relative;
+  flex: 1;
+  height: var(--block);
+}
+
+.track > * {
+  position: absolute;
+}
+
+.track i {
+  inset: 0;
+  width: 100%;
+  margin: auto 0;
+}
+
+.track input {
+  appearance: none;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* As wide as the block that stands for it, so the block stays under the pointer. */
+.track input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--knob);
+  height: var(--block);
+}
+
+.track input::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--block);
+  border: 0;
+}
+
+.track output {
+  left: calc(var(--at) * (100% - var(--knob)));
+  width: var(--knob);
+}
+
+#panel-presets b {
+  width: calc(var(--block) * 2.9);
+  color: var(--main-dark);
+}
+
+#row-colors b {
+  width: calc(var(--block) * 2.6);
+}
+
+.exits {
+  display: flex;
+  gap: calc(var(--block) * 0.5);
+  margin-top: calc(var(--block) * 0.4);
+}
+
+#esc-note {
+  text-align: center;
+}

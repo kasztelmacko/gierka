@@ -84,3 +84,36 @@ export function ballGeometry(radius: number): THREE.BufferGeometry {
   }
   return geometry;
 }
+
+/** Draws the rim of the ball, and only the part of it that the table hides. */
+export function outlineMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(LOOK.hiddenBall) } },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vec4 view = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalMatrix * normal;
+        vView = -view.xyz;
+        gl_Position = projectionMatrix * view;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 color;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        // 0 in the middle of the ball as seen from the camera, 1 on its rim.
+        float facing = dot(normalize(vNormal), normalize(vView));
+        float radius = sqrt(max(0.0, 1.0 - facing * facing));
+        gl_FragColor = vec4(color, smoothstep(0.78, 0.86, radius));
+        #include <colorspace_fragment>
+      }
+    `,
+    depthFunc: THREE.GreaterDepth,
+    depthWrite: false,
+    // Blends without counting as transparent, which would draw it after everything else.
+    blending: THREE.CustomBlending,
+  });
+}

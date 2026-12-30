@@ -198,7 +198,7 @@ primary one. The colours are `ROW_COLORS` and `ENEMY_ROW` in `src/net/palette.ts
 | --- | --- |
 | `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and on the server |
 | `src/net` | What the server and the browsers share: rooms, seats, messages, colours and the running of a match |
-| `src/client` | The page: `main.ts` ties it together and `online.ts` plays a match over the network |
+| `src/client` | The page: `main.ts` ties it together and `online.ts` plays a match over the network. `style.css` holds the basics, and each folder has the styles of its own part |
 | `src/client/table` | The table, the ball and the arenas in three.js |
 | `src/client/field` | The lobby and the screen after a match, with the players as cards on the pitch |
 | `src/client/settings` | Keys, presets, row colours and the other settings |

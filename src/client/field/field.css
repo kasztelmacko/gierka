@@ -1,0 +1,259 @@
+/* The lobby and the end of a match are on the pitch, with nothing in between. */
+#menu:has(:is(#screen-lobby, #screen-end):not([hidden])) .veil {
+  display: none;
+}
+
+#screen-lobby,
+#screen-end {
+  overflow: hidden;
+}
+
+.field-menu {
+  position: absolute;
+  inset: 0;
+  width: auto;
+}
+
+#lobby-blocks,
+#end-blocks {
+  --past: 0px;
+}
+
+/* Over every place on the pitch. player-cards.ts moves them. */
+.place {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.place:disabled {
+  pointer-events: none;
+}
+
+:is(#lobby-top, #lobby-bottom, #end-top, #end-bottom) {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 18px 24px;
+  /* The places behind it can be clicked. */
+  pointer-events: none;
+}
+
+:is(#lobby-top, #lobby-bottom, #end-top, #end-bottom) > * {
+  pointer-events: auto;
+}
+
+#lobby-top {
+  display: flex;
+  gap: calc(var(--block) * 0.5);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+#lobby-top > button {
+  flex: none;
+  width: calc(var(--block) * 3.7);
+}
+
+.invite {
+  min-width: 0;
+  text-align: center;
+}
+
+.invite .row {
+  margin: 0;
+}
+
+.invite .link {
+  min-width: 0;
+  padding: 0 calc(var(--block) * 0.4);
+}
+
+.link span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Room for the letters that reach below the line, which would be cut off. */
+  line-height: 1.4;
+}
+
+.note {
+  display: inline-block;
+  padding: 0.35em 0.9em;
+  border-radius: 8px;
+  background: var(--main-dark);
+  color: var(--main-text);
+  line-height: 1.2;
+}
+
+.note:empty {
+  visibility: hidden;
+}
+
+#lobby-bottom,
+#end-bottom {
+  inset: auto 0 0;
+  padding-bottom: 26px;
+  text-align: center;
+}
+
+#lobby-status,
+#end-status {
+  margin: 0;
+  font-size: 1.1em;
+}
+
+:is(#lobby-bottom, #end-bottom) .actions {
+  flex-wrap: wrap;
+  gap: calc(var(--block) * 0.35);
+  align-items: center;
+  justify-content: center;
+  margin-top: calc(var(--block) * 0.35);
+  pointer-events: none;
+}
+
+:is(#lobby-bottom, #end-bottom) .actions > * {
+  height: var(--block);
+  font-size: 1em;
+  pointer-events: auto;
+}
+
+#lobby-bottom button {
+  width: calc(var(--block) * 3.3);
+}
+
+#nick {
+  width: calc(var(--block) * 4);
+}
+
+#nick input {
+  min-width: 0;
+  cursor: text;
+}
+
+/* The name that the room gave is as good as any other. */
+#nick input::placeholder {
+  color: inherit;
+}
+
+#lobby-bottom #start-game,
+#end-bottom #play-again {
+  width: calc(var(--block) * 5.6);
+  height: calc(var(--block) * 1.25);
+  font-size: 1.3em;
+}
+
+#end-top {
+  display: grid;
+  gap: calc(var(--block) * 0.22);
+  justify-items: center;
+}
+
+#end-leave {
+  position: absolute;
+  top: 18px;
+  left: 24px;
+  width: calc(var(--block) * 3.7);
+}
+
+#verdict {
+  margin: 0;
+  padding: 0.1em 0.5em 0.16em;
+  border-radius: 8px;
+  background: var(--main-dark);
+  font-size: 2.3em;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.end-score {
+  display: flex;
+  align-items: center;
+}
+
+.end-score b {
+  width: calc(var(--block) * 2);
+  height: calc(var(--block) * 1.3);
+  font-size: 2.6em;
+  font-weight: 400;
+}
+
+/* Only for screen readers. Everyone else sees the cards. */
+#end-players {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#end-bottom #end-lobby {
+  width: calc(var(--block) * 4.2);
+}
+
+:is(#start-game, #play-again):disabled span {
+  opacity: 0.45;
+}
+
+/* Beside the pitch, which shows every change. */
+#look-panel {
+  --look: calc(var(--block) * 11.2);
+  position: absolute;
+  inset: calc(var(--block) + 34px) 0 0 auto;
+  width: min(var(--look), 100vw);
+  overflow: hidden auto;
+  padding: 4px 24px 26px;
+  border-radius: 16px 0 0;
+  background: color-mix(in srgb, var(--main-dark) 95%, transparent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--main-light) transparent;
+  animation: look-panel 0.24s ease-out;
+}
+
+@keyframes look-panel {
+  from {
+    translate: 100% 0;
+  }
+}
+
+.field-menu:has(+ #look-panel:not([hidden])) #lobby-bottom {
+  right: min(calc(var(--block) * 11.2), 100vw);
+}
+
+/* It would reach under the panel. */
+.field-menu:has(+ #look-panel:not([hidden])) #local-link {
+  visibility: hidden;
+}
+
+#look-panel .board {
+  width: auto;
+}
+
+#look-panel .sides {
+  display: block;
+}
+
+#look-panel .sides b {
+  width: calc(var(--block) * 1.6);
+  font-size: 1.05em;
+}
+
+#look-panel .balls {
+  gap: calc(var(--block) * 0.2);
+}
+
+#look-panel .balls label {
+  width: calc(var(--block) * 1.72);
+  font-size: 0.9em;
+}
+
+#look-panel .arenas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+#look-panel .arenas:last-child {
+  grid-template-columns: 1fr 1fr;
+}

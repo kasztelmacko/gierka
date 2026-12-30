@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { teamAt } from '../../net/seats.ts';
 import { LOOK, mix } from '../../net/palette.ts';
-import { FIELD_EYE, trimOf } from '../table/scene.ts';
+import { trimOf } from '../table/figure.ts';
+import { FIELD_EYE } from '../table/scene.ts';
 
 // What the cards that stand on the pitch are made of, in the lobby and after a match.
 
