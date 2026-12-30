@@ -175,7 +175,7 @@ the other team. An own goal always counts. The rule is off by default and is in 
 The first team with ten goals wins. Its players see "Victory" and the others "Defeat", and then the
 players stand on the pitch as cards again (`src/client/result-cards.ts`), the winners higher. Each card has
 a cube for every goal, the own goals, the fastest shot (for a goalie the saved shots) and the share of the
-time with the ball, which `src/server/touches.ts` counts. The best player, with the most goals after taking off own goals, has an
+time with the ball, which `src/server/touches.ts` and `src/server/saves.ts` count. The best player, with the most goals after taking off own goals, has an
 ice blue card. From there the host starts another match with the same teams or takes everyone to the lobby.
 
 A match starts with a countdown and a toss. It goes on while a player has the settings open, and waits while one is

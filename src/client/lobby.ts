@@ -160,10 +160,7 @@ export class Lobby {
     byId('who-picks').textContent = host ? '' : `${state.members.get(state.host)?.name} picks the colors, the ball, the arena and the rules.`;
 
     this.followAnswer(me, mate);
-    byId('ask-swap').hidden = !mate?.here;
-    byId('ask-swap').dataset.block = mate?.asks ? 'second' : 'dark';
-    write('ask-swap', mate?.asks ? 'swap' : me.asks ? 'cancel swap' : 'ask to swap');
-    byId('refuse-swap').hidden = !mate?.asks;
+    this.showSwap(me, mate);
     byId('only-watch').hidden = me.seat < 0;
 
     const start = byId<HTMLButtonElement>('start-game');
@@ -174,13 +171,23 @@ export class Lobby {
     this.say(this.notes(room, seatedIn(state), host).join(' '));
   }
 
+  private showSwap(me: Member, mate: Member | undefined): void {
+    const ask = byId('ask-swap');
+    ask.hidden = !mate?.here;
+    ask.dataset.block = mate?.asks ? 'second' : 'dark';
+    write('ask-swap', mate?.asks ? 'swap' : me.asks ? 'cancel swap' : 'ask to swap');
+    byId('refuse-swap').hidden = !mate?.asks;
+  }
+
   /** Notices that the teammate has turned the question down. The server only says that it is gone. */
   private followAnswer(me: Member, mate: Member | undefined): void {
     const { asked } = this;
     this.asked = me.asks && mate ? { mate, seat: me.seat } : null;
     // A new question makes the last answer old.
     if (me.asks) this.answer = '';
-    if (!asked || me.asks || mate !== asked.mate || !mate.here || me.seat !== asked.seat || this.room!.state.playing) return;
+    if (!asked || me.asks || this.room!.state.playing) return;
+    // The question also ends when one of the two is gone or sits somewhere else.
+    if (mate !== asked.mate || !mate.here || me.seat !== asked.seat) return;
     this.answer = `${mate.name} wants to keep the positions.`;
     clearTimeout(this.answerTimer);
     this.answerTimer = window.setTimeout(() => {

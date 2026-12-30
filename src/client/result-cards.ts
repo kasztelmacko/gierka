@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { box, cardShapes, facing, flat, LEAN, picture, portrait, remove, solid, SPOTS, WIDTH, write } from './card-parts.ts';
+import {
+  BASE, BASE_COLOR, box, cardShapes, facet, pedestal, remove, sideOf, SPOTS, standingCard, TURNS, WIDTH, write,
+} from './card-parts.ts';
 import { calm, fall } from './motion.ts';
 import { inkOn, LOOK, mix } from './palette.ts';
 import type { TableScene } from './scene.ts';
@@ -21,10 +23,8 @@ export interface Result {
 
 const HEIGHT = 318;
 const SIZE = 1.16;
-/** The block under a card. Winners stand higher. */
-const BASE = 28;
+/** Winners stand on a higher block. */
 const WINNER_BASE = 58;
-const NAME_HEIGHT = 50;
 /** From the top of the card down to where the stats begin. */
 const STATS_TOP = 196;
 /** Every goal is a cube beside the card, in stacks. */
@@ -41,8 +41,9 @@ const CUBE_AFTER_MS = 110;
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-const { body: bodyShape, face: faceShape } = cardShapes(HEIGHT);
+const SHAPES = cardShapes(HEIGHT);
 
+/** The picture behind the player, and the stats below the name. */
 function drawFace(g: CanvasRenderingContext2D, { color, best, stats }: Result, frame: string): void {
   const back = best ? mix(LOOK.best, LOOK.dark, 0.35) : mix(color, LOOK.dark, 0.3);
   const shade = g.createLinearGradient(0, 0, 0, STATS_TOP);
@@ -50,20 +51,14 @@ function drawFace(g: CanvasRenderingContext2D, { color, best, stats }: Result, f
   shade.addColorStop(1, mix(back, LOOK.dark, 0.6));
   g.fillStyle = shade;
   g.fillRect(0, 0, WIDTH, HEIGHT);
-  const facet = (tone: string, ...points: [number, number][]) => {
-    g.fillStyle = tone;
-    g.beginPath();
-    for (const [x, y] of points) g.lineTo(x, y);
-    g.fill();
-  };
   if (best) {
-    facet(LOOK.best, [60, 0], [104, 0], [70, 90], [34, 62]);
-    facet(LOOK.text, [104, 0], [158, 30], [158, 62], [70, 90]);
-    facet(mix(LOOK.best, LOOK.dark, 0.5), [158, 62], [158, 170], [96, 130], [70, 90]);
-    facet(mix(LOOK.best, LOOK.dark, 0.2), [34, 62], [70, 90], [96, 130], [40, 190], [0, 150]);
+    facet(g, LOOK.best, [60, 0], [104, 0], [70, 90], [34, 62]);
+    facet(g, LOOK.text, [104, 0], [158, 30], [158, 62], [70, 90]);
+    facet(g, mix(LOOK.best, LOOK.dark, 0.5), [158, 62], [158, 170], [96, 130], [70, 90]);
+    facet(g, mix(LOOK.best, LOOK.dark, 0.2), [34, 62], [70, 90], [96, 130], [40, 190], [0, 150]);
   } else {
-    facet(mix(back, LOOK.dark, 0.25), [158, 20], [158, 120], [30, 226], [0, 226], [0, 170]);
-    facet(mix(back, LOOK.dark, 0.5), [158, 120], [158, 226], [30, 226]);
+    facet(g, mix(back, LOOK.dark, 0.25), [158, 20], [158, 120], [30, 226], [0, 226], [0, 170]);
+    facet(g, mix(back, LOOK.dark, 0.5), [158, 120], [158, 226], [30, 226]);
   }
   g.fillStyle = frame;
   g.fillRect(0, STATS_TOP, WIDTH, HEIGHT - STATS_TOP);
@@ -77,44 +72,52 @@ function drawFace(g: CanvasRenderingContext2D, { color, best, stats }: Result, f
   });
 }
 
-function build(result: Result): THREE.Group {
-  const { color, mine, won, best } = result;
-  const frame = best ? LOOK.best : mine ? LOOK.light : LOOK.dark;
-  const ink = inkOn(frame);
+function build(result: Result, frame: string): THREE.Group {
+  const { place, color, name, role, won } = result;
+  const base = won ? WINNER_BASE : BASE;
   const root = new THREE.Group();
-  const height = won ? WINNER_BASE : BASE;
-  const base = box(WIDTH + 14, height, 64, 5, won ? LOOK.second : mix(LOOK.dark, LOOK.light, 0.16));
-  base.position.y = height / 2;
-
-  const upper = new THREE.Group();
-  upper.position.y = height - 2;
-  upper.rotation.x = LEAN;
-  const face = new THREE.Mesh(
-    faceShape,
-    new THREE.MeshBasicMaterial({ map: picture(WIDTH, HEIGHT, (g) => drawFace(g, result, frame)) }),
-  );
-  face.position.z = 0.6;
-  const bust = portrait(color);
-  bust.scale.setScalar(1.15);
-  bust.position.set(0, 194, 20);
-  bust.rotation.y = result.place < 2 ? 0.22 : -0.22;
-  const plate = box(WIDTH + 6, NAME_HEIGHT, 18, 5, frame);
-  plate.position.set(0, 144, 40);
-  const text = flat(WIDTH, NAME_HEIGHT, (g) => {
-    write(g, result.name, WIDTH / 2, 18, 32, WIDTH - 12, ink);
-    write(g, result.role, WIDTH / 2, 38, 18, WIDTH - 12, mix(ink, frame, 0.2));
-  });
-  text.position.set(0, 144, 49.4);
-  upper.add(solid(bodyShape, frame, 0.4), face, bust, plate, text);
-  root.add(base, upper);
+  root.add(pedestal(base, won ? LOOK.second : BASE_COLOR), standingCard(SHAPES, base, {
+    place, color, name, role, frame,
+    ink: inkOn(frame),
+    plate: { height: 50, y: 144 },
+    drawFace: (g) => drawFace(g, result, frame),
+  }));
+  root.position.set(SPOTS[place].x, 0, SPOTS[place].z);
+  root.rotation.y = TURNS[place];
   root.scale.setScalar(SIZE);
   return root;
 }
 
+/** The goals of a player as cubes, first to last, beside the card and a bit in front of it. */
+function buildCubes({ place, goals, color }: Result): THREE.Mesh[] {
+  return Array.from({ length: goals }, (_, n) => {
+    // The next stack is in front of the one before and further out, so that all cubes can be counted.
+    const stack = Math.floor(n / STACK);
+    const cube = box(CUBE, CUBE, CUBE, 3, color, 0.45);
+    cube.position
+      .set(sideOf(place) * (CUBES_ASIDE + stack * 20), CUBE / 2 + (n % STACK) * (CUBE + 1), CUBES_AHEAD + stack * (CUBE + 3))
+      .applyAxisAngle(UP, TURNS[place]);
+    cube.position.x += SPOTS[place].x;
+    cube.position.z += SPOTS[place].z;
+    cube.rotation.y = TURNS[place];
+    return cube;
+  });
+}
+
+/** Something that falls onto its place. */
+interface Falling {
+  readonly object: THREE.Object3D;
+  /** Of its place, in mm. */
+  readonly height: number;
+  readonly since: number;
+}
+
+const falling = (object: THREE.Object3D, since: number): Falling => ({ object, height: object.position.y, since });
+
 /** The players after a match, as cards on the pitch with a cube for every goal. */
 export class ResultCards {
   private readonly root = new THREE.Group();
-  private parts: { readonly object: THREE.Object3D; readonly height: number; readonly since: number }[] = [];
+  private parts: Falling[] = [];
 
   constructor(scene: TableScene) {
     scene.add(this.root);
@@ -125,23 +128,12 @@ export class ResultCards {
     for (const { object } of this.parts) remove(object);
     const now = performance.now() + CARDS_AFTER_MS;
     this.parts = results.flatMap((result, i) => {
-      const [x, z] = SPOTS[result.place];
-      const card = build(result);
-      card.position.set(x, 0, z);
-      const turn = facing(SPOTS[result.place]);
-      card.rotation.y = turn;
       const since = now + i * CARD_AFTER_MS;
-      const side = result.place < 2 ? -1 : 1;
-      const cubes = Array.from({ length: result.goals }, (_, n) => {
-        const cube = box(CUBE, CUBE, CUBE, 3, result.color, 0.45);
-        const height = CUBE / 2 + (n % STACK) * (CUBE + 1);
-        // The next stack stands in front of the one before and further out, so that all cubes can be counted.
-        const stack = Math.floor(n / STACK);
-        cube.position.set(side * (CUBES_ASIDE + stack * 20), height, CUBES_AHEAD + stack * (CUBE + 3)).applyAxisAngle(UP, turn).add(card.position);
-        cube.rotation.y = turn;
-        return { object: cube, height, since: since + CUBES_AFTER_MS + n * CUBE_AFTER_MS };
-      });
-      return [{ object: card, height: 0, since }, ...cubes];
+      const frame = result.best ? LOOK.best : result.mine ? LOOK.light : LOOK.dark;
+      return [
+        falling(build(result, frame), since),
+        ...buildCubes(result).map((cube, n) => falling(cube, since + CUBES_AFTER_MS + n * CUBE_AFTER_MS)),
+      ];
     });
     for (const { object } of this.parts) this.root.add(object);
     this.frame(performance.now());

@@ -1,6 +1,6 @@
 import {
-  attackSign,   type ArenaId, createInput, createState, GOAL_PAUSE_TICKS, I, MAX_SCORE, R, ROD_COUNT, rodBase, S, type SimState, START_LAYOUT, step,
-  type Team, team_1, team_2, TEAM_RODS, RODS, TICK_RATE, toUnits, type TickInput, tossBall,
+  type ArenaId, attackSign, createInput, createState, GOAL_PAUSE_TICKS, I, MAX_SCORE, R, ROD_COUNT, rodBase, RODS, S,
+  type SimState, START_LAYOUT, step, type Team, team_1, team_2, TEAM_RODS, TICK_RATE, type TickInput, tossBall, toUnits,
 } from '../core/index.ts';
 
 // The match as the server and the browsers play it. Both run this same code.

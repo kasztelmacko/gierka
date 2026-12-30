@@ -56,10 +56,7 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
       const member = this.member(client);
       // In a match, only someone who watches may step in for a player who left.
       if (this.state.playing && member.seat >= 0) return;
-      if (place === -1) {
-        this.move(member, -1);
-        return;
-      }
+      if (place === -1) return this.move(member, -1);
       if (!this.places.includes(place as number) || place === member.seat) return;
       const there = this.inSeat(place as number);
       if (there?.here) return;
@@ -298,12 +295,14 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
   /** Tells every player what their rows did in the match. */
   private sumUp(): void {
     const { time, best, saves } = this.touches;
-    const all = time.reduce((sum, steps) => sum + steps, 0);
+    const sum = (counts: ArrayLike<number>, rods: readonly number[]) => rods.reduce((total, rod) => total + counts[rod], 0);
+    const rods = RODS.map((_, rod) => rod);
+    const all = Math.max(1, sum(time, rods));
     for (const member of seatedIn(this.state)) {
-      const own = RODS.map((_, rod) => rod).filter((rod) => plays(member.seat, this.sizes, rod));
+      const own = rods.filter((rod) => plays(member.seat, this.sizes, rod));
       member.bestShot = Math.round(Math.max(...own.map((rod) => best[rod])));
-      member.ballTime = Math.round((100 * own.reduce((sum, rod) => sum + time[rod], 0)) / Math.max(all, 1));
-      member.saves = Math.min(255, own.reduce((sum, rod) => sum + saves[rod], 0));
+      member.ballTime = Math.round((100 * sum(time, own)) / all);
+      member.saves = Math.min(255, sum(saves.count, own));
     }
   }
 

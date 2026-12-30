@@ -1,3 +1,4 @@
+/** Whether the player asked their system for less motion. */
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const DROP_MS = 360;

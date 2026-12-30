@@ -1,8 +1,9 @@
 import { S } from '../core/index.ts';
 import { readLook } from '../net/look.ts';
 import { teamAt } from '../net/seats.ts';
-import { type RoomState, seatedIn } from '../net/state.ts';
+import { type Member, type RoomState, seatedIn } from '../net/state.ts';
 import { byId, element } from './dom.ts';
+import { calm } from './motion.ts';
 import { inkOn, LOOK } from './palette.ts';
 import { positionOf, POSITIONS } from './players.ts';
 import { type Result, ResultCards } from './result-cards.ts';
@@ -13,7 +14,7 @@ const CUBES = 70;
 
 /** Lets cubes fall over the table, many of them in the colour of the winners. */
 export function rainCubes(state: RoomState, numbers: ArrayLike<number>): void {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (calm) return;
   const color = readLook(JSON.parse(state.look)).colors[winnerOf(numbers)];
   const colors = [color, color, LOOK.light, LOOK.second];
   for (let i = 0; i < CUBES; i++) {
@@ -34,6 +35,20 @@ export function rainCubes(state: RoomState, numbers: ArrayLike<number>): void {
     fall.onfinish = () => cube.remove();
   }
 }
+
+/** What the card of a player tells about the match, besides the goals. */
+function statsOf(player: Member, role: string): Result['stats'] {
+  const shot: [string, string] = ['best shot', player.bestShot > 0 ? `${player.bestShot} km/h` : '-'];
+  return [
+    ['own goals', String(player.ownGoals)],
+    role === POSITIONS[0] ? ['saves', String(player.saves)] : shot,
+    ['on the ball', `${player.ballTime}%`],
+  ];
+}
+
+/** The same as the card shows, for screen readers. */
+const describe = ({ name, role, goals, stats, best }: Result): string =>
+  [name, role, `goals ${goals}`, ...stats.map((stat) => stat.join(' ')), ...(best ? ['best player'] : [])].join(', ');
 
 interface Actions {
   /** Another match with the same teams. */
@@ -64,23 +79,19 @@ export class Ending {
     const me = state.members.get(you)!;
     const players = seatedIn(state);
     const best = bestOf(players, winner);
-    this.results = players.map((player) => ({
-      place: player.seat,
-      name: player.name,
-      role: positionOf(player.seat, state),
-      color: colors[teamAt(player.seat)],
-      mine: player === me,
-      won: teamAt(player.seat) === winner,
-      best: player === best,
-      goals: player.goals,
-      stats: [
-        ['own goals', String(player.ownGoals)],
-        positionOf(player.seat, state) === POSITIONS[0]
-          ? ['saves', String(player.saves)]
-          : ['best shot', player.bestShot > 0 ? `${player.bestShot} km/h` : '-'],
-        ['on the ball', `${player.ballTime}%`],
-      ],
-    }));
+    this.results = players.map((player) => {
+      const { seat, name, goals } = player;
+      const team = teamAt(seat);
+      const role = positionOf(seat, state);
+      return {
+        place: seat, name, role, goals,
+        color: colors[team],
+        mine: player === me,
+        won: team === winner,
+        best: player === best,
+        stats: statsOf(player, role),
+      };
+    });
     byId('verdict').textContent = verdict(numbers, me.seat < 0 ? null : teamAt(me.seat));
     [S.score_team_1, S.score_team_2].forEach((word, team) => {
       const cube = byId(`end-score-${team}`);
@@ -88,12 +99,7 @@ export class Ending {
       cube.style.color = inkOn(colors[team]);
       cube.querySelector('span')!.textContent = String(numbers[word]);
     });
-    // The cards are only a picture.
-    byId('end-players').replaceChildren(
-      ...this.results.map(({ name, role, goals, stats, best }) =>
-        element('li', '', [`${name}, ${role}`, `goals ${goals}`, ...stats.map((stat) => stat.join(' ')), ...(best ? ['best player'] : [])].join(', ')),
-      ),
-    );
+    byId('end-players').replaceChildren(...this.results.map((result) => element('li', '', describe(result))));
     if (this.onField) this.cards.show(this.results);
   }
 

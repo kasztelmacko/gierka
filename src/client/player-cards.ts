@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { PLACES, teamAt } from '../net/seats.ts';
-import { box, cardShapes, facing, flat, LEAN, picture, portrait, remove, solid, SPOTS, WIDTH, write } from './card-parts.ts';
+import {
+  BASE, BASE_COLOR, cardShapes, facet, flat, pedestal, picture, remove, SPOTS, standingCard, TURNS, WIDTH, write,
+} from './card-parts.ts';
 import { calm, fall } from './motion.ts';
 import { inkOn, LOOK, mix } from './palette.ts';
 import { POSITIONS } from './players.ts';
@@ -23,15 +25,12 @@ export interface Card {
 }
 
 const HEIGHT = 226;
-/** Height of the block that the card stands on. */
-const BASE = 28;
-const NAME_HEIGHT = 54;
 /** Everything on a card is drawn this much larger. */
 const SIZE = 1.12;
 const MARK_WIDTH = 200;
 const MARK_DEPTH = 150;
 const LEAVE_MS = 260;
-const { body: bodyShape, face: faceShape } = cardShapes(HEIGHT);
+const SHAPES = cardShapes(HEIGHT);
 
 /** What is behind the portrait. */
 function drawFace(g: CanvasRenderingContext2D, color: string, { mine, host }: Card): void {
@@ -41,68 +40,41 @@ function drawFace(g: CanvasRenderingContext2D, color: string, { mine, host }: Ca
   back.addColorStop(1, mix(color, LOOK.dark, 0.7));
   g.fillStyle = back;
   g.fillRect(0, 0, WIDTH, HEIGHT);
-  const facet = (tone: string, ...points: [number, number][]) => {
-    g.fillStyle = tone;
-    g.beginPath();
-    for (const [x, y] of points) g.lineTo(x, y);
-    g.fill();
-  };
   if (mine) {
-    facet(mix(color, LOOK.text, 0.35), [60, 0], [104, 0], [70, 90], [34, 62]);
-    facet(mix(color, LOOK.text, 0.6), [104, 0], [158, 30], [158, 62], [70, 90]);
-    facet(mix(color, LOOK.dark, 0.25), [158, 62], [158, 150], [96, 130], [70, 90]);
-    facet(mix(color, LOOK.text, 0.2), [34, 62], [70, 90], [96, 130], [40, 190], [0, 150]);
+    facet(g, mix(color, LOOK.text, 0.35), [60, 0], [104, 0], [70, 90], [34, 62]);
+    facet(g, mix(color, LOOK.text, 0.6), [104, 0], [158, 30], [158, 62], [70, 90]);
+    facet(g, mix(color, LOOK.dark, 0.25), [158, 62], [158, 150], [96, 130], [70, 90]);
+    facet(g, mix(color, LOOK.text, 0.2), [34, 62], [70, 90], [96, 130], [40, 190], [0, 150]);
   } else {
-    facet(mix(color, LOOK.dark, 0.5), [158, 20], [158, 120], [30, 226], [0, 226], [0, 170]);
-    facet(mix(color, LOOK.dark, 0.66), [158, 120], [158, 226], [30, 226]);
+    facet(g, mix(color, LOOK.dark, 0.5), [158, 20], [158, 120], [30, 226], [0, 226], [0, 170]);
+    facet(g, mix(color, LOOK.dark, 0.66), [158, 120], [158, 226], [30, 226]);
   }
   if (!host) return;
   const behind = mine ? mix(color, LOOK.text, 0.4) : top;
   write(g, 'host', WIDTH / 2, 20, 20, 60, inkOn(behind));
 }
 
-function build(card: Card, teamColor: string, turned: number): THREE.Group {
-  const { mine, here } = card;
+function build(card: Card, place: number, teamColor: string): THREE.Group {
+  const { mine, here, name, role } = card;
   // Someone who is away has no colour.
   const color = here ? teamColor : LOOK.scoreUnused;
-  const frame = mine ? LOOK.light : LOOK.dark;
-  const ink = mine ? LOOK.dark : LOOK.text;
-  const root = new THREE.Group();
-
   const ready = here && card.ready;
-  const tone = ready ? LOOK.second : mix(LOOK.dark, LOOK.light, 0.16);
-  const base = box(WIDTH + 14, BASE, 64, 5, tone);
-  base.position.y = BASE / 2;
+  const tone = ready ? LOOK.second : BASE_COLOR;
   const state = flat(WIDTH, BASE, (g) => {
     g.fillStyle = tone;
     g.fillRect(0, 2, WIDTH, BASE - 4);
     write(g, !here ? 'away' : ready ? 'ready' : 'not ready', WIDTH / 2, BASE / 2 + 1, 24, WIDTH, ready ? LOOK.dark : LOOK.text);
   });
   state.position.set(0, BASE / 2, 32.4);
-  root.add(base, state);
 
-  const upper = new THREE.Group();
-  upper.position.y = BASE - 2;
-  upper.rotation.x = LEAN;
-  const body = solid(bodyShape, frame, 0.4);
-  const face = new THREE.Mesh(
-    faceShape,
-    new THREE.MeshBasicMaterial({ map: picture(WIDTH, HEIGHT, (g) => drawFace(g, color, card)) }),
-  );
-  face.position.z = 0.6;
-  const bust = portrait(color);
-  bust.scale.setScalar(1.15);
-  bust.position.set(0, 86, 20);
-  bust.rotation.y = turned;
-  const plate = box(WIDTH + 6, NAME_HEIGHT, 18, 5, frame);
-  plate.position.set(0, 38, 40);
-  const text = flat(WIDTH, NAME_HEIGHT, (g) => {
-    write(g, card.name, WIDTH / 2, 20, 35, WIDTH - 12, ink);
-    write(g, card.role, WIDTH / 2, 42, 19, WIDTH - 12, mix(ink, frame, 0.2));
-  });
-  text.position.set(0, 38, 49.4);
-  upper.add(body, face, bust, plate, text);
-  root.add(upper);
+  const root = new THREE.Group();
+  root.add(pedestal(BASE, tone), state, standingCard(SHAPES, BASE, {
+    place, color, name, role,
+    frame: mine ? LOOK.light : LOOK.dark,
+    ink: mine ? LOOK.dark : LOOK.text,
+    plate: { height: 54, y: 38 },
+    drawFace: (g) => drawFace(g, color, card),
+  }));
   root.scale.setScalar(SIZE);
   return root;
 }
@@ -138,7 +110,7 @@ export class PlayerCards {
   }
 
   private addMark(place: number, host: HTMLElement, choose: (place: number) => void): Mark {
-    const [x, z] = SPOTS[place];
+    const { x, z } = SPOTS[place];
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(MARK_WIDTH, MARK_DEPTH),
       new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
@@ -146,11 +118,11 @@ export class PlayerCards {
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x, 1.5, z);
     const ghost = new THREE.Mesh(
-      bodyShape,
+      SHAPES.body,
       new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5, roughness: 0.4 }),
     );
     ghost.position.set(x, 4, z);
-    ghost.rotation.y = facing(SPOTS[place]);
+    ghost.rotation.y = TURNS[place];
     ghost.scale.setScalar(SIZE);
     this.root.add(mesh, ghost);
 
@@ -176,22 +148,30 @@ export class PlayerCards {
       mark.mesh.visible = cards !== null && !card;
       if (mark.mesh.visible) this.paint(mark, color, place);
       if (card) this.stand(card, place, color, now);
-      mark.button.disabled = card != null && card.here && !card.mine;
-      const team = `team ${teamAt(place) + 1}`;
-      const state = card && (!card.here ? 'away, click to take the place' : card.ready ? 'ready' : 'not ready');
-      mark.button.setAttribute('aria-label', card ? `${card.name}, ${card.role}, ${team}, ${state}` : `Free place, ${POSITIONS[place % 2]}, ${team}`);
-      mark.button.title = card?.mine ? `Click your card when you are ${card.ready ? 'not ready after all' : 'ready'}` : '';
+      this.label(mark.button, place, card);
     });
+  }
+
+  /** Says what a click on the place does. */
+  private label(button: HTMLButtonElement, place: number, card: Card | null | undefined): void {
+    const team = `team ${teamAt(place) + 1}`;
+    button.disabled = card != null && card.here && !card.mine;
+    button.title = card?.mine ? `Click your card when you are ${card.ready ? 'not ready after all' : 'ready'}` : '';
+    if (!card) {
+      button.setAttribute('aria-label', `Free place, ${POSITIONS[place % 2]}, ${team}`);
+      return;
+    }
+    const state = !card.here ? 'away, click to take the place' : card.ready ? 'ready' : 'not ready';
+    button.setAttribute('aria-label', `${card.name}, ${card.role}, ${team}, ${state}`);
   }
 
   private stand(card: Card, place: number, color: string, now: number): void {
     const key = JSON.stringify([card, color, this.fontReady]);
     const old = this.standing.get(card.id);
     if (old?.key === key) return;
-    const root = build(card, color, teamAt(place) === 0 ? 0.22 : -0.22);
-    const [x, z] = SPOTS[place];
-    root.position.set(x, 0, z);
-    root.rotation.y = facing(SPOTS[place]);
+    const root = build(card, place, color);
+    root.position.set(SPOTS[place].x, 0, SPOTS[place].z);
+    root.rotation.y = TURNS[place];
     this.root.add(root);
     if (old) remove(old.root);
     this.standing.set(card.id, { root, key, place, since: old?.since ?? now });
@@ -244,25 +224,23 @@ export class PlayerCards {
     });
   }
 
-  private cover(button: HTMLButtonElement, place: number, card: boolean): void {
-    const [x, z] = SPOTS[place];
-    const corners: { x: number; y: number }[] = [];
-    for (const side of [1, -1]) {
-      for (const end of [0, 1]) {
-        const turn = facing(SPOTS[place]);
-        const half = (side * SIZE * (WIDTH + 12)) / 2;
-        corners.push(
-          card
-            ? this.scene.onScreen(x + Math.cos(turn) * half, end * SIZE * (HEIGHT + BASE), z - Math.sin(turn) * half)
-            : this.scene.onScreen(x + (side * MARK_WIDTH) / 2, 0, z + (end - 0.5) * MARK_DEPTH),
-        );
-      }
-    }
-    const [left, right] = [Math.min(...corners.map((c) => c.x)), Math.max(...corners.map((c) => c.x))];
-    const [top, bottom] = [Math.min(...corners.map((c) => c.y)), Math.max(...corners.map((c) => c.y))];
-    const { style } = button;
+  /** Puts the button over the card, or over the mark on the ground. */
+  private cover({ style }: HTMLButtonElement, place: number, card: boolean): void {
+    const { x, z } = SPOTS[place];
+    const turn = TURNS[place];
+    const half = (SIZE * (WIDTH + 12)) / 2;
+    const corners = [-1, 1].flatMap((side) =>
+      [-1, 1].map((end) =>
+        card
+          ? this.scene.onScreen(x + Math.cos(turn) * side * half, end < 0 ? 0 : SIZE * (HEIGHT + BASE), z - Math.sin(turn) * side * half)
+          : this.scene.onScreen(x + (side * MARK_WIDTH) / 2, 0, z + (end * MARK_DEPTH) / 2),
+      ),
+    );
+    const across = corners.map((corner) => corner.x);
+    const down = corners.map((corner) => corner.y);
+    const [left, top] = [Math.min(...across), Math.min(...down)];
     style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`;
-    style.width = `${(right - left).toFixed(1)}px`;
-    style.height = `${(bottom - top).toFixed(1)}px`;
+    style.width = `${(Math.max(...across) - left).toFixed(1)}px`;
+    style.height = `${(Math.max(...down) - top).toFixed(1)}px`;
   }
 }

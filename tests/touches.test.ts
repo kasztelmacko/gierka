@@ -62,11 +62,11 @@ describe('a save', () => {
     const { touches, go } = shoot(20);
     go(1, 10, keeper);
     go(TICK_RATE + 1, 10);
-    expect(touches.saves[keeper]).toBe(1);
+    expect(touches.saves.count[keeper]).toBe(1);
     const held = shoot(20);
     held.go(100, 0, defence);
     held.go(TICK_RATE + 1, 15);
-    expect(held.touches.saves[defence]).toBe(1);
+    expect(held.touches.saves.count[defence]).toBe(1);
   });
 
   test('counts once, for the row that keeps the ball out', () => {
@@ -75,28 +75,28 @@ describe('a save', () => {
     go(5, -15);
     go(2, 5, keeper);
     go(TICK_RATE + 1, 5);
-    expect([touches.saves[defence], touches.saves[keeper]]).toEqual([0, 1]);
+    expect([touches.saves.count[defence], touches.saves.count[keeper]]).toEqual([0, 1]);
   });
 
   test('is nothing else: a wide or slow ball, a pass back of the own team, or a goal', () => {
     for (const { touches, go } of [shoot(20, 200), shoot(3)]) {
       go(2, 5, keeper);
       go(TICK_RATE + 1, 5);
-      expect(touches.saves[keeper]).toBe(0);
+      expect(touches.saves.count[keeper]).toBe(0);
     }
     const back = match();
     back.go(3, 0, defence);
     back.go(5, -20);
     back.go(2, 5, keeper);
     back.go(TICK_RATE + 1, 5);
-    expect(back.touches.saves[keeper]).toBe(0);
+    expect(back.touches.saves.count[keeper]).toBe(0);
     const goal = shoot(20);
     goal.go(2, -15, keeper);
     goal.go(5, -15);
     goal.state[S.score_team_2]++;
     goal.state[S.goalTimer] = 100;
     goal.go(100, 0);
-    expect(goal.touches.saves[keeper]).toBe(0);
+    expect(goal.touches.saves.count[keeper]).toBe(0);
     // Off the goalie to the side, and then off a wall into the goal.
     const wall = shoot(20);
     wall.go(2, 5, keeper);
@@ -104,7 +104,7 @@ describe('a save', () => {
     wall.state[S.score_team_2]++;
     wall.state[S.goalTimer] = 100;
     wall.go(100, 0);
-    expect(wall.touches.saves[keeper]).toBe(0);
+    expect(wall.touches.saves.count[keeper]).toBe(0);
   });
 
   test('stays one if the other team scores from the rebound, or the ball leaves play', () => {
@@ -116,12 +116,12 @@ describe('a save', () => {
     state[S.score_team_2]++;
     state[S.goalTimer] = 100;
     go(100, 0);
-    expect(touches.saves[keeper]).toBe(1);
+    expect(touches.saves.count[keeper]).toBe(1);
     const out = shoot(20);
     out.go(2, 5, keeper);
     out.go(20, 5);
     out.state[S.goalTimer] = 100;
     out.go(100, 0);
-    expect(out.touches.saves[keeper]).toBe(1);
+    expect(out.touches.saves.count[keeper]).toBe(1);
   });
 });

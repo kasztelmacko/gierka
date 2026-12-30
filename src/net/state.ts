@@ -18,9 +18,11 @@ export const Member = schema(
     /** What they did in this match. */
     goals: t.uint8().default(0),
     ownGoals: t.uint8().default(0),
-    /** The fastest ball they shot, in km/h, and how much of the time they had the ball, in %, and the shots they saved. Known once the match is won. */
+    /** The next three are known once the match is won. The fastest ball they shot, in km/h. */
     bestShot: t.uint8().default(0),
+    /** How much of the time they had the ball, in %. */
     ballTime: t.uint8().default(0),
+    /** Shots that they kept out of their goal. */
     saves: t.uint8().default(0),
     /** Time to the server and back in ms, as their browser measures it, or 0 before that. */
     ping: t.uint16().default(0),

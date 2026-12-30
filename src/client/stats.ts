@@ -12,7 +12,7 @@ type Column = (typeof COLUMNS)[number];
 interface Line {
   readonly row: HTMLElement;
   readonly team: HTMLElement;
-  readonly cells: Partial<Record<Column, HTMLElement>>;
+  readonly cells: Record<Column, HTMLElement>;
 }
 
 function add(host: HTMLElement, tag: string, block: string | null, role?: string): HTMLElement {
@@ -72,9 +72,9 @@ class StatsTable {
         'own goals': String(player.ownGoals),
         ping: player.here && player.ping > 0 ? `${player.ping} ms` : '-',
       };
-      for (const name of COLUMNS) cells[name]!.textContent = texts[name];
-      cells.player!.dataset.block = player === me ? 'light' : 'dark';
-      cells.goals!.dataset.block = player.goals === most ? 'second' : 'dark';
+      for (const name of COLUMNS) cells[name].textContent = texts[name];
+      cells.player.dataset.block = player === me ? 'light' : 'dark';
+      cells.goals.dataset.block = player.goals === most ? 'second' : 'dark';
     });
   }
 }

@@ -850,10 +850,6 @@ button[aria-disabled='true'] {
   margin-bottom: calc(var(--block) * 0.5);
 }
 
-.stats-table .apart {
-  margin-top: calc(var(--block) * 1.1);
-}
-
 .stats-table [role='row']:first-child {
   gap: calc(var(--block) * 0.24);
   margin-bottom: calc(var(--block) * 0.2);

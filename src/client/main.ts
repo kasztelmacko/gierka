@@ -508,8 +508,11 @@ byId('exit').addEventListener('click', () => {
 });
 
 /** Whether the players stand on the pitch, before or after a match. To set their height they need the view from the table. */
-const onField = () =>
-  room !== null && (!inMatch || (ended && screen !== 'play')) && !(screen === 'settings' && !byId('panel-view').hidden);
+function onField(): boolean {
+  const settingHeight = screen === 'settings' && !byId('panel-view').hidden;
+  const between = !inMatch || (ended && screen !== 'play');
+  return room !== null && between && !settingHeight;
+}
 
 function frame(): void {
   const now = performance.now();
@@ -521,12 +524,10 @@ function frame(): void {
   const field = onField();
   const shown = inMatch && !(field && ended) ? online.state : table;
   scene.setHeld(watching() ? [] : controls.held(), shown, controls.strength);
-  if (inMatch) {
-    announceOut(online.settled);
-  }
+  if (inMatch) announceOut(online.settled);
   const score = inMatch ? online.settled : table;
   scene.setScore(score[S.score_team_1], score[S.score_team_2]);
-  scene.setLobby(field ? (inMatch ? ending : lobby).margins : null, inMatch);
+  scene.setField(field ? (inMatch ? ending : lobby).margins : null, inMatch);
   lobby.frame(now, field && !inMatch);
   ending.frame(now, field && inMatch);
   scene.render(shown, shown, 0);

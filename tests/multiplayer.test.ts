@@ -492,8 +492,8 @@ describe('a room', () => {
     skipCountdown();
     const { state } = room['world'];
     const { time, best, saves } = room['touches'];
-    saves[TEAM_RODS[0][0]] = 2;
-    saves[TEAM_RODS[0][1]] = 3;
+    saves.count[TEAM_RODS[0][0]] = 2;
+    saves.count[TEAM_RODS[0][1]] = 3;
     // The goalie, the attacker and the one who plays alone.
     [[TEAM_RODS[0][0], 100, 9], [TEAM_RODS[0][1], 200, 21.4], [TEAM_RODS[0][3], 300, 30], [TEAM_RODS[1][2], 400, 12]].forEach(
       ([rod, steps, speed]) => ([time[rod], best[rod]] = [steps, speed]),
