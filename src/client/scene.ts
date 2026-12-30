@@ -137,7 +137,7 @@ interface ArenaView {
   readonly scenery: ArenaScenery | null;
 }
 
-function pitchTexture(paint: Paint, football = false): THREE.Texture {
+function pitchTexture(paint: Paint, football = false, floor?: ArenaLook['floor']): THREE.Texture {
   const scale = 2.5;
   const w = FIELD_HALF_X * 2;
   const h = FIELD_HALF_Y * 2;
@@ -153,7 +153,7 @@ function pitchTexture(paint: Paint, football = false): THREE.Texture {
   const tileW = w / TILES_X;
   const tileH = h / TILES_Y;
   g.fillStyle = paint.pitchTile;
-  for (let i = 0; i < TILES_X; i++) {
+  for (let i = 0; i < TILES_X && !floor; i++) {
     if (football) {
       if (i % 2 === 0) g.fillRect(i * tileW - w / 2, -h / 2, tileW, h);
       continue;
@@ -165,7 +165,11 @@ function pitchTexture(paint: Paint, football = false): THREE.Texture {
     }
   }
 
+  floor?.(g);
+
   g.fillStyle = paint.pitchCorner;
+  // What the floor is made of goes on under the corners.
+  if (floor) g.globalAlpha = 0.6;
   for (const sx of [1, -1]) {
     for (const sy of [1, -1]) {
       g.beginPath();
@@ -176,6 +180,7 @@ function pitchTexture(paint: Paint, football = false): THREE.Texture {
     }
   }
 
+  g.globalAlpha = 1;
   g.strokeStyle = g.fillStyle = paint.lines;
   g.lineWidth = 6;
   const outline = (x: number, y: number, width: number, height: number, corner: number | number[]) => {
@@ -562,7 +567,7 @@ export class TableScene {
     const root = scenery?.root ?? new THREE.Group();
     const pitch = new THREE.Mesh(
       new THREE.PlaneGeometry(FIELD_HALF_X * 2, FIELD_HALF_Y * 2),
-      new THREE.MeshStandardMaterial({ map: pitchTexture(paint, theme?.football), roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ map: pitchTexture(paint, theme?.football, theme?.floor), roughness: 0.85 }),
     );
     pitch.rotation.x = -Math.PI / 2;
     pitch.receiveShadow = true;

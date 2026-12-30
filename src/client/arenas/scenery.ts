@@ -14,6 +14,8 @@ export interface ArenaLook {
   readonly sun: string;
   /** Straight mown stripes and round markings, as on a football pitch. */
   readonly football?: boolean;
+  /** Paints the pitch in place of its tiles, in mm from its middle. */
+  readonly floor?: (g: CanvasRenderingContext2D) => void;
   build(): ArenaScenery;
 }
 

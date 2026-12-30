@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RODS } from '../../core/index.ts';
+import { FIELD_HALF_X, FIELD_HALF_Y, RODS } from '../../core/index.ts';
 import { type ArenaLook, cheerAt, groundMesh, patch, pitchPaint, randomFrom, Scenery, WALL_ORDER } from './scenery.ts';
 
 // School sports hall. The pitch is on the parquet between the painted lines of other sports. Wooden vaulting
@@ -38,6 +38,22 @@ function picture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => vo
   return map;
 }
 
+/** Rows of boards of different lengths, this far to every side. */
+function parquet(
+  g: CanvasRenderingContext2D, halfX: number, halfZ: number, { pick, span }: Pick<ReturnType<typeof randomFrom>, 'pick' | 'span'>,
+): void {
+  g.fillStyle = '#a77c52';
+  g.fillRect(-halfX, -halfZ, halfX * 2, halfZ * 2);
+  for (let z = -halfZ; z < halfZ; z += 20) {
+    for (let x = -halfX - span(0, 120); x < halfX; ) {
+      const long = span(90, 170);
+      g.fillStyle = pick(['#a87d53', '#a3784e', '#ad8258', '#a0754c']);
+      g.fillRect(x, z, long - 1.5, 18.8);
+      x += long;
+    }
+  }
+}
+
 function build() {
   const root = new THREE.Group();
   const { next, pick, span } = randomFrom(411);
@@ -47,17 +63,7 @@ function build() {
   const globe = new THREE.SphereGeometry(1, 20, 14);
 
   root.add(groundMesh(HALL_X * 2, HALL_Z * 2, 0, (g) => {
-    g.fillStyle = '#a77c52';
-    g.fillRect(-HALL_X, -HALL_Z, HALL_X * 2, HALL_Z * 2);
-    // Parquet: rows of boards of different lengths.
-    for (let z = -HALL_Z; z < HALL_Z; z += 20) {
-      for (let x = -HALL_X - span(0, 120); x < HALL_X; ) {
-        const long = span(90, 170);
-        g.fillStyle = pick(['#a87d53', '#a3784e', '#ad8258', '#a0754c']);
-        g.fillRect(x, z, long - 1.5, 18.8);
-        x += long;
-      }
-    }
+    parquet(g, HALL_X, HALL_Z, { pick, span });
     // Light from the windows.
     for (const s of [1, -1]) {
       for (let i = -2; i <= 2; i++) {
@@ -341,12 +347,13 @@ function build() {
 
 export const gym: ArenaLook = {
   paint: {
-    ...pitchPaint('#96714f', '#a07a56', '#b48c64'),
+    ...pitchPaint('#a77c52', '#a77c52', '#c39a70'),
     lines: '#f7f1e2', bar: '#d3d8dc', bumper: '#3a3230', scoreUnused: '#a9b3bd', hiddenBall: '#fff6e6',
   },
   ink: '#fff8ea',
   sky: '#d9d2bd',
   bounce: '#b08d68',
   sun: '#fff6e4',
+  floor: (g) => parquet(g, FIELD_HALF_X, FIELD_HALF_Y, randomFrom(412)),
   build,
 };
