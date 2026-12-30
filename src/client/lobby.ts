@@ -74,7 +74,6 @@ export class Lobby {
     byId('copy-link').addEventListener('click', () => this.copyLink());
     byId('open-look').addEventListener('click', () => this.openSettings(!this.settingsOpen));
     byId('start-game').addEventListener('click', actions.begin);
-    byId('ready').addEventListener('click', () => actions.ready(!this.me?.ready));
     byId('only-watch').addEventListener('click', () => actions.sit(-1));
     byId('ask-swap').addEventListener('click', () => {
       const asks = this.me?.asks ?? false;
@@ -161,16 +160,11 @@ export class Lobby {
     byId('who-picks').textContent = host ? '' : `${state.members.get(state.host)?.name} picks the colors, the ball, the arena and the rules.`;
 
     this.followAnswer(me, mate);
-    const seated = me.seat >= 0;
     byId('ask-swap').hidden = !mate?.here;
     byId('ask-swap').dataset.block = mate?.asks ? 'second' : 'dark';
     write('ask-swap', mate?.asks ? 'swap' : me.asks ? 'cancel swap' : 'ask to swap');
     byId('refuse-swap').hidden = !mate?.asks;
-    byId('only-watch').hidden = !seated;
-    const ready = byId('ready');
-    ready.hidden = !seated;
-    ready.dataset.block = me.ready ? 'second' : 'dark';
-    write('ready', me.ready ? 'ready' : 'not ready');
+    byId('only-watch').hidden = me.seat < 0;
 
     const start = byId<HTMLButtonElement>('start-game');
     start.hidden = !host;

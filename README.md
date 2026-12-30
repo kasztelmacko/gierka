@@ -158,8 +158,7 @@ trade positions, and nothing changes before they agree. "Only watch" leaves the 
 can be in a lobby, and those without a place watch. The game settings open beside the pitch, which shows
 the colours, the ball and the arena at once.
 
-Everyone marks themselves ready with a click on their card or the button below, and again after changing
-the team or position. The host, who has been there longest, picks the colours, the ball, the arena and that
+Everyone marks themselves ready with a click on their card, and again after changing the team or position. The host, who has been there longest, picks the colours, the ball, the arena and that
 rule for everyone. Once all players are ready, the host starts the game: the rows drop in and the camera
 flies to the player's place. In the settings, the host can take everyone back to the lobby, and anyone can
 leave the game.
