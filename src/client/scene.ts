@@ -301,7 +301,7 @@ function labelTexture(text: string, color: string, ink: string, fill: number, ma
   g.fillRect(10, 10 + 108 * (1 - fill), 108, 108 * fill);
   g.restore();
   g.globalAlpha = 1;
-  // A light border would not show on the light table. The main row has the darkest one.
+  // A light border would not show on the light table. The primary row has the darkest one.
   g.strokeStyle = main ? ink : mix(color, ink, 0.35);
   g.lineWidth = 9;
   g.stroke();
@@ -841,7 +841,7 @@ export class TableScene {
 
   /**
    * Numbers the rows this player can pick, with colours for the two in hand, and those the other
-   * team holds, without telling which of them is the main one. The number of the row on the keys
+   * team holds, without telling which of them is the primary one. The number of the secondary row
    * empties as the hand there tires. The bars of the two in hand have the colours of their numbers,
    * and nobody else sees that.
    */
@@ -852,14 +852,14 @@ export class TableScene {
       const inHand = state[rodBase(index) + R.held] !== 0;
       const mine = own ? held.find((h) => h.slot === slot) : undefined;
       let color = LOOK.notHeld;
-      if (mine) color = this.rowColors[mine.selected ? 0 : 1];
+      if (mine) color = this.rowColors[mine.primary ? 0 : 1];
       else if (!own && inHand) color = ENEMY_ROW;
       bar.color.set(mine ? color : this.view.paint.bar);
 
       label.visible = own ? this.slots.includes(slot) : inHand;
       // The far ones look smaller.
       label.scale.setScalar(own ? 46 : 56);
-      const texture = this.label(String(slot + 1), color, mine && !mine.selected ? strength : 1, mine?.selected ?? false);
+      const texture = this.label(String(slot + 1), color, mine && !mine.primary ? strength : 1, mine?.primary ?? false);
       if (label.material.map !== texture) {
         label.material.map = texture;
         label.material.needsUpdate = true;

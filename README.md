@@ -33,23 +33,23 @@ opens. Firefox does not tell when it is off, so there the notice may be missing.
 
 ## Controls
 
-Both sides have their four rows. `1` to `4` pick a rod. Moving the mouse up and
-down slides it, and moving it left and right turns it. The rod you
-picked before it goes to the keyboard, so you play two rods at once, like with two
-hands. No mouse button is needed.
+Both sides have their four rows. You play two rods at once, like with two hands: the primary
+rod with the mouse and the secondary rod with the keyboard. `1` to `4` pick the primary rod, and
+the one before it becomes the secondary. Moving the mouse up and down slides the primary rod, and
+moving it left and right turns it. No mouse button is needed.
 
 `Q` and `E` pick both rods at once. In a team of two they work only for the player who has those
 rods. The presets are `PRESETS` in `src/client/input/rod-controls.ts`.
 
 | Input | What it does |
 | --- | --- |
-| `1` to `4` | Pick the rod for the mouse. The one before it goes to the keys |
-| `Q` | Pick rod 1 for the mouse and rod 2 for the keys |
-| `E` | Pick rod 4 for the mouse and rod 3 for the keys |
-| Mouse up / down | Slide the rod |
-| Mouse left / right | Turn the rod |
-| `W` / `S` | Slide the keyboard rod up / down |
-| `A` / `D` | Flick the keyboard rod left / right |
+| `1` to `4` | Pick the primary rod. The one before it becomes the secondary |
+| `Q` | Primary rod 1, secondary rod 2 |
+| `E` | Primary rod 4, secondary rod 3 |
+| Mouse up / down | Slide the primary rod |
+| Mouse left / right | Turn the primary rod |
+| `W` / `S` | Slide the secondary rod up / down |
+| `A` / `D` | Flick the secondary rod left / right |
 | Shift + `W` / `S` | Slide it slowly, for small adjustments |
 | Shift + `A` / `D` | Tilt it slowly. It stays where you let go |
 | `R` | Throw the ball into the middle |
@@ -58,7 +58,7 @@ rods. The presets are `PRESETS` in `src/client/input/rod-controls.ts`.
 | Tab | Hold it in a match to see the score and what each player did |
 | Ctrl + `I` | Show or hide the frames per second and the ping |
 
-The keyboard rod slides from 0.25 m/s up to 1.2 m/s after 0.2 s. With Shift it stays at
+The secondary rod slides from 0.25 m/s up to 1.2 m/s after 0.2 s. With Shift it stays at
 0.1 m/s. `A` and `D` turn the leg for as long as they are held, all the way around if need
 be, and it stays where the key is let go. The foot moves at 1 m/s, so that is also the
 speed of a shot, and a short tap is a flick. With Shift it tilts slowly instead, by a few
@@ -69,7 +69,7 @@ be pressed or let go while the key is held. The numbers are in
 Flicking over and over tires the hand on the keys. The first full turn, or about seven quick taps
 in a row, goes at full speed. After that every flick is slower, down to 0.2 m/s, and so are its shots.
 About two taps a second can go on forever. A tired hand is back at full speed after 2 s without a flick and
-fully rested after 4 s. The number of the keyboard row empties to show it, only to its own player.
+fully rested after 4 s. The number of the secondary row empties to show it, only to its own player.
 Picking another row does not help. Tilting with Shift, sliding and the mouse do not tire the hand.
 
 The foot goes where the mouse puts it, and the ball leaves at the speed of the
@@ -179,10 +179,10 @@ Tab shows the role, goals, own goals and ping of everyone. A goal belongs to the
 touched the ball. If that was someone of the team that let it in, it is their own goal, unless they
 only deflected a shot in the last half second. The rule is in `src/server/scorers.ts`.
 
-Only the rows you can pick are numbered, with one colour for your main row and one for your second.
+Only the rows you can pick are numbered, with one colour for your primary row and one for your secondary.
 The bars of these two rows have the same colours, on your own screen only.
 Every row the other team holds has a number in a third colour, so nobody sees which of them is the
-main one. The colours are `ROW_COLORS` and `ENEMY_ROW` in `src/client/palette.ts`.
+primary one. The colours are `ROW_COLORS` and `ENEMY_ROW` in `src/client/palette.ts`.
 
 ## How it works
 

@@ -1,7 +1,7 @@
 import { block, element, radioGroup, swatch } from './dom.ts';
 import { ROW_COLORS } from './palette.ts';
 
-/** The colours of the row that the mouse moves and of the one that the keys move. */
+/** The colours of the primary row, which the mouse moves, and of the secondary row, which the keyboard moves. */
 export type RowColors = readonly [primary: string, secondary: string];
 
 export const DEFAULT_ROW_COLORS: RowColors = [ROW_COLORS[0].hex, ROW_COLORS[1].hex];

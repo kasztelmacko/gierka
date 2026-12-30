@@ -65,12 +65,12 @@ function setUp(team: Team = 0, ballX = 0) {
   return { controls, s, tick, run, command, rod };
 }
 
-describe('picked rod', () => {
-  test('starts on attack, with midfield as the previous rod', () => {
+describe('primary rod', () => {
+  test('starts on attack, with midfield as the secondary rod', () => {
     const { controls } = setUp();
     expect(controls.held()).toEqual([
-      { slot: ATTACK, selected: true },
-      { slot: MIDFIELD, selected: false },
+      { slot: ATTACK, primary: true },
+      { slot: MIDFIELD, primary: false },
     ]);
   });
 
@@ -145,7 +145,7 @@ describe('picked rod', () => {
 });
 
 describe('changing the pick', () => {
-  test('the previous rod holds its place and takes no more of the mouse', () => {
+  test('the rod that was primary holds its place and takes no more of the mouse', () => {
     const { tick, run, command, rod } = setUp();
     run(20, move(-20, -8));
     run(ARRIVED);
@@ -163,7 +163,7 @@ describe('changing the pick', () => {
     expect(rod(MIDFIELD, R.angle)).toBeGreaterThan(0);
   });
 
-  test('in mid-flick the previous rod ends where the mouse had put it, without turning back', () => {
+  test('in mid-flick the rod that was primary ends where the mouse had put it, without turning back', () => {
     const switched = setUp();
     const stayed = setUp();
     for (const { run } of [switched, stayed]) run(3, move(100));
@@ -188,7 +188,7 @@ describe('changing the pick', () => {
     expect(command(MIDFIELD, I.spin)).toBe(0);
   });
 
-  test('a rod that is no longer picked or previous keeps its angle', () => {
+  test('a rod that is no longer primary or secondary keeps its angle', () => {
     const { tick, run, rod } = setUp();
     run(20, move(-20));
     run(ARRIVED);
@@ -201,9 +201,9 @@ describe('changing the pick', () => {
 });
 
 describe('presets', () => {
-  const hands = (mouse: number, keys: number) => [
-    { slot: mouse, selected: true },
-    { slot: keys, selected: false },
+  const hands = (primary: number, secondary: number) => [
+    { slot: primary, primary: true },
+    { slot: secondary, primary: false },
   ];
 
   test('Q takes rows 1 and 2 and E rows 4 and 3, whatever was held before', () => {
@@ -218,7 +218,7 @@ describe('presets', () => {
     }
   });
 
-  test('the mouse moves the first row and the keys the second', () => {
+  test('the mouse moves the primary row and the keyboard the secondary', () => {
     const { tick, command } = setUp();
     tick(down('KeyQ'), down('KeyS'), move(0, -20));
     expect(command(0, I.slide)).toBeLessThan(0);
@@ -233,7 +233,7 @@ describe('presets', () => {
     expect(controls.held()).toEqual(hands(MIDFIELD, 0));
   });
 
-  test('a flick goes on if its row stays with the keys, and does not jump to another row', () => {
+  test('a flick goes on if its row stays the secondary, and does not jump to another row', () => {
     const { tick, command } = setUp(0, 300);
     tick(down('KeyD'));
     tick(down('KeyE'));
@@ -257,8 +257,8 @@ describe('presets', () => {
   });
 });
 
-describe('keyboard rod', () => {
-  test('W and S slide only the rod picked before, and it stops when the key is let go', () => {
+describe('secondary rod', () => {
+  test('W and S slide only the secondary rod, and it stops when the key is let go', () => {
     for (const team of [0, 1] as const) {
       const { tick, run, command, rod } = setUp(team);
       const upwards = team === 0 ? -1 : 1;

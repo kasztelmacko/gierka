@@ -115,7 +115,7 @@ export const ROW_COLORS = [
   { hex: '#ff3df2', name: 'Neon magenta' },
 ];
 
-/** The number of every row the other team holds. Which one is the main row stays their secret. */
+/** The number of every row the other team holds. Which one is the primary row stays their secret. */
 export const ENEMY_ROW = COLORS.pink.hex;
 
 /** The two accents that differ most from each other and from the pitch. */
