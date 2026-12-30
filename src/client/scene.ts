@@ -544,10 +544,8 @@ export class TableScene {
     [c.left, c.right, c.top, c.bottom] = [-x, x, y, -y];
     c.updateProjectionMatrix();
 
-    for (const { bar, rubber } of this.rods) {
-      bar.color.set(paint.bar);
-      rubber.color.set(paint.bumper);
-    }
+    // setHeld() paints the bars.
+    for (const { rubber } of this.rods) rubber.color.set(paint.bumper);
     (this.ballOutline.material as THREE.ShaderMaterial).uniforms.color.value.set(paint.hiddenBall);
     this.ink = theme?.ink ?? LOOK.dark;
     this.labels.clear();
@@ -837,10 +835,11 @@ export class TableScene {
   /**
    * Numbers the rows this player can pick, with colours for the two in hand, and those the other
    * team holds, without telling which of them is the main one. The number of the row on the keys
-   * empties as the hand there tires.
+   * empties as the hand there tires. The bars of the two in hand have the colours of their numbers,
+   * and nobody else sees that.
    */
   setHeld(held: readonly HeldRod[], state: ArrayLike<number>, strength: number): void {
-    this.rods.forEach(({ label, team }, index) => {
+    this.rods.forEach(({ label, team, bar }, index) => {
       const slot = TEAM_RODS[team].indexOf(index);
       const own = team === this.team;
       const inHand = state[rodBase(index) + R.held] !== 0;
@@ -848,6 +847,7 @@ export class TableScene {
       let color = LOOK.notHeld;
       if (mine) color = mine.selected ? NEON.first : NEON.second;
       else if (!own && inHand) color = NEON.enemy;
+      bar.color.set(mine ? color : this.view.paint.bar);
 
       label.visible = own ? this.slots.includes(slot) : inHand;
       // The far ones look smaller.

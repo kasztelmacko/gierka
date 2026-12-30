@@ -174,6 +174,7 @@ touched the ball. If that was someone of the team that let it in, it is their ow
 only deflected a shot in the last half second. The rule is in `src/server/scorers.ts`.
 
 Only the rows you can pick are numbered, with one colour for your main row and one for your second.
+The bars of these two rows have the same colours, on your own screen only.
 Every row the other team holds has a number in a third colour, so nobody sees which of them is the
 main one. The colours are `NEON` in `src/client/palette.ts`.
 
