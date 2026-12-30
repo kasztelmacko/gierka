@@ -22,7 +22,7 @@ import type { InputEvent } from './queue.ts';
 export interface HeldRod {
   /** 0 goalkeeper, 1 defence, 2 midfield, 3 attack. */
   readonly slot: number;
-  /** Whether the mouse moves this rod. If not, it is the one picked before, which the keys move. */
+  /** Whether the mouse moves this rod. If not, the keys do. */
   readonly selected: boolean;
 }
 
@@ -35,11 +35,19 @@ interface SampleContext {
 }
 
 export const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
-/** Picks both rows with one key. Players cannot change these yet. */
-export const PRESETS: Record<string, { readonly mouse: number; readonly keys: number }> = {
+
+/** The slots of a pair of rods that one key picks together. */
+interface Preset {
+  readonly mouse: number;
+  readonly keys: number;
+}
+
+/** By key code. Players cannot change these yet. */
+export const PRESETS: Readonly<Record<string, Preset>> = {
   KeyQ: { mouse: 0, keys: 1 },
   KeyE: { mouse: 3, keys: 2 },
 };
+
 /** Up and down the screen, as the mouse counts it. */
 export const SLIDE_KEYS: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 };
 /** Left and right on the screen. */
@@ -124,16 +132,16 @@ export class RodControls {
   /** A and D as far as they are down since the last pick, the newest last. */
   private turnKeys: string[] = [];
   private slots: readonly number[] = [0, 1, 2, 3];
-  private selected = 3;
-  private previous = 2;
+  private mouseSlot = 3;
+  private keySlot = 2;
 
   /** Which rows this player has, two at least. The front two are picked first. */
   setSlots(slots: readonly number[]): void {
     if (slots.join() === this.slots.join()) return;
     this.release();
     this.slots = slots;
-    this.selected = slots[slots.length - 1];
-    this.previous = slots[slots.length - 2];
+    this.mouseSlot = slots[slots.length - 1];
+    this.keySlot = slots[slots.length - 2];
   }
 
   /** Slide of the keyboard rod in this tick, in mm down the screen. The newest key counts, here and below. */
@@ -154,8 +162,8 @@ export class RodControls {
 
   handle(event: InputEvent): void {
     if (event.type === 'move') {
-      this.spins[this.selected].add(event.dx);
-      this.slides[this.selected].add(event.dy);
+      this.spins[this.mouseSlot].add(event.dx);
+      this.slides[this.mouseSlot].add(event.dy);
       return;
     }
     if (!event.down) {
@@ -165,26 +173,25 @@ export class RodControls {
     }
     this.pressed.add(event.code);
     if (event.code in TURN_KEYS) {
-      this.spins[this.previous].clear();
+      this.spins[this.keySlot].clear();
       this.turnKeys.push(event.code);
       return;
     }
     if (event.code in PRESETS) {
-      const { mouse, keys } = PRESETS[event.code];
-      this.hold(mouse, keys);
+      this.pick(PRESETS[event.code]);
       return;
     }
     const slot = PICK.indexOf(event.code);
-    if (slot !== this.selected) this.hold(slot, this.selected);
+    if (slot !== this.mouseSlot) this.pick({ mouse: slot, keys: this.mouseSlot });
   }
 
-  /** Gives one row to the mouse and one to the keys. Does nothing if a teammate has either. */
-  private hold(mouse: number, keys: number): void {
+  /** Gives one rod to the mouse and one to the keys. Does nothing unless this player has both. */
+  private pick({ mouse, keys }: Preset): void {
     if (!this.slots.includes(mouse) || !this.slots.includes(keys)) return;
     // A rod that comes to the keys stays put until a new press.
-    if (keys !== this.previous) this.turnKeys = [];
-    this.selected = mouse;
-    this.previous = keys;
+    if (keys !== this.keySlot) this.turnKeys = [];
+    this.mouseSlot = mouse;
+    this.keySlot = keys;
   }
 
   sample({ team, mmPerCount, state }: SampleContext, out: TickInput): void {
@@ -199,18 +206,18 @@ export class RodControls {
 
       const angle = state[rodBase(rod) + R.target] * RAD_PER_UNIT;
       const travel = angleToTravel(angle);
-      const turnByKey = slot === this.previous ? keyTurned : 0;
+      const turnByKey = slot === this.keySlot ? keyTurned : 0;
       const turn = sign * (turning.ask(mmPerCount) + turnByKey);
       const spin = wholeUnits((travelToAngle(travel + turn) - angle) / SPIN_UNIT, SPIN_LIMIT);
       turning.done(sign * (angleToTravel(angle + spin * SPIN_UNIT) - travel) - turnByKey);
 
       const sliding = this.slides[slot];
-      const slideByKey = slot === this.previous ? keySlid : 0;
+      const slideByKey = slot === this.keySlot ? keySlid : 0;
       const asked = sign * (sliding.ask(mmPerCount) + slideByKey);
       const slide = wholeUnits(asked / SLIDE_UNIT, SLIDE_INPUT_ONE);
       sliding.done(sign * slide * SLIDE_UNIT - slideByKey);
 
-      const held = slot === this.selected || slot === this.previous;
+      const held = slot === this.mouseSlot || slot === this.keySlot;
       out[base + I.spin] = spin;
       out[base + I.hold] = held || spin !== 0 ? 1 : 0;
       out[base + I.slide] = slide;
@@ -227,8 +234,8 @@ export class RodControls {
 
   held(): readonly HeldRod[] {
     return [
-      { slot: this.selected, selected: true },
-      { slot: this.previous, selected: false },
+      { slot: this.mouseSlot, selected: true },
+      { slot: this.keySlot, selected: false },
     ];
   }
 
