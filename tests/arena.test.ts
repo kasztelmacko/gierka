@@ -24,7 +24,8 @@ const contact = createContact();
 /** How deep the ball is in something solid or in the ground. */
 function sunk(s: SimState, id: ArenaId): number {
   const [x, y, z] = place(s);
-  let depth = BALL_R - z;
+  const floor = z < 0 || isOutside(ARENAS[id], x, y) ? ARENAS[id].ground : 0;
+  let depth = floor + BALL_R - z;
   for (const solid of ARENAS[id].solids) {
     solidContact(solid, x, y, z, contact);
     depth = Math.max(depth, -contact.gap);
@@ -82,7 +83,7 @@ describe.each([...NEW])('the %s', (id) => {
       step(s, createInput(), id);
       lowest = Math.min(lowest, place(s)[2]);
     }
-    expect(lowest).toBeCloseTo(BALL_R, 1);
+    expect(lowest).toBeCloseTo(ARENAS[id].ground + BALL_R, 1);
     expect([s[S.score_team_1], s[S.score_team_2]]).toEqual([0, 0]);
   });
 

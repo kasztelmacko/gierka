@@ -78,7 +78,7 @@ type Both = (x0: number, x1: number, y0: number, y1: number, z1: number, z0?: nu
 function onGround(
   shape: Pick<Arena, 'halfY' | 'halfX' | 'endHalfY' | 'endX'>,
   behindGoal: (at: Both) => Solid[],
-  { scoreX, scoreHeight }: Pick<Arena, 'scoreX' | 'scoreHeight'> = { scoreX: SCORE_X - 58, scoreHeight: SCORE_HEIGHT + 64 },
+  { scoreX, scoreHeight, ground = 0 }: Pick<Arena, 'scoreX' | 'scoreHeight'> & Partial<Arena> = { scoreX: SCORE_X - 58, scoreHeight: SCORE_HEIGHT + 64 },
 ): Arena {
   const { halfY, halfX, endHalfY, endX } = shape;
   const solids = [1, -1].flatMap((side) => {
@@ -95,7 +95,7 @@ function onGround(
       ...scorePosts(side, scoreX, RAIL_TOP, scoreHeight + SCORE_POST_TOP - SCORE_HEIGHT),
     ];
   });
-  return { ...shape, solids: withScore(solids), ground: 0, bottom: 0, scoreX, scoreHeight };
+  return { ...shape, solids: withScore(solids), ground, bottom: 0, scoreX, scoreHeight };
 }
 
 /**
@@ -115,6 +115,8 @@ const stands = (at: Both): Solid[] =>
     ];
   });
 
+/** Deep in the fog under the roof, where a ball cannot be seen any more, not even when it bounces. */
+const FOG_FLOOR = -1800;
 const OVER_GOAL = BAR_BOTTOM + BAR_THICKNESS;
 
 export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
@@ -165,11 +167,18 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
     at(740, 772, -190, 190, 164, 108),
     ...stands(at),
   ], { scoreX: 722, scoreHeight: 152 }),
-  /** Low city blocks, and a skyscraper behind the flat roof over either goal. */
+  /** A roof with low blocks around the pitch, between two skyscrapers. Past its edges, the ball falls into the fog. */
   cyberpunk: onGround({ halfY: 380, halfX: 844, endHalfY: 183, endX: 636 }, (at) => [
     at(FIELD_HALF_X, 844, -183, 183, 128, OVER_GOAL),
     at(698, 836, -120, 120, 540, 128),
-  ], { scoreX: 642, scoreHeight: 152 }),
+    // The edge of the roof and what is under it.
+    ...[1, -1].flatMap((s) => [
+      at(0, 650, s * 380, s * 418, 0, FOG_FLOOR),
+      at(636, 650, s * 183, s * 380, 0, FOG_FLOOR),
+    ]),
+    // Not under the goal, where the ball rolls on the pitch.
+    at(BACK_X, 844, -183, 183, 0, FOG_FLOOR),
+  ], { scoreX: 642, scoreHeight: 152, ground: FOG_FLOOR }),
 };
 
 /** Whether a ball at this place has left the arena, or lies on the ground beside it. */

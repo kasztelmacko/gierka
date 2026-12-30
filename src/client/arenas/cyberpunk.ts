@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { RODS } from '../../core/index.ts';
-import { type ArenaLook, cheerAt, glowing, groundMesh, patch, pitchPaint, randomFrom, Scenery, WALL_ORDER } from './scenery.ts';
+import { type ArenaLook, cheerAt, glowing, patch, pitchPaint, randomFrom, Scenery, WALL_ORDER } from './scenery.ts';
 
-// Cyberpunk. A square of wet asphalt at night, deep between towers. Low city blocks hold the rows, with their
-// shop signs on the outside, away from the pitch. The goals are the entrances of two glass skyscrapers, with the
-// score over the door. After a goal light climbs the tower floor by floor, the signs get brighter and a hologram
-// of a ball turns in front of it.
+// Cyberpunk. The pitch is on a roof between two higher skyscrapers, over a city that fades into fog. Low blocks
+// hold the rows, with their neon signs on the outside, away from the pitch. The goals are the entrances of the
+// two skyscrapers, with the score over the door. After a goal light climbs the tower floor by floor, the signs
+// get brighter and a hologram of a ball turns in front of it.
 
 const STEEL = '#39425a';
 const STEEL_DARK = '#2a3146';
@@ -32,6 +32,52 @@ const HALF = 118;
 const DEEP = 136;
 const ROOF = 126;
 const LEVELS = [ROOF, 186, 256, 326, 400, 480];
+
+/** The roof reaches this far from the middle, and the skyscrapers go on from there. */
+const ROOF_X = 650;
+const ROOF_Z = 418;
+/** Where the fog starts to hide what is below, and where nothing can be seen any more. */
+const FOG_TOP = 40;
+const FOG_FLOOR = -900;
+const FOG = '#4a5078';
+const SKY = '#262c4a';
+/** How far from the middle the city starts to fade into the sky, and where it is gone. */
+const NEAR = 1500;
+const FAR = 3300;
+
+/** Lets a material fade into the fog below, and into the sky far away. */
+function misty<T extends THREE.Material>(material: T): T {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.fogBelow = { value: new THREE.Color(FOG) };
+    shader.uniforms.skyBehind = { value: new THREE.Color(SKY) };
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'varying vec3 vPlace;\nvoid main() {')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform vec3 fogBelow;\nuniform vec3 skyBehind;\nvarying vec3 vPlace;\nvoid main() {')
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+        gl_FragColor.rgb = mix(fogBelow, gl_FragColor.rgb, smoothstep(${FOG_FLOOR.toFixed(1)}, ${FOG_TOP.toFixed(1)}, vPlace.y));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, skyBehind, smoothstep(${NEAR.toFixed(1)}, ${FAR.toFixed(1)}, length(vPlace.xz)));`);
+  };
+  return material;
+}
+
+/** A flat layer of fog, painted on a canvas with the middle of the pitch at 0, 0. */
+function fogLayer(y: number, draw: (g: CanvasRenderingContext2D) => void): THREE.Mesh {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d')!;
+  g.scale(size / (2 * FAR), size / (2 * FAR));
+  g.translate(FAR, FAR);
+  draw(g);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * FAR, 2 * FAR), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = y;
+  return mesh;
+}
 
 /** One side of a glass tower: its middle, the way it looks (0 for +z), its width, and its foot and top. */
 type Face = { x: number; z: number; turn: number; w: number; from: number; to: number; shade: number };
@@ -88,15 +134,18 @@ function glassMesh(faces: readonly Face[], map: THREE.Texture) {
   shape.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   shape.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-  return new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map, vertexColors: true }));
+  return new THREE.Mesh(shape, misty(new THREE.MeshBasicMaterial({ map, vertexColors: true })));
 }
 
+/** Windows below the roof are darker, so that the rows in front of them stay easy to see. */
+const BELOW = 0.5;
+
 /** The four sides of a tower. */
-const sides = (x: number, z: number, w: number, d: number, from: number, to: number): Face[] =>
+const sides = (x: number, z: number, w: number, d: number, from: number, to: number, light = 1): Face[] =>
   [0, 1, 2, 3].map((k) => {
     const turn = (k * Math.PI) / 2;
     const out = (k % 2 ? w : d) / 2 + 0.6;
-    return { x: x + out * Math.sin(turn), z: z + out * Math.cos(turn), turn, w: k % 2 ? d : w, from, to, shade: k % 2 ? 1 : 0.8 };
+    return { x: x + out * Math.sin(turn), z: z + out * Math.cos(turn), turn, w: k % 2 ? d : w, from, to, shade: light * (k % 2 ? 1 : 0.8) };
   });
 
 /** A block whose sides lean in, with its foot and its top given as [x0, x1, half of z, y]. */
@@ -134,33 +183,10 @@ function build() {
   circle.holes.push(new THREE.Path().absarc(0, 0, 41, 0, Math.PI * 2, true));
   const hoop = new THREE.ExtrudeGeometry(circle, { depth: 2, bevelEnabled: false, curveSegments: 40 });
 
-  // Wet asphalt: the lights of the city lie on it as long soft stains.
-  root.add(groundMesh(2800, 2000, 0, (g) => {
-    g.fillStyle = '#3d465e';
-    g.fillRect(-1400, -1000, 2800, 2000);
-    for (let i = 0; i < 90; i++) patch(g, span(-1400, 1400), span(-1000, 1000), span(90, 260), i % 2 ? '84,97,128' : '40,47,68', 0.4);
-    const stains: [number, number, string][] = [
-      [850, 470, '255,111,143'], [-850, -470, '255,111,143'], [-850, 450, '255,205,150'], [850, -450, '255,205,150'],
-      [1020, 300, '127,227,184'], [-1020, -300, '127,227,184'],
-    ];
-    // The shop signs, on the ground in front of them.
-    for (let i = 0; i < 4; i++) {
-      for (const s of [1, -1]) {
-        g.save();
-        g.translate(-450 + i * 300, s * 470);
-        g.scale(1, 2.6);
-        patch(g, 0, 0, 62, ['255,111,143', '127,227,184', '201,166,255'][(i + (s > 0 ? 0 : 1)) % 3], 0.3);
-        g.restore();
-      }
-    }
-    for (const [x, z, color] of stains) {
-      g.save();
-      g.translate(x, z);
-      g.scale(1, 1.7);
-      patch(g, 0, 0, 210, color, 0.42);
-      g.restore();
-    }
-  }));
+  // The roof, and the building under it.
+  wall.add(plain, '#3d465e', 0, -11.5, 0, { size: [ROOF_X * 2, 20, ROOF_Z * 2] });
+  for (const s of [1, -1]) wall.box(ROOF_X * 2, 14, 8, 0, -4, s * (ROOF_Z - 2), STEEL_LIGHT);
+  const glass: Face[] = sides(0, 0, ROOF_X * 2, ROOF_Z * 2, FOG_FLOOR, -14, BELOW);
 
   /**
    * A made-up letter of neon tubes on an upright board. The board's middle is at x, y, z and it looks
@@ -197,14 +223,14 @@ function build() {
         } else {
           for (const q of [-5, 5]) wall.add(round, STEEL_LIGHT, mid, 90, s * 358 + q, { rz: Math.PI / 2, size: [3, w - 8, 3] });
         }
-        // Every other block has a sign, the rest a warm window with an awning.
+        // Every other block has a sign, the rest a machine on the roof behind it.
         if (i % 2) {
           wall.box(84, 34, 5, mid, 58, s * 377, STEEL_DARK);
           const color = colors[((i - 1) / 2 + (s > 0 ? 0 : 1)) % 3];
           for (const q of [-1, 0, 1]) letter(mid + q * 26, 58, s * 380.5, out, 21, color);
         } else {
-          for (const q of [-1, 0, 1]) signs.add(plain, pick(WARM), mid + q * 27, 30, s * 375.6, { size: [21, 32, 2] });
-          wall.box(92, 4, 26, mid, 56, s * 386, '#7a4660', { rx: s * 0.42 });
+          wall.box(78, 40, 26, mid, 19, s * 396, STEEL_LIGHT);
+          for (const q of [-19, 19]) wall.add(round, STEEL_DARK, mid + q, 39.5, s * 396, { size: [10.5, 1.6, 10.5] });
         }
       }
     }
@@ -274,6 +300,10 @@ function build() {
       return mesh.material;
     });
     const tint = end > 0 ? MINT : LILAC;
+    // The skyscraper goes on down into the fog.
+    const [from, wide] = [ROOF_X + 1, 846 - ROOF_X];
+    glass.push(...sides(at(from + wide / 2), 0, wide, 364, FOG_FLOOR, 2, BELOW));
+    for (const s of [1, -1]) signs.add(round, tint, at(847), (FOG_FLOOR + ROOF) / 2, s * 183, { size: [2.4, ROOF - FOG_FLOOR, 2.4] });
     corners(middle, 0, DEEP, HALF * 2, ROOF, top, ROSE);
     ring(middle, 0, DEEP, HALF * 2, LEVELS[2], tint);
     ring(middle, 0, DEEP, HALF * 2, LEVELS[4], tint);
@@ -314,74 +344,75 @@ function build() {
     return { end, floor, back, light, rows, holo, net, lines, haze };
   });
 
-  /** A slim glass tower that gets narrower once on its way up. */
-  const tower = (x: number, z: number, w: number, d: number, h: number, color: string) => {
-    const waist = Math.round((h * 0.62) / 16) * 16;
-    city.box(w + 14, 26, d + 14, x, 13, z, PODIUM);
-    high.box(w, waist, d, x, waist / 2, z, GLASS);
-    high.box(w + 6, 7, d + 6, x, waist, z, STEEL_LIGHT);
-    high.box(w * 0.74, h - waist, d * 0.74, x, (h + waist) / 2, z, GLASS);
-    glass.push(...sides(x, z, w, d, 26, waist), ...sides(x, z, w * 0.74, d * 0.74, waist + 3, h));
-    corners(x, z, w, d, 26, waist, color);
-    ring(x, z, w, d, 74, color);
-    crown(x, z, w * 0.74, d * 0.74, h, color);
-  };
-  /** A tall sign that stands out from a tower, with letters on both sides. */
-  const tallSign = (x: number, z: number, y: number, count: number, turn: number, color: string) => {
-    city.box(34, count * 34 + 8, 8, x, y, z, STEEL_DARK, { ry: turn });
-    for (let i = 0; i < count; i++) {
-      for (const q of [0, Math.PI]) {
-        const [ox, oz] = [Math.sin(turn + q) * 5, Math.cos(turn + q) * 5];
-        letter(x + ox, y + (i - (count - 1) / 2) * 34, z + oz, turn + q, 25, color);
+  // Neon signs down the long sides of the building.
+  for (const s of [1, -1]) {
+    [-450, 0, 450].forEach((x, k) => {
+      high.box(56, 250, 5, x, -160, s * (ROOF_Z + 3), STEEL_DARK);
+      for (let i = 0; i < 4; i++) letter(x, -70 - i * 60, s * (ROOF_Z + 7), s > 0 ? 0 : Math.PI, 40, colors[(k + (s > 0 ? 1 : 2)) % 3]);
+    });
+  }
+
+  // The city below: roofs at many depths, and a few towers on the horizon.
+  const step = 340;
+  for (let i = -8; i <= 8; i++) {
+    for (let k = -8; k <= 8; k++) {
+      const [x, z] = [i * step + span(-50, 50), k * step + span(-50, 50)];
+      const [w, d] = [span(150, 230), span(150, 230)];
+      const away = Math.hypot(x, z);
+      if (away > FAR || (Math.abs(x) < 860 + w / 2 && Math.abs(z) < ROOF_Z + 60 + d / 2)) continue;
+      const top = away > 1900 && next() < 0.3 ? span(-100, 260) : -span(away < 1400 ? 400 : 240, 760);
+      const color = pick(colors);
+      glass.push(...sides(x, z, w, d, FOG_FLOOR, top, BELOW));
+      high.add(plain, STEEL, x, top, z, { size: [w + 8, 8, d + 8] });
+      high.add(plain, STEEL_LIGHT, x + w * 0.14, top + 14, z - d * 0.12, { size: [w * 0.4, 24, d * 0.36] });
+      high.add(round, STEEL_DARK, x - w * 0.24, top + 10, z + d * 0.22, { size: [w * 0.12, 14, w * 0.12] });
+      if (next() < 0.4) ring(x, z, w + 4, d + 4, top - 4, color);
+      if (next() < 0.2) {
+        for (let n = 0; n < 3; n++) letter(x + (n - 1) * 46, top - 50, z + d / 2 + 3, 0, 36, color);
       }
     }
-  };
+  }
 
-  const glass: Face[] = [];
-  const cone = new THREE.ConeGeometry(1, 1, 10, 1, true);
+  // The fog: a floor with the glow of the streets under it, and thinner layers between the roofs.
+  const glows = ['255,111,143', '127,227,184', '201,166,255', '255,205,150'];
+  const floorOfFog = fogLayer(FOG_FLOOR, (g) => {
+    g.fillStyle = FOG;
+    g.fillRect(-FAR, -FAR, 2 * FAR, 2 * FAR);
+    for (let i = 0; i < 70; i++) patch(g, span(-2000, 2000), span(-2000, 2000), span(200, 460), pick(glows), 0.22);
+    const fade = g.createRadialGradient(0, 0, NEAR, 0, 0, FAR);
+    fade.addColorStop(0, `${SKY}00`);
+    fade.addColorStop(0.5, `${SKY}80`);
+    fade.addColorStop(1, SKY);
+    g.fillStyle = fade;
+    g.fillRect(-FAR, -FAR, 2 * FAR, 2 * FAR);
+  });
+  root.add(floorOfFog);
+  [-620, -330].forEach((y, layer) => {
+    const mist = fogLayer(y, (g) => {
+      for (let i = 0; i < 60; i++) {
+        const [a, far] = [span(0, Math.PI * 2), span(500, 2300)];
+        patch(g, far * Math.cos(a), far * Math.sin(a), span(260, 620), i % 5 ? '98,106,150' : pick(glows), i % 5 ? 0.3 : 0.12);
+      }
+    });
+    mist.renderOrder = layer + 1;
+    root.add(mist);
+  });
+
+  // A flying car waits beside the roof, across from another.
   for (const q of [1, -1]) {
-    // Two corners with towers.
-    tower(q * 884, q * 500, 112, 112, 330, ROSE);
-    tower(q * 1040, q * 400, 112, 120, 430, MINT);
-    tower(q * 1030, q * 590, 120, 112, 500, LILAC);
-    tallSign(q * 806, q * 500, 150, 5, 0, LILAC);
-    tallSign(q * 1040, q * 318, 170, 5, Math.PI / 2, ROSE);
-
-    // Two corners with a noodle bar, a parked flying car and two umbrellas.
-    // The bar is open towards the pitch, so that whoever plays across from it sees its counter.
-    const [x, z, f] = [-q * 852, q * 480, -q];
-    city.box(150, 62, 74, x, 31, z - f * 20, STEEL);
-    city.box(164, 9, 110, x, 92, z - f * 4, '#7a4660', { rx: f * 0.14 });
-    for (const s of [1, -1]) city.box(6, 90, 6, x + s * 74, 45, z + f * 42, STEEL_LIGHT);
-    city.box(156, 7, 30, x, 60, z + f * 26, EDGE);
-    signs.add(plain, WARM[0], x, 74, z + f * 16, { size: [138, 16, 2] });
-    for (const u of [-52, 0, 52]) {
-      signs.add(ball, u ? ROSE : WARM[1], x + u, 76, z + f * 54, { size: [9, 11, 9] });
-      city.add(round, '#8a5a6e', x + u, 32, z + f * 58, { size: [11, 6, 11] });
-      city.add(round, STEEL_LIGHT, x + u, 15, z + f * 58, { size: [3, 30, 3] });
-    }
-    city.box(100, 32, 6, x, 118, z - f * 4, STEEL_DARK);
-    for (const u of [-1, 0, 1]) for (const a of [0, Math.PI]) letter(x + u * 30, 118, z - f * 4 + Math.cos(a) * 4.5, a, 23, LILAC);
-
-    // The car.
-    const [cx, cz, turn] = [-q * 985, q * 296, q * 0.9];
+    const [cx, cz, turn] = [-q * 930, q * 330, q * 0.9];
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     const part = (shape: THREE.BufferGeometry, color: string, u: number, y: number, v: number, size: [number, number, number], into = city) =>
       into.add(shape, color, cx + u * cos + v * sin, y, cz - u * sin + v * cos, { ry: turn, size });
-    city.add(round, STEEL_DARK, cx, 3, cz, { size: [92, 6, 92] });
     part(ball, '#8d9ab5', 0, 34, 0, [84, 19, 38]);
     part(ball, STEEL_DARK, -12, 46, 0, [40, 19, 26]);
     for (const s of [1, -1]) {
-      for (const u of [46, -46]) part(round, STEEL, u, 25, s * 35, [19, 16, 19]);
+      for (const u of [46, -46]) {
+        part(round, STEEL, u, 25, s * 35, [19, 16, 19]);
+        part(round, LILAC, u, 15, s * 35, [14, 5, 14], signs);
+      }
       part(ball, WARM[1], 76, 33, s * 14, [7, 5, 7], signs);
       part(ball, ROSE, -78, 35, s * 14, [5, 4, 8], signs);
-    }
-    // The umbrellas.
-    for (const [ux, uz, color] of [[-q * 728, q * 470, '#8fa3c4'], [-q * 742, q * 548, '#a57f9f']] as const) {
-      city.add(cone, color, ux, 98, uz, { size: [36, 20, 36] });
-      city.add(round, STEEL_LIGHT, ux, 50, uz, { size: [1.6, 98, 1.6] });
-      city.add(ball, STEEL_DARK, ux, 38, uz, { size: [13, 38, 13] });
-      city.add(ball, '#c9a58c', ux, 78, uz, { size: [9, 10, 9] });
     }
   }
 
@@ -389,13 +420,16 @@ function build() {
   city.into(root);
   const above = new THREE.Group();
   high.into(above);
-  for (const mesh of above.children) mesh.castShadow = false;
+  for (const mesh of above.children as THREE.Mesh[]) {
+    mesh.castShadow = false;
+    misty(mesh.material as THREE.Material);
+  }
   const windows = glassMesh(glass, map);
   root.add(above, windows);
 
   /** Draws these in their own colours, whatever the light. */
   function glow(lights: Scenery): THREE.MeshBasicMaterial {
-    const material = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const material = misty(new THREE.MeshBasicMaterial({ vertexColors: true }));
     const group = new THREE.Group();
     lights.into(group);
     for (const mesh of group.children as THREE.Mesh[]) {
@@ -436,7 +470,7 @@ export const cyberpunk: ArenaLook = {
     lines: '#f3ecfa', bar: '#c9cfde', bumper: '#262c3f', scoreUnused: '#a39fbd', hiddenBall: '#f6f0ff',
   },
   ink: '#f6f0ff',
-  sky: '#222940',
+  sky: SKY,
   bounce: '#7f88ab',
   sun: '#eef0ff',
   build,
