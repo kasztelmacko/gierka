@@ -79,8 +79,8 @@ const TABLE_CORNER = 34;
 const PLATE_SIZE = 36;
 const PLATE_CORNER = 9;
 const PLATE_OUT = 2;
-/** Middle of the goalkeeper and the defence, from the halfway line. */
-const BACK_ROWS_X = 450;
+/** Where the goalie stands: at the defence row, far enough from the goal to see its whole line. */
+const BACK_ROWS_X = 375;
 /** Rounding of the pitch markings and tiles. */
 const MARK_CORNER = 26;
 const TILES_X = 12;
@@ -813,7 +813,7 @@ export class TableScene {
     const halfHeight = Math.max(halfWidth / this.camera.aspect, 0.335);
     this.camera.fov = (2 * Math.atan(halfHeight) * 180) / Math.PI;
     const near = attackSign(this.team);
-    // Whoever has only the back rows stands beside them. The view is moved instead of turned, so
+    // Whoever has only the back rows stands at the second one. The view is moved instead of turned, so
     // the rows still run straight up the screen, as the mouse does, and the table stays in view.
     const aside = this.slots.includes(3) ? 0 : -near * BACK_ROWS_X;
     this.camera.position.set(aside, 1090, near * 800);
