@@ -15,6 +15,7 @@ import {
   type TickInput,
   toMm,
 } from '../../core/index.ts';
+import { type Action, actionOf, DEFAULT_KEYS, type Keys } from '../keybinds.ts';
 import { angleToTravel, travelToAngle } from './foot-travel.ts';
 import { KeySlide, KeyTurn } from './key-row.ts';
 import type { InputEvent } from './queue.ts';
@@ -34,7 +35,8 @@ interface SampleContext {
   readonly state: SimState;
 }
 
-export const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+/** The actions that pick a primary rod, by its slot. */
+const PICK: readonly Action[] = ['goalkeeper', 'defence', 'midfield', 'attack'];
 
 /** The slots of the two rods in hand: the primary one for the mouse, the secondary one for the keyboard. */
 interface Pair {
@@ -42,18 +44,16 @@ interface Pair {
   readonly secondary: number;
 }
 
-/** Pairs that one key picks together, by key code. Players cannot change these yet. */
+/** Pairs that one key picks together, by key code. Players cannot change these yet, so keybinds.ts lists them as fixed. */
 export const PRESETS: Readonly<Record<string, Pair>> = {
   KeyQ: { primary: 0, secondary: 1 },
   KeyE: { primary: 3, secondary: 2 },
 };
 
 /** Up and down the screen, as the mouse counts it. */
-export const SLIDE_KEYS: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 };
+const SLIDES: Partial<Record<Action, 1 | -1>> = { up: -1, down: 1 };
 /** Left and right on the screen. */
-export const TURN_KEYS: Record<string, 1 | -1> = { KeyA: -1, KeyD: 1 };
-/** Held for small adjustments: a slow slide, and a tilt instead of a flick. */
-export const SHIFT = ['ShiftLeft', 'ShiftRight'];
+const TURNS: Partial<Record<Action, 1 | -1>> = { left: -1, right: 1 };
 
 /**
  * A slow hand moves the mouse by single counts, and browsers do not always say exactly when.
@@ -115,7 +115,7 @@ const wholeUnits = (exact: number, limit: number) =>
  * up and down movement and turns with its left and right movement. The secondary rod belongs
  * to the keyboard: W and S slide it, and A and D flick it. With Shift they slide it slowly and
  * tilt it. 1 to 4 pick the primary rod, and the one before it becomes the secondary. Q and E
- * pick both at once. Any other rod keeps the motion it already has.
+ * pick both at once. Those are the usual keys; all but Q and E can be changed. Any other rod keeps the motion it already has.
  *
  * Gets every event of a tick, then is sampled once for that tick.
  */
@@ -129,11 +129,19 @@ export class RodControls {
   private readonly slides = PICK.map(() => new Pending());
   private readonly slide = new KeySlide();
   private readonly turn = new KeyTurn();
-  /** A and D as far as they are down since the last pick, the newest last. */
+  /** The keys for flicks as far as they are down since the last pick, the newest last. */
   private turnKeys: string[] = [];
+  private keys = DEFAULT_KEYS;
   private slots: readonly number[] = [0, 1, 2, 3];
   private primary = 3;
   private secondary = 2;
+
+  /** The keys of the player. Lets go of those that are down. */
+  setKeys(keys: Keys): void {
+    if (keys === this.keys) return;
+    this.release();
+    this.keys = keys;
+  }
 
   /** Which rows this player has, two at least. The front two are picked first. */
   setSlots(slots: readonly number[]): void {
@@ -146,18 +154,25 @@ export class RodControls {
 
   /** Slide of the secondary rod in this tick, in mm down the screen. The newest key counts, here and below. */
   private keySlide(): number {
-    const key = [...this.pressed].findLast((code) => code in SLIDE_KEYS);
-    return this.slide.ask(key ? SLIDE_KEYS[key] : 0, this.shift());
+    const ways = [...this.pressed].map((code) => this.wayOf(SLIDES, code));
+    return this.slide.ask(ways.findLast((way) => way !== 0) ?? 0, this.slow());
   }
 
   /** Turn of the secondary rod in this tick, in mm of foot travel to the right. */
   private keyTurn(): number {
     const key = this.turnKeys.at(-1);
-    return this.turn.ask(key ? TURN_KEYS[key] : 0, this.shift());
+    return this.turn.ask(key ? this.wayOf(TURNS, key) : 0, this.slow());
   }
 
-  private shift(): boolean {
-    return SHIFT.some((code) => this.pressed.has(code));
+  /** Whether the key for small adjustments is held: a slow slide, and a tilt instead of a flick. */
+  private slow(): boolean {
+    return [...this.pressed].some((code) => actionOf(this.keys, code) === 'slow');
+  }
+
+  /** The direction this key stands for, or 0. */
+  private wayOf(ways: Partial<Record<Action, 1 | -1>>, code: string): 1 | -1 | 0 {
+    const action = actionOf(this.keys, code);
+    return (action && ways[action]) ?? 0;
   }
 
   handle(event: InputEvent): void {
@@ -172,7 +187,7 @@ export class RodControls {
       return;
     }
     this.pressed.add(event.code);
-    if (event.code in TURN_KEYS) {
+    if (this.wayOf(TURNS, event.code) !== 0) {
       this.spins[this.secondary].clear();
       this.turnKeys.push(event.code);
       return;
@@ -181,8 +196,9 @@ export class RodControls {
       this.pick(PRESETS[event.code]);
       return;
     }
-    const slot = PICK.indexOf(event.code);
-    if (slot !== this.primary) this.pick({ primary: slot, secondary: this.primary });
+    const action = actionOf(this.keys, event.code);
+    const slot = action ? PICK.indexOf(action) : -1;
+    if (slot !== -1 && slot !== this.primary) this.pick({ primary: slot, secondary: this.primary });
   }
 
   /** Takes both rods in hand. Does nothing unless this player has both. */

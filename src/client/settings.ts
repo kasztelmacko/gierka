@@ -1,5 +1,6 @@
 import { readLook, type TableLook } from '../net/look.ts';
 import { NAME_LENGTH } from '../net/seats.ts';
+import { type Keys, readKeys } from './keybinds.ts';
 import { COLOR_LIST } from './palette.ts';
 import { readHeight, USUAL_HEIGHT } from './player-height.ts';
 import { readRowColors, type RowColors } from './row-colors.ts';
@@ -14,6 +15,8 @@ export interface Settings extends TableLook {
   playerHeight: number;
   /** For the two rows in this player's hands. Nobody else sees them. */
   rowColors: RowColors;
+  /** The key of each action. */
+  keys: Keys;
 }
 
 const KEY = 'pilkarzyk-settings';
@@ -37,13 +40,14 @@ export function parseSettings(text: string | null): Settings {
   } catch {
     // Broken text; the defaults stay.
   }
-  const { name, mouseSensitivity, playerHeight, rowColors, ball, arena, spinFoul, palette } = saved;
+  const { name, mouseSensitivity, playerHeight, rowColors, keys, ball, arena, spinFoul, palette } = saved;
   return {
     ...readLook(palette === PALETTE_NOW ? saved : { ball, arena, spinFoul }),
     name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '',
     mouseSensitivity: Number.isFinite(mouseSensitivity) ? readSensitivity(mouseSensitivity as number) : 0.5,
     playerHeight: Number.isFinite(playerHeight) ? readHeight(playerHeight as number) : USUAL_HEIGHT,
     rowColors: readRowColors(rowColors),
+    keys: readKeys(keys),
   };
 }
 

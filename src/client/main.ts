@@ -9,8 +9,8 @@ import { Ending, rainCubes, verdict } from './ending.ts';
 import { GpuNotice } from './gpu-notice.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
-import { KEY_ICONS } from './key-icons.ts';
-import { KEY_GROUPS, type KeyGroup } from './keybinds.ts';
+import { KeyPicker } from './key-picker.ts';
+import { actionOf } from './keybinds.ts';
 import { Lobby } from './lobby.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { Meter } from './meter.ts';
@@ -109,32 +109,16 @@ function refreshRowColors(): void {
   scene.setRowColors(settings.rowColors);
 }
 
-function keyGroup({ title, keys }: KeyGroup): HTMLElement {
-  const section = document.createElement('section');
-  const heading = document.createElement('h2');
-  heading.textContent = title;
-  section.append(heading);
-  for (const { key, icon, does } of keys) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    const cap = document.createElement('kbd');
-    cap.dataset.block = 'light';
-    if (icon) {
-      cap.innerHTML = KEY_ICONS[icon];
-      cap.title = key;
-    } else cap.textContent = key;
-    const stick = document.createElement('i');
-    stick.dataset.block = 'stick';
-    const label = document.createElement('span');
-    label.dataset.block = 'dark';
-    label.textContent = does;
-    row.append(cap, stick, label);
-    section.append(row);
-  }
-  return section;
-}
+const keyPicker = new KeyPicker(byId('panel-keys'), (keys) => {
+  settings.keys = keys;
+  saveSettings(settings);
+  refreshKeys();
+});
 
-byId('panel-keys').append(...KEY_GROUPS.map(keyGroup));
+function refreshKeys(): void {
+  keyPicker.show(settings.keys);
+  controls.setKeys(settings.keys);
+}
 
 /** The other tabs in the same list close. */
 function openTab(tab: HTMLButtonElement): void {
@@ -181,6 +165,7 @@ function refresh(): void {
   refreshSensitivity();
   refreshHeight();
   refreshRowColors();
+  refreshKeys();
   const look = currentLook();
   scene.setArena(look.arena);
   scene.setTeamColors(look.colors);
@@ -241,6 +226,7 @@ function tryCapture(): void {
 function show(next: Screen): void {
   if (next === 'settings' && screen !== 'settings') behind = screen;
   screen = next;
+  keyPicker.stop();
   byId('menu').hidden = next === 'play';
   for (const name of ['start', 'lobby', 'settings', 'end'] as const) byId(`screen-${name}`).hidden = name !== next;
   refresh();
@@ -302,6 +288,7 @@ for (const type of ['mousedown', 'mouseup'] as const) {
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 
 document.addEventListener('keydown', (event) => {
+  if (keyPicker.take(event)) return;
   if (event.code === 'Escape') {
     event.preventDefault();
     if (event.repeat) return;
@@ -310,7 +297,7 @@ document.addEventListener('keydown', (event) => {
     else if (playing || event.timeStamp - releasedAt > SAME_PRESS_MS) toggleSettings();
     return;
   }
-  if (event.code === 'KeyI' && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
+  if (event.code === settings.keys.meter && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
     event.preventDefault();
     if (!event.repeat) meter.toggle();
     return;
@@ -319,15 +306,16 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault();
   if (event.repeat) return;
   tryCapture();
-  if (event.code === 'Tab') {
+  const action = actionOf(settings.keys, event.code);
+  if (action === 'stats') {
     // The match goes on, and so do the hands.
     stats.show(true);
-  } else if (event.code === 'KeyT') {
+  } else if (action === 'reset') {
     // With an opponent it would give one team the ball.
     if (!isSolo(room!) || watching() || online.settled[S.goalTimer] > 0) return;
     online.reset();
     toast('Reset');
-  } else if (event.code === 'KeyR') online.toss();
+  } else if (action === 'toss') online.toss();
   else queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: true });
 });
 document.addEventListener('keyup', (event) => {
@@ -336,7 +324,7 @@ document.addEventListener('keyup', (event) => {
     if (playing) tryCapture();
     return;
   }
-  if (event.code === 'Tab') stats.show(false);
+  if (actionOf(settings.keys, event.code) === 'stats') stats.show(false);
   else if (playing) queue.add({ t: event.timeStamp, type: 'key', code: event.code, down: false });
 });
 window.addEventListener('blur', () => {

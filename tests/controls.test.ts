@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { angleToTravel } from '../src/client/input/foot-travel.ts';
 import type { InputEvent } from '../src/client/input/queue.ts';
-import { PICK, PRESETS, RodControls, SHIFT, SLIDE_KEYS, TURN_KEYS } from '../src/client/input/rod-controls.ts';
+import { PRESETS, RodControls } from '../src/client/input/rod-controls.ts';
 import { mmPerCount } from '../src/client/input/sensitivity.ts';
-import { KEY_GROUPS } from '../src/client/keybinds.ts';
+import { type Action, DEFAULT_KEYS, KEY_GROUPS, keyName, readKeys, rebind, refusal } from '../src/client/keybinds.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, ROW_COLORS } from '../src/client/palette.ts';
 import { DEFAULT_ROW_COLORS } from '../src/client/row-colors.ts';
 import { parseSettings, writeSettings } from '../src/client/settings.ts';
@@ -30,6 +30,7 @@ import { ballSpeed } from './helpers.ts';
 
 const DEFENCE = 1;
 const MIDFIELD = 2;
+const PICK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 const ATTACK = 3;
 const SLIDE_MM = 0.25;
 /** The foot has caught up with the hand after this many ticks. */
@@ -681,12 +682,71 @@ describe('saved settings', () => {
   });
 });
 
-test('the menu lists every key that moves or picks a row', () => {
-  const listed = KEY_GROUPS.flatMap(({ keys }) => keys.flatMap(({ codes }) => codes));
-  for (const code of [...PICK, ...Object.keys(PRESETS), ...Object.keys(SLIDE_KEYS), ...Object.keys(TURN_KEYS), ...SHIFT]) {
-    expect(listed).toContain(code);
-  }
-  expect(new Set(listed).size).toBe(listed.length);
+describe('keys of the player', () => {
+  const ACTIONS = Object.keys(DEFAULT_KEYS) as Action[];
+  const listed = KEY_GROUPS.flatMap(({ keys }) => keys);
+
+  test('the menu lists every action once, and every preset as fixed', () => {
+    const own = listed.flatMap((key) => ('action' in key ? [key.action] : []));
+    expect(own.toSorted()).toEqual(ACTIONS.toSorted());
+    const fixed = listed.flatMap((key) => ('code' in key ? [key.code] : []));
+    expect(fixed.toSorted()).toEqual([...Object.keys(PRESETS), 'Escape'].toSorted());
+  });
+
+  test('a new key does the work and the old one no longer does', () => {
+    const { controls, tick, run, command } = setUp(0, 300);
+    let keys = rebind(DEFAULT_KEYS, 'up', 'ArrowUp');
+    keys = rebind(keys, 'right', 'ArrowRight');
+    keys = rebind(keys, 'slow', 'Space');
+    keys = rebind(keys, 'goalkeeper', 'KeyZ');
+    controls.setKeys(keys);
+    tick(down('KeyW'), down('KeyD'), down('Digit1'));
+    expect(command(MIDFIELD, I.slide)).toBe(0);
+    expect(command(MIDFIELD, I.spin)).toBe(0);
+    expect(controls.held()[0].slot).toBe(ATTACK);
+    tick(down('ArrowUp'), down('ArrowRight'));
+    run(60);
+    const [slide, spin] = [command(MIDFIELD, I.slide), command(MIDFIELD, I.spin)];
+    expect(slide).toBeLessThan(0);
+    expect(spin).toBeGreaterThan(0);
+    tick(down('Space'));
+    expect(command(MIDFIELD, I.slide)).toBeGreaterThan(slide);
+    expect(command(MIDFIELD, I.spin)).toBeLessThan(spin);
+    tick(down('KeyZ'));
+    expect(controls.held()[0].slot).toBe(0);
+  });
+
+  test('a key that is taken changes places with the old one', () => {
+    const keys = rebind(DEFAULT_KEYS, 'up', 'KeyR');
+    expect(keys).toEqual({ ...DEFAULT_KEYS, up: 'KeyR', toss: 'KeyW' });
+    expect(rebind(DEFAULT_KEYS, 'up', 'KeyW')).toEqual(DEFAULT_KEYS);
+    expect(rebind(DEFAULT_KEYS, 'up', 'ShiftRight')).toEqual({ ...DEFAULT_KEYS, up: 'ShiftLeft', slow: 'KeyW' });
+    // Ctrl keeps this one apart from the others.
+    expect(rebind(DEFAULT_KEYS, 'meter', 'KeyR')).toEqual({ ...DEFAULT_KEYS, meter: 'KeyR' });
+  });
+
+  test('keys that are fixed or belong to the browser are refused', () => {
+    for (const code of ['KeyQ', 'KeyE', 'Escape', 'ControlLeft', 'AltLeft', 'MetaLeft', 'CapsLock', 'F5', 'F11', '']) {
+      expect(refusal('up', code)).not.toBeNull();
+      expect(rebind(DEFAULT_KEYS, 'up', code)).toBe(DEFAULT_KEYS);
+    }
+    for (const code of ['KeyW', 'KeyT', 'KeyN', 'Tab', 'Digit1']) expect(refusal('meter', code)).not.toBeNull();
+  });
+
+  test('are saved, and broken ones never leave two actions on one key', () => {
+    const swapped = rebind(rebind(rebind(DEFAULT_KEYS, 'up', 'KeyS'), 'toss', 'Tab'), 'left', 'Digit4');
+    const settings = { ...parseSettings(null), keys: swapped };
+    expect(parseSettings(writeSettings(settings)).keys).toEqual(swapped);
+    expect(readKeys({ up: 'KeyQ', down: 7, dance: 'KeyZ' })).toEqual(DEFAULT_KEYS);
+    for (const broken of [{ up: 'KeyX', down: 'KeyX' }, { up: 'KeyS' }, 'red', null, [], { left: 'KeyD', toss: 'KeyD' }]) {
+      const { meter, ...rest } = readKeys(broken);
+      expect(new Set(Object.values(rest)).size).toBe(ACTIONS.length - 1);
+    }
+  });
+
+  test('have short names', () => {
+    expect(['KeyW', 'Digit4', 'Numpad4', 'Space', 'PageUp'].map(keyName)).toEqual(['W', '4', 'Num 4', 'Space', 'PgUp']);
+  });
 });
 
 describe('ball settings', () => {

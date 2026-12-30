@@ -199,6 +199,11 @@ label:has(:focus-visible),
   margin: 0 auto;
 }
 
+#reset-keys {
+  width: 100%;
+  margin-top: calc(var(--block) * 0.7);
+}
+
 h2 {
   margin: calc(var(--block) * 0.5) 0 calc(var(--block) * 0.2);
   font-size: 1em;
@@ -212,13 +217,20 @@ h2 {
   margin-bottom: calc(var(--block) * 0.32);
 }
 
-kbd[data-block] {
+kbd[data-block],
+.key {
   flex: none;
   width: calc(var(--block) * 1.25);
   font-size: 1.6em;
 }
 
-kbd svg {
+/* Names like "PgUp" on a block made for one letter. */
+:is(kbd, .key) .long {
+  font-size: 0.6em;
+}
+
+:is(kbd, .key) svg {
+  display: block;
   width: calc(var(--block) * 0.72);
   height: calc(var(--block) * 0.72);
   fill: currentColor;
