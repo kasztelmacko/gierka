@@ -30,12 +30,16 @@ const STATS_TOP = 196;
 /** Every goal is a cube beside the card, in stacks. */
 const CUBE = 27;
 const STACK = 5;
-const CUBES_ASIDE = 120;
+const CUBES_ASIDE = 122;
+/** So far in front of the card that they stand clear of it. */
+const CUBES_AHEAD = 62;
 /** The cards fall once the rows are gone, one after another, and then the cubes. */
 const CARDS_AFTER_MS = 1100;
 const CARD_AFTER_MS = 130;
 const CUBES_AFTER_MS = 750;
 const CUBE_AFTER_MS = 110;
+
+const UP = new THREE.Vector3(0, 1, 0);
 
 const { body: bodyShape, face: faceShape } = cardShapes(HEIGHT);
 
@@ -124,14 +128,17 @@ export class ResultCards {
       const [x, z] = SPOTS[result.place];
       const card = build(result);
       card.position.set(x, 0, z);
-      card.rotation.y = facing(SPOTS[result.place]);
+      const turn = facing(SPOTS[result.place]);
+      card.rotation.y = turn;
       const since = now + i * CARD_AFTER_MS;
-      const aside = result.place < 2 ? -CUBES_ASIDE : CUBES_ASIDE;
+      const side = result.place < 2 ? -1 : 1;
       const cubes = Array.from({ length: result.goals }, (_, n) => {
         const cube = box(CUBE, CUBE, CUBE, 3, result.color, 0.45);
         const height = CUBE / 2 + (n % STACK) * (CUBE + 1);
-        // The next stack stands in front of the one before.
-        cube.position.set(x + aside, height, z + 10 + Math.floor(n / STACK) * (CUBE + 3));
+        // The next stack stands in front of the one before and further out, so that all cubes can be counted.
+        const stack = Math.floor(n / STACK);
+        cube.position.set(side * (CUBES_ASIDE + stack * 20), height, CUBES_AHEAD + stack * (CUBE + 3)).applyAxisAngle(UP, turn).add(card.position);
+        cube.rotation.y = turn;
         return { object: cube, height, since: since + CUBES_AFTER_MS + n * CUBE_AFTER_MS };
       });
       return [{ object: card, height: 0, since }, ...cubes];
