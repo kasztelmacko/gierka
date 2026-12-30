@@ -1,5 +1,5 @@
 const MOUSE =
-  '<rect x="9" y="6.5" width="14" height="19" rx="6" /><path d="M16 10v5" stroke="var(--main-light)" stroke-width="2" />';
+  '<rect x="9" y="6.5" width="14" height="19" rx="6" /><path d="M16 10v5" stroke="var(--main-dark)" stroke-width="2" />';
 
 const svg = (shapes: string) => `<svg viewBox="0 0 32 32" aria-hidden="true">${shapes}</svg>`;
 
