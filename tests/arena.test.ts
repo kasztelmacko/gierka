@@ -130,19 +130,19 @@ test.each(OPEN_GOALS)('a ball that flies over a goal of the %s is out of play, a
   }
 });
 
-test('a ball that flies into the stands of the stadium stays on top of them', () => {
-  for (const [vx, vy] of [[0, 14], [0, -14], [11, 8], [-11, -8]]) {
+test('a ball that flies into the stands of the gym stays on top of them', () => {
+  for (const [vx, vy] of [[0, 14], [0, -14], [2, 15], [-2, -15]]) {
     const s = launch([150, 0, 130], [vx, vy, 7]);
-    for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput(), 'stadium');
+    for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput(), 'gym');
     let reached = 0;
     for (let i = 0; i < GOAL_PAUSE_TICKS - 1; i++) {
-      step(s, createInput(), 'stadium');
+      step(s, createInput(), 'gym');
       const [x, y, z] = place(s);
-      const inStands = Math.abs(y) > 500 && Math.abs(y) < 750 && Math.abs(x) < 640;
+      const inStands = Math.abs(y) > 800 && Math.abs(y) < 1040 && Math.abs(x) < 380;
       if (inStands) reached++;
-      if (inStands && z < 60) throw new Error(`under the stands at ${place(s)}`);
+      if (inStands && z < 38 + BALL_R) throw new Error(`under the stands at ${place(s)}`);
     }
-    if (vx === 0) expect(reached).toBeGreaterThan(0);
+    expect(reached).toBeGreaterThan(0);
   }
 });
 

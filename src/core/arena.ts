@@ -98,22 +98,14 @@ function onGround(
   return { ...shape, solids: withScore(solids), ground, bottom: 0, scoreX, scoreHeight };
 }
 
-/**
- * The stands of the stadium, two rows to a step and as high as the heads of the fans. A step has a
- * long block on every side, and a square one that fills the round corner.
- */
-const stands = (at: Both): Solid[] =>
-  [0, 1, 2, 3, 4].flatMap((k) => {
-    const out = k * 64;
-    const top = 60 + k * 34;
-    return [
-      at(782 + out, 1090, -354, 354, top),
-      ...[1, -1].flatMap((s) => [
-        at(0, 670, s * (466 + out), s * 774, top),
-        at(728 + out * 0.7, 1000, s * (412 + out * 0.7), s * 700, top),
-      ]),
-    ];
-  });
+/** The wooden stands along the walls of the gym, in three parts with a gap between them. */
+const benches = (at: Both): Solid[] =>
+  [0, 1, 2, 3, 4].flatMap((k) =>
+    [1, -1].flatMap((s) => {
+      const [near, far, top] = [s * (796 + k * 50), s * (844 + k * 50), 38.5 + k * 34];
+      return [at(0, 390, near, far, top), at(470, 1250, near, far, top)];
+    }),
+  );
 
 /** Deep in the fog under the roof, where a ball cannot be seen any more, not even when it bounces. */
 const FOG_FLOOR = -1800;
@@ -160,12 +152,11 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
       at(606, 690, s * 344, s * 428, 124),
     ]),
   ]),
-  /** Advertising boards, open goals with a scoreboard behind them, and stands all around. */
+  /** Advertising boards, and open goals with a scoreboard behind them. */
   stadium: onGround({ halfY: 374, halfX: 700, endHalfY: 112, endX: 626 }, (at) => [
     // The scoreboard leans back.
     at(716, 744, -190, 190, 136, 108),
     at(740, 772, -190, 190, 164, 108),
-    ...stands(at),
   ], { scoreX: 722, scoreHeight: 152 }),
   /** A roof with low blocks around the pitch, between two skyscrapers. Past its edges, the ball falls into the fog. */
   cyberpunk: onGround({ halfY: 380, halfX: 844, endHalfY: 183, endX: 636 }, (at) => [
@@ -188,8 +179,9 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
     at(862, 878, -8, 8, 253),
     at(881, 947, -41, 41, 47),
     // The walls of the hall.
-    at(1080, 1140, -780, 780, 520),
-    ...[1, -1].map((s) => at(0, 1080, s * 720, s * 780, 520)),
+    at(1750, 1810, -1120, 1120, 520),
+    ...[1, -1].map((s) => at(0, 1750, s * 1060, s * 1120, 520)),
+    ...benches(at),
   ], { scoreX: 726, scoreHeight: 128 }),
 };
 

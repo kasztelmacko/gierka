@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RODS } from '../../../core/index.ts';
 import { type ArenaLook, cheerAt, glowing, groundMesh, patch, pitchPaint, randomFrom, Scenery, surface, Swarm, WALL_ORDER } from './scenery.ts';
+import { fadeEdges } from '../surroundings/kit.ts';
+import { village } from '../surroundings/village.ts';
 
 // A castle. Its curtain wall holds the rows, and the goals are the gates of two gatehouses, with the
 // score on their battlements. A moat goes around it all. The walls, the gatehouses and the towers are
@@ -34,7 +36,8 @@ function build() {
     g.fillStyle = color;
     g.fill();
   };
-  root.add(groundMesh(2800, 2000, 0, (g) => {
+  village(root);
+  root.add(fadeEdges(groundMesh(2800, 2000, 0, (g) => {
     g.fillStyle = '#86b765';
     g.fillRect(-1400, -1000, 2800, 2000);
     for (let i = 0; i < 150; i++) {
@@ -53,7 +56,7 @@ function build() {
       g.ellipse(x, z, span(5, 13), span(4, 9), next() * 3, 0, 7);
       g.fill();
     }
-  }));
+  })));
 
   /** Rows of blocks between two points along x or z, shifted by half a block in every other row. */
   const course = (from: number, to: number, y: number, h: number, deep: number, at: number, along: 'x' | 'z', shift: boolean) => {
@@ -191,13 +194,6 @@ function build() {
   }
   yard.add(new THREE.SphereGeometry(5.5, 10, 8), '#f7d9e6', -455, 5, 528);
   yard.add(new THREE.SphereGeometry(5.5, 10, 8), '#f7d9e6', 520, 5, 528);
-  const bush = new THREE.IcosahedronGeometry(1, 3);
-  for (const [x, z] of [[-1130, -640], [-820, -700], [-250, -690], [420, -700], [900, -690], [1160, -560], [-1150, 560], [1140, 610]]) {
-    for (let k = 0; k < 3; k++) {
-      const r = span(26, 44);
-      yard.add(bush, pick(['#5d9450', '#669e58', '#548a48']), x + (k - 1) * 40, r * 0.55, z + span(-14, 14), { size: [r, r * 0.85, r] });
-    }
-  }
   wall.into(root, WALL_ORDER);
   yard.into(root);
 
@@ -237,6 +233,7 @@ export const castle: ArenaLook = {
   },
   ink: '#33293a',
   sky: '#a9d3e6',
+  haze: true,
   bounce: '#a9b27e',
   sun: '#fff4e0',
   build,

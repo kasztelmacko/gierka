@@ -9,6 +9,8 @@ export interface ArenaLook {
   /** The numbers of the rows. */
   readonly ink: string;
   readonly sky: string;
+  /** What is far away fades into the sky. */
+  readonly haze?: boolean;
   /** Light from below. */
   readonly bounce: string;
   readonly sun: string;

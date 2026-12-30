@@ -50,6 +50,7 @@ import { type Paint, pitchTexture } from './pitch.ts';
 import { FILL_STEPS, labelTexture } from './row-label.ts';
 import { joinParts, roundedBox, standard } from './shapes.ts';
 import { addTable } from './standard-table.ts';
+import { clubRoom } from './surroundings/club-room.ts';
 import { ENEMY_ROW, LOOK, mix } from '../../net/palette.ts';
 import { eyesAbovePitch, USUAL_HEIGHT } from '../settings/player-height.ts';
 import { DEFAULT_ROW_COLORS, type RowColors } from '../settings/row-colors.ts';
@@ -276,6 +277,7 @@ export class TableScene {
     scenery?.celebrate(1, Infinity);
 
     this.sky.set(theme?.sky ?? LOOK.room);
+    this.scene.fog = !theme ? new THREE.Fog(this.sky, 3300, 6500) : theme.haze ? new THREE.Fog(this.sky, 2500, 4600) : null;
     this.bounce.groundColor.set(theme?.bounce ?? mix(LOOK.dark, LOOK.light, 0.4));
     this.sun.color.set(theme?.sun ?? 0xffffff);
     this.front.visible = theme !== undefined;
@@ -304,7 +306,10 @@ export class TableScene {
     pitch.rotation.x = -Math.PI / 2;
     pitch.receiveShadow = true;
     root.add(pitch);
-    if (!scenery) addTable(root);
+    if (!scenery) {
+      addTable(root);
+      root.add(clubRoom());
+    }
     this.addScoreSticks(root, arena, paint);
     this.scene.add(root);
     return { paint, root, scenery };

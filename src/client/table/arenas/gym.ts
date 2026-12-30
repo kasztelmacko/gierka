@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FIELD_HALF_X, FIELD_HALF_Y, RODS } from '../../../core/index.ts';
 import { type ArenaLook, cheerAt, groundMesh, patch, pitchPaint, randomFrom, Scenery, WALL_ORDER } from './scenery.ts';
+import { bigHall, hallLines } from '../surroundings/hall.ts';
 
 // School sports hall. The pitch is on the parquet between the painted lines of other sports. Wooden vaulting
 // boxes hold the rows, and the goals are striped handball goals with a net. Behind each lies a pile of mats under
@@ -18,8 +19,8 @@ const MATS = ['#3f6ea3', '#4b8a68', '#3f6ea3'];
 const SLOT = '#4d3626';
 const ORANGE = '#d4783c';
 
-const HALL_X = 1080;
-const HALL_Z = 720;
+const HALL_X = 1750;
+const HALL_Z = 1060;
 const MAT_TOP = 96;
 /** The middle of the rim, and its radius. */
 const RIM_X = 752;
@@ -64,15 +65,6 @@ function build() {
 
   root.add(groundMesh(HALL_X * 2, HALL_Z * 2, 0, (g) => {
     parquet(g, HALL_X, HALL_Z, { pick, span });
-    // Light from the windows.
-    for (const s of [1, -1]) {
-      for (let i = -2; i <= 2; i++) {
-        g.fillStyle = 'rgba(255,238,200,0.13)';
-        g.beginPath();
-        for (const [x, z] of [[-70, 400], [70, 400], [130, 640], [-10, 640]]) g.lineTo(s * (i * 380 + x), s * z);
-        g.fill();
-      }
-    }
     // The lines of the other sports go on around the pitch.
     const line = (color: string, w: number, draw: () => void) => {
       g.strokeStyle = color;
@@ -92,6 +84,7 @@ function build() {
       });
       line('#e9e3d2', 9, () => (g.moveTo(0, s * 380), g.lineTo(0, s * 545)));
     }
+    hallLines(g);
     for (let i = 0; i < 26; i++) patch(g, span(-HALL_X, HALL_X), span(-HALL_Z, HALL_Z), span(120, 260), i % 2 ? '255,226,180' : '92,60,36', 0.12);
   }));
 
@@ -274,14 +267,14 @@ function build() {
       g.fillStyle = WOOD_DARK;
       g.fillRect(0, 506, w, 14);
       if (!windows) return;
-      for (let i = 0; i < 5; i++) {
-        const x = w / 2 + (i - 2) * 380 - 140;
+      for (let i = 0; i < 9; i++) {
+        const x = w / 2 + (i - 4) * 380 - 140;
         g.fillStyle = '#f6f4ec';
-        g.fillRect(x, 50, 280, 190);
+        g.fillRect(x, 80, 280, 190);
         for (let k = 0; k < 4; k++) {
           for (let j = 0; j < 2; j++) {
             g.fillStyle = (k + j + i) % 3 ? '#bcdcea' : '#cfe8f1';
-            g.fillRect(x + 8 + k * 67.5, 58 + j * 90, 61, 84);
+            g.fillRect(x + 8 + k * 67.5, 88 + j * 90, 61, 84);
           }
         }
       }
@@ -296,7 +289,7 @@ function build() {
     side(HALL_X * 2, 0, s * HALL_Z, s > 0 ? Math.PI : 0, true);
     side(HALL_Z * 2, s * HALL_X, 0, (-s * Math.PI) / 2, false);
     // Wall bars on the end walls.
-    for (const z of [-520, -390, -260, 260, 390, 520]) {
+    for (const z of [-860, -730, -600, -470, 470, 600, 730, 860]) {
       for (const q of [-58, 58]) hall.box(16, 262, 7, s * (HALL_X - 12), 132, z + q, WOOD[1]);
       for (let k = 0; k < 13; k++) hall.add(round, WOOD[0], s * (HALL_X - 18), 18 + k * 19, z, { rx: Math.PI / 2, size: [3, 116, 3] });
     }
@@ -307,6 +300,7 @@ function build() {
     hall.box(3, 5, 24, s * (HALL_X - 9), 420, s * 10, SLOT);
   }
 
+  bigHall(root);
   wall.into(root, WALL_ORDER);
   hall.into(root);
 
@@ -349,6 +343,7 @@ export const gym: ArenaLook = {
   },
   ink: '#fff8ea',
   sky: '#d9d2bd',
+  haze: true,
   bounce: '#b08d68',
   sun: '#fff6e4',
   floor: (g) => parquet(g, FIELD_HALF_X, FIELD_HALF_Y, randomFrom(412)),

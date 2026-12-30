@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RODS } from '../../../core/index.ts';
 import { type ArenaLook, cheerAt, glowing, groundMesh, patch, pitchPaint, randomFrom, Scenery, surface, Swarm, WALL_ORDER } from './scenery.ts';
+import { farm } from '../surroundings/farm.ts';
+import { fadeEdges } from '../surroundings/kit.ts';
 
 // A lawn behind the house. The fence is the wall that holds the rows, and a farmhouse stands behind
 // either goal. Its walls and roof are solid in src/core/arena.ts, the things on the lawn are not.
@@ -34,7 +36,8 @@ function build() {
   const lawn = new Scenery(true);
   const wall = new Scenery();
 
-  root.add(groundMesh(2640, 1940, -50, (g) => {
+  farm(root);
+  root.add(fadeEdges(groundMesh(2640, 1940, -50, (g) => {
     g.fillStyle = '#6fc256';
     g.fillRect(-1320, -1020, 2640, 1940);
     for (let i = 0; i < 150; i++) {
@@ -50,7 +53,7 @@ function build() {
       g.fillStyle = color;
       g.fill();
     }
-  }));
+  })));
 
   // The fence. Its top is as high as the wall that the ball meets.
   const plank = (x: number, z: number, along: boolean) => {
@@ -114,7 +117,7 @@ function build() {
     return { end, floor };
   });
 
-  // A few tufts and flowers, a pond with two ducks, hay, and a hedge around it all.
+  // A few tufts and flowers, a pond with two ducks, and hay.
   const free = (): [number, number] => {
     for (;;) {
       const [x, z] = [span(-1200, 1200), span(-900, 860)];
@@ -160,10 +163,6 @@ function build() {
       part(3, 4, 4, '#2b1a12', s * 8, 37, 18);
     }
   }
-  for (let i = 0; i < 6; i++) lawn.box(424, 74, 74, -1050 + i * 420, 30, -780, i % 2 ? '#4a9a45' : '#469441');
-  for (let i = 0; i < 4; i++) {
-    for (const s of [1, -1]) lawn.box(74, 74, 414, s * 1240, 30, -600 + i * 410, i % 2 ? '#4a9a45' : '#469441');
-  }
   wall.into(root, WALL_ORDER);
   lawn.into(root);
 
@@ -201,6 +200,7 @@ export const backyard: ArenaLook = {
   },
   ink: '#3d2413',
   sky: '#9ed8f2',
+  haze: true,
   bounce: '#8fbf6a',
   sun: '#ffffff',
   build,
