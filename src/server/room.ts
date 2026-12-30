@@ -297,12 +297,13 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
 
   /** Tells every player what their rows did in the match. */
   private sumUp(): void {
-    const { time, best } = this.touches;
+    const { time, best, saves } = this.touches;
     const all = time.reduce((sum, steps) => sum + steps, 0);
     for (const member of seatedIn(this.state)) {
       const own = RODS.map((_, rod) => rod).filter((rod) => plays(member.seat, this.sizes, rod));
       member.bestShot = Math.round(Math.max(...own.map((rod) => best[rod])));
       member.ballTime = Math.round((100 * own.reduce((sum, rod) => sum + time[rod], 0)) / Math.max(all, 1));
+      member.saves = Math.min(255, own.reduce((sum, rod) => sum + saves[rod], 0));
     }
   }
 
@@ -322,7 +323,7 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
     this.scorers = new Scorers();
     this.spins = new Spins();
     this.touches = new Touches();
-    for (const member of this.members) member.goals = member.ownGoals = member.bestShot = member.ballTime = 0;
+    for (const member of this.members) member.goals = member.ownGoals = member.bestShot = member.ballTime = member.saves = 0;
     this.world.seed = randomSeed();
     // The toss gives nobody an advantage, and the countdown before it lets everyone get to the table.
     this.world.open();

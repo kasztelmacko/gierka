@@ -491,12 +491,14 @@ describe('a room', () => {
     say('a', 'start');
     skipCountdown();
     const { state } = room['world'];
-    const { time, best } = room['touches'];
+    const { time, best, saves } = room['touches'];
+    saves[TEAM_RODS[0][0]] = 2;
+    saves[TEAM_RODS[0][1]] = 3;
     // The goalie, the attacker and the one who plays alone.
     [[TEAM_RODS[0][0], 100, 9], [TEAM_RODS[0][1], 200, 21.4], [TEAM_RODS[0][3], 300, 30], [TEAM_RODS[1][2], 400, 12]].forEach(
       ([rod, steps, speed]) => ([time[rod], best[rod]] = [steps, speed]),
     );
-    const stats = () => ['a', 'c', 'b'].map((id) => room.state.members.get(id)!).map(({ bestShot, ballTime }) => [bestShot, ballTime]);
+    const stats = () => ['a', 'c', 'b'].map((id) => room.state.members.get(id)!).map(({ bestShot, ballTime, saves }) => [bestShot, ballTime, saves]);
     const score = () => {
       room['forgetTouches']();
       state[S.goalTimer] = 0;
@@ -510,13 +512,13 @@ describe('a room', () => {
     room['scorers'].follow(state, 0);
     score();
     expect(state[S.score_team_1]).toBe(9);
-    expect(stats()).toEqual([[0, 0], [0, 0], [0, 0]]);
+    expect(stats()).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]]);
     score();
     expect(state[S.score_team_1]).toBe(10);
-    expect(stats()).toEqual([[21, 30], [30, 30], [12, 40]]);
+    expect(stats()).toEqual([[21, 30, 5], [30, 30, 0], [12, 40, 0]]);
     state[S.goalTimer] = 0;
     say('a', 'start');
-    expect(stats()).toEqual([[0, 0], [0, 0], [0, 0]]);
+    expect(stats()).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]]);
   });
 
   test('passes on the ping of each player, whatever a browser sends', () => {

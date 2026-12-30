@@ -4,7 +4,7 @@ import { teamAt } from '../net/seats.ts';
 import { type RoomState, seatedIn } from '../net/state.ts';
 import { byId, element } from './dom.ts';
 import { inkOn, LOOK } from './palette.ts';
-import { positionOf } from './players.ts';
+import { positionOf, POSITIONS } from './players.ts';
 import { type Result, ResultCards } from './result-cards.ts';
 import type { Margins, TableScene } from './scene.ts';
 import { bestOf, verdict, winnerOf } from './verdict.ts';
@@ -75,7 +75,9 @@ export class Ending {
       goals: player.goals,
       stats: [
         ['own goals', String(player.ownGoals)],
-        ['best shot', player.bestShot > 0 ? `${player.bestShot} km/h` : '-'],
+        positionOf(player.seat, state) === POSITIONS[0]
+          ? ['saves', String(player.saves)]
+          : ['best shot', player.bestShot > 0 ? `${player.bestShot} km/h` : '-'],
         ['on the ball', `${player.ballTime}%`],
       ],
     }));
