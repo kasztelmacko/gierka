@@ -10,14 +10,13 @@ import { GpuNotice } from './gpu-notice.ts';
 import { InputQueue } from './input/queue.ts';
 import { RodControls } from './input/rod-controls.ts';
 import { KeyPicker } from './key-picker.ts';
-import { actionOf, PRESET_ACTIONS } from './keybinds.ts';
+import { actionOf } from './keybinds.ts';
 import { Lobby } from './lobby.ts';
 import { MenuBlocks } from './menu-blocks.ts';
 import { Meter } from './meter.ts';
 import { Online } from './online.ts';
 import { readHeight, SHORTEST, TALLEST } from './player-height.ts';
 import { PresetPicker } from './preset-picker.ts';
-import { describePair } from './presets.ts';
 import { RowColorPicker } from './row-colors.ts';
 import { TableScene } from './scene.ts';
 import { LOOK } from './palette.ts';
@@ -109,14 +108,20 @@ const rowColorPicker = new RowColorPicker(byId('row-colors'), (colors) => {
 function refreshRowColors(): void {
   rowColorPicker.show(settings.rowColors);
   scene.setRowColors(settings.rowColors);
-  refreshPresets();
+  // The rows have the same colours in the menu as on the table.
+  for (const part of document.querySelectorAll<HTMLElement>('[data-hand]')) {
+    part.dataset.block = settings.rowColors[part.dataset.hand === 'primary' ? 0 : 1];
+  }
 }
 
-const keyPicker = new KeyPicker(byId('panel-keys'), (keys) => {
+const keyPicker = new KeyPicker((keys) => {
   settings.keys = keys;
   saveSettings(settings);
   refreshKeys();
-});
+}, refreshNote);
+keyPicker.list(byId('panel-rows'), 'rows');
+keyPicker.list(byId('panel-other'), 'other');
+byId('panel-other').append(keyPicker.resetButton());
 
 function refreshKeys(): void {
   keyPicker.show(settings.keys);
@@ -130,10 +135,8 @@ const presetPicker = new PresetPicker(byId('panel-presets'), keyPicker, (presets
 });
 
 function refreshPresets(): void {
-  const { presets, rowColors } = settings;
-  presetPicker.show(presets, rowColors);
-  controls.setPresets(presets);
-  PRESET_ACTIONS.forEach((action, which) => keyPicker.describe(action, describePair(presets[which])));
+  presetPicker.show(settings.presets);
+  controls.setPresets(settings.presets);
 }
 
 /** The other tabs in the same list close. */
@@ -144,6 +147,8 @@ function openTab(tab: HTMLButtonElement): void {
     other.tabIndex = open ? 0 : -1;
     byId(other.getAttribute('aria-controls')!).hidden = !open;
   }
+  keyPicker.stop();
+  refreshNote();
 }
 
 const tabsBeside = (tab: HTMLButtonElement) => [
@@ -182,6 +187,7 @@ function refresh(): void {
   refreshHeight();
   refreshKeys();
   refreshRowColors();
+  refreshPresets();
   const look = currentLook();
   scene.setArena(look.arena);
   scene.setTeamColors(look.colors);
@@ -197,8 +203,14 @@ function refreshExits(): void {
   byId('take-place').hidden = !(watching() && room?.waiting);
   byId('end-match').hidden = !(inMatch && room?.host === online.id);
   byId('exit').querySelector('span')!.textContent = inMatch ? 'leave game' : room ? 'lobby' : 'start menu';
+  refreshNote();
+}
+
+/** The line at the bottom of the settings: what a click or a key does now. */
+function refreshNote(): void {
   const back = { start: 'the start menu', lobby: 'the lobby', play: 'the game', end: 'the final table' }[behind];
-  byId('esc-note').textContent = `Esc goes back to ${back}.`;
+  const hint = byId('panel-keys').hidden ? '' : 'Click a light key to change it. ';
+  byId('esc-note').textContent = keyPicker.note ?? `${hint}Esc goes back to ${back}.`;
 }
 
 let toastTimer = 0;

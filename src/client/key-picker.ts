@@ -1,12 +1,21 @@
 import { block, element } from './dom.ts';
 import { KEY_ICONS } from './key-icons.ts';
-import { type Action, DEFAULT_KEYS, KEY_GROUPS, keyIcon, keyName, type Keys, rebind, refusal } from './keybinds.ts';
+import {
+  type Action,
+  DEFAULT_KEYS,
+  KEY_GROUPS,
+  type KeyGroup,
+  keyIcon,
+  keyName,
+  type Keys,
+  rebind,
+  refusal,
+} from './keybinds.ts';
 
 interface OwnRow {
   readonly action: Action;
-  does: string;
+  readonly does: string;
   readonly cap: HTMLElement;
-  readonly label: HTMLElement;
 }
 
 /** The text of a block sits in a span, which moves with its front. */
@@ -17,77 +26,76 @@ function write(cap: HTMLElement, name: string, icon?: keyof typeof KEY_ICONS): v
   cap.replaceChildren(text);
 }
 
-function line(cap: HTMLElement, label: HTMLElement): HTMLElement {
+function line(cap: HTMLElement, does: string): HTMLElement {
   const row = element('div', 'row');
-  row.append(cap, block('i', 'stick'), label);
+  row.append(cap, block('i', 'stick'), block('span', 'dark', does));
   return row;
 }
 
-/**
- * The list of all controls in the settings, and the keys that other tabs show too. A click on a light block
- * waits for the new key of that action.
- */
+/** The keys in the settings. A click on a light block waits for the new key of that action. */
 export class KeyPicker {
+  /** What to do now while it waits for a key, or null. */
+  note: string | null = null;
   private keys = DEFAULT_KEYS;
   private readonly rows: OwnRow[] = [];
   private waiting: OwnRow | null = null;
-  private shown = false;
 
-  constructor(host: HTMLElement, private readonly choose: (keys: Keys) => void) {
-    host.append(element('p', '', 'Click a light key to change it. The dark ones are fixed.'));
-    for (const { title, keys } of KEY_GROUPS) {
-      const section = element('section');
-      section.append(element('h2', '', title));
+  constructor(private readonly choose: (keys: Keys) => void, private readonly noted: () => void) {}
+
+  /** Adds the controls that belong to this tab. */
+  list(host: HTMLElement, tab: KeyGroup['tab']): void {
+    for (const { title, hand, wide, keys } of KEY_GROUPS.filter((group) => group.tab === tab)) {
+      const section = element('section', wide ? 'wide' : '');
+      const heading = element('h2', '', title);
+      if (hand) {
+        const dot = block('i', 'stick');
+        dot.dataset.hand = hand;
+        heading.prepend(dot);
+      }
+      const rows = element('div', 'rows');
       for (const key of keys) {
         if ('action' in key) {
-          section.append(this.row(key.action, key.does));
+          rows.append(this.row(key.action, key.does));
           continue;
         }
         const cap = block('kbd', 'dark');
         write(cap, key.key, key.icon);
-        section.append(line(cap, block('span', 'dark', key.does)));
+        rows.append(line(cap, key.does));
       }
+      section.append(heading, rows);
       host.append(section);
     }
-    const reset = block('button', 'dark');
-    reset.id = 'reset-keys';
-    reset.append(element('span', '', 'back to the usual keys'));
-    reset.addEventListener('click', () => this.choose(DEFAULT_KEYS));
-    host.append(reset);
   }
 
-  /** A new line with the key of this action, to change it there. */
+  /** A line with the key of this action, to change it there. */
   row(action: Action, does: string): HTMLElement {
     const cap = block('button', 'light');
-    const label = block('span', 'dark', does);
-    const row: OwnRow = { action, does, cap, label };
+    const row: OwnRow = { action, does, cap };
     cap.classList.add('key');
-    label.setAttribute('aria-live', 'polite');
     cap.addEventListener('click', () => {
       this.stop();
       this.waiting = row;
       // Some browsers do not focus a button on a click, and losing the focus ends the wait.
       cap.focus();
-      this.refresh();
+      this.say(action === 'meter' ? `Press a letter for "${does}".` : `Press a key for "${does}".`);
     });
     cap.addEventListener('blur', () => {
       if (this.waiting === row) this.stop();
     });
     this.rows.push(row);
-    return line(cap, label);
+    return line(cap, does);
   }
 
-  /** Changes what the list says about this action. */
-  describe(action: Action, does: string): void {
-    const row = this.rows.find((other) => other.action === action)!;
-    if (row.does === does) return;
-    row.does = does;
-    this.refresh();
+  /** A button that brings all the usual keys back. */
+  resetButton(): HTMLElement {
+    const reset = block('button', 'dark');
+    reset.id = 'reset-keys';
+    reset.append(element('span', '', 'back to the usual keys'));
+    reset.addEventListener('click', () => this.choose(DEFAULT_KEYS));
+    return reset;
   }
 
   show(keys: Keys): void {
-    if (keys === this.keys && this.shown) return;
-    this.shown = true;
     this.keys = keys;
     this.refresh();
   }
@@ -96,7 +104,7 @@ export class KeyPicker {
   stop(): void {
     if (!this.waiting) return;
     this.waiting = null;
-    this.refresh();
+    this.say(null);
   }
 
   /** Takes a key press if one is waited for. Says whether it did. */
@@ -104,7 +112,7 @@ export class KeyPicker {
     if (!this.waiting) return false;
     event.preventDefault();
     if (event.repeat) return true;
-    const { action, label } = this.waiting;
+    const { action } = this.waiting;
     if (event.code === 'Escape') {
       this.stop();
       return true;
@@ -113,24 +121,28 @@ export class KeyPicker {
     if (action === 'meter' && event.code.startsWith('Control')) return true;
     const why = refusal(action, event.code);
     if (why) {
-      label.textContent = why;
+      this.say(why);
       return true;
     }
-    this.waiting = null;
+    this.stop();
     this.choose(rebind(this.keys, action, event.code));
     return true;
   }
 
+  private say(text: string | null): void {
+    this.note = text && `${text} Esc cancels.`;
+    this.refresh();
+    this.noted();
+  }
+
   private refresh(): void {
     for (const row of this.rows) {
-      const { action, does, cap, label } = row;
+      const { action, does, cap } = row;
       const code = this.keys[action];
       const waits = row === this.waiting;
       cap.dataset.block = waits ? 'second' : 'light';
       write(cap, waits ? '?' : keyName(code), waits ? undefined : keyIcon(code));
       cap.setAttribute('aria-label', `${keyName(code)}, ${does}. Change the key`);
-      const ask = action === 'meter' ? 'press a letter, Esc cancels' : 'press a key, Esc cancels';
-      label.textContent = waits ? ask : does;
     }
   }
 }

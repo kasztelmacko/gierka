@@ -130,8 +130,6 @@
             <canvas id="tab-blocks"></canvas>
             <button type="button" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" data-block="dark"><span>keybinds</span></button>
             <i data-block="stick"></i>
-            <button type="button" role="tab" id="tab-presets" aria-controls="panel-presets" aria-selected="false" tabindex="-1" data-block="dark"><span>presets</span></button>
-            <i data-block="stick"></i>
             <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
             <i data-block="stick"></i>
             <button type="button" role="tab" id="tab-view" aria-controls="panel-view" aria-selected="false" tabindex="-1" data-block="dark"><span>view</span></button>
@@ -140,9 +138,18 @@
           <div class="scroller">
             <div class="board">
               <canvas id="panel-blocks"></canvas>
-              <div class="panel" role="tabpanel" id="panel-keys" aria-labelledby="tab-keys"></div>
-
-              <div class="panel" role="tabpanel" id="panel-presets" aria-labelledby="tab-presets" hidden></div>
+              <div class="panel" role="tabpanel" id="panel-keys" aria-labelledby="tab-keys">
+                <div class="tabs inner" role="tablist" aria-label="Keybinds">
+                  <button type="button" role="tab" id="tab-rows" aria-controls="panel-rows" aria-selected="true" data-block="dark"><span>row movement</span></button>
+                  <i data-block="stick"></i>
+                  <button type="button" role="tab" id="tab-presets" aria-controls="panel-presets" aria-selected="false" tabindex="-1" data-block="dark"><span>presets</span></button>
+                  <i data-block="stick"></i>
+                  <button type="button" role="tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1" data-block="dark"><span>other</span></button>
+                </div>
+                <div class="keys" role="tabpanel" id="panel-rows" aria-labelledby="tab-rows"></div>
+                <div role="tabpanel" id="panel-presets" aria-labelledby="tab-presets" hidden></div>
+                <div class="keys" role="tabpanel" id="panel-other" aria-labelledby="tab-other" hidden></div>
+              </div>
 
               <div class="panel" role="tabpanel" id="panel-mouse" aria-labelledby="tab-mouse" hidden>
                 <h2>sensitivity</h2>
@@ -183,7 +190,7 @@
             <button type="button" class="fill" id="end-match" data-block="second"><span>back to lobby (everyone)</span></button>
             <button type="button" class="fill" id="exit" data-block="dark"><span></span></button>
           </div>
-          <p id="esc-note"></p>
+          <p id="esc-note" role="status"></p>
         </div>
       </main>
     </div>

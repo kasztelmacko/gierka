@@ -716,7 +716,7 @@ describe('keys of the player', () => {
   const ACTIONS = Object.keys(DEFAULT_KEYS) as Action[];
   const listed = KEY_GROUPS.flatMap(({ keys }) => keys);
 
-  test('the menu lists every action once, and only Esc as fixed', () => {
+  test('the menu has every action once, and only Esc as fixed', () => {
     const own = listed.flatMap((key) => ('action' in key ? [key.action] : []));
     expect(own.toSorted()).toEqual(ACTIONS.toSorted());
     const fixed = listed.flatMap((key) => ('code' in key ? [key.code] : []));

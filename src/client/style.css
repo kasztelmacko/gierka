@@ -181,7 +181,7 @@ label:has(:focus-visible),
 /* As high in every tab, so the tabs stay in place when another one opens. */
 .scroller {
   width: calc(var(--sheet) + 48px);
-  height: min(var(--block) * 11.5, 100vh - var(--block) * 4 - 64px);
+  height: min(var(--block) * 12, 100vh - var(--block) * 4 - 64px);
   margin-top: calc(var(--block) * 0.35);
   overflow: hidden auto;
   scrollbar-gutter: stable both-edges;
@@ -194,9 +194,46 @@ label:has(:focus-visible),
   padding-bottom: calc(var(--block) * 0.2);
 }
 
-#panel-keys {
-  max-width: calc(var(--block) * 7.45);
-  margin: 0 auto;
+/* The tabs in a tab. */
+.inner {
+  margin: calc(var(--block) * 0.25) calc(var(--block) * 1.6) 0;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--block) * 0.8);
+}
+
+.keys section {
+  flex: 1 0 40%;
+}
+
+.keys .wide {
+  flex-basis: 100%;
+}
+
+.wide .rows {
+  display: flex;
+  gap: calc(var(--block) * 0.35);
+}
+
+.wide .row {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+/* The colour of the row, in front of its title. */
+h2 i[data-block] {
+  display: inline-block;
+  width: calc(var(--block) * 0.3);
+  height: calc(var(--block) * 0.3);
+  margin-right: calc(var(--block) * 0.25);
+  vertical-align: middle;
+}
+
+#panel-presets section {
+  margin-top: calc(var(--block) * 0.7);
 }
 
 #reset-keys {

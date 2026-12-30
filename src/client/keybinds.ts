@@ -59,6 +59,12 @@ interface FixedKey {
 }
 
 export interface KeyGroup {
+  /** The tab of the keybinds it is in. */
+  readonly tab: 'rows' | 'presets' | 'other';
+  /** The row that these controls move. */
+  readonly hand?: 'primary' | 'secondary';
+  /** Takes the whole width, with its keys side by side. */
+  readonly wide?: true;
   readonly title: string;
   readonly keys: readonly (OwnKey | FixedKey)[];
 }
@@ -66,46 +72,56 @@ export interface KeyGroup {
 /** Every control of the game for the menu, grouped by what it is for. */
 export const KEY_GROUPS: readonly KeyGroup[] = [
   {
-    title: 'choose primary (old becomes secondary)',
+    tab: 'rows',
+    title: 'choose the primary row (the old one becomes secondary)',
+    wide: true,
     keys: [
-      { action: 'goalkeeper', does: 'primary: goalkeeper row' },
-      { action: 'defence', does: 'primary: defence row' },
-      { action: 'midfield', does: 'primary: midfield row' },
-      { action: 'attack', does: 'primary: attack row' },
+      { action: 'goalkeeper', does: 'goalkeeper' },
+      { action: 'defence', does: 'defence' },
+      { action: 'midfield', does: 'midfield' },
+      { action: 'attack', does: 'attack' },
     ],
   },
   {
-    title: 'choose both rows (see presets)',
+    tab: 'rows',
+    title: 'primary row (mouse)',
+    hand: 'primary',
+    keys: [
+      { key: 'MOUSE', icon: 'mouseUpDown', does: 'up / down: move' },
+      { key: 'MOUSE', icon: 'mouseLeftRight', does: 'left / right: turn' },
+    ],
+  },
+  {
+    tab: 'rows',
+    title: 'secondary row (keyboard)',
+    hand: 'secondary',
+    keys: [
+      { action: 'up', does: 'move up' },
+      { action: 'down', does: 'move down' },
+      { action: 'left', does: 'flick left' },
+      { action: 'right', does: 'flick right' },
+      { action: 'slow', does: 'hold: slow move and tilt' },
+    ],
+  },
+  {
+    // preset-picker.ts draws these, together with the rows of each preset.
+    tab: 'presets',
+    title: 'presets',
     keys: [
       { action: 'presetOne', does: 'preset 1' },
       { action: 'presetTwo', does: 'preset 2' },
     ],
   },
   {
-    title: 'primary row (mouse)',
+    tab: 'other',
+    title: 'ball',
     keys: [
-      { key: 'MOUSE', icon: 'mouseUpDown', does: 'up / down: move primary row' },
-      { key: 'MOUSE', icon: 'mouseLeftRight', does: 'left / right: turn primary row' },
+      { action: 'toss', does: 'throw into the middle' },
+      { action: 'reset', does: 'playing alone: put it back' },
     ],
   },
   {
-    title: 'secondary row (keyboard)',
-    keys: [
-      { action: 'up', does: 'move secondary row up' },
-      { action: 'down', does: 'move secondary row down' },
-      { action: 'left', does: 'flick secondary row left' },
-      { action: 'right', does: 'flick secondary row right' },
-      { action: 'slow', does: 'hold: move and tilt slowly' },
-    ],
-  },
-  {
-    title: 'ball position',
-    keys: [
-      { action: 'toss', does: 'throw ball into the middle' },
-      { action: 'reset', does: 'playing alone: put ball back' },
-    ],
-  },
-  {
+    tab: 'other',
     title: 'game',
     keys: [
       { action: 'stats', does: 'hold: show goals and roles' },
@@ -114,8 +130,6 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     ],
   },
 ];
-
-const FIXED = KEY_GROUPS.flatMap(({ keys }) => keys.flatMap((key) => ('code' in key && key.code ? [key.code] : [])));
 
 /** Keys that every keyboard reports when they go down and when they go up, and that the browser leaves to the page. */
 const USABLE =
@@ -136,9 +150,8 @@ const ACTIONS = Object.keys(DEFAULT_KEYS) as Action[];
 
 /** Why this action cannot have this key, or null if it can. */
 export function refusal(action: Action, code: string): string | null {
-  if (action === 'meter') return USABLE_WITH_CTRL.test(code) ? null : 'only letters, not N, Q, T, W';
-  if (FIXED.includes(code)) return `${keyName(code)} is fixed, try another`;
-  return USABLE.test(oneShift(code)) ? null : 'this key cannot be used';
+  if (action === 'meter') return USABLE_WITH_CTRL.test(code) ? null : 'Only letters work here, but not N, Q, T and W.';
+  return USABLE.test(oneShift(code)) ? null : 'That key cannot be used, try another.';
 }
 
 /** Gives the action this key. An action that had it gets the old key in return, so none is left without one. */

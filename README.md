@@ -128,7 +128,7 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The page opens with a start menu: create a game or open the settings.
-The settings have four tabs: every key, which a click changes, the two presets, the mouse sensitivity from 0 to 1, and the view. The view has the height of
+The settings have three tabs: the keybinds (split into row movement, presets and other), the mouse sensitivity from 0 to 1, and the view. The view has the height of
 the player, from 150 to 210 cm, which raises or lowers the camera (`src/client/player-height.ts`), and the colours of
 the two rows in hand (`src/client/row-colors.ts`), which are none of the team colours. The team colours, the
 ball and the arena are picked in the lobby of a game, and the next game you create looks the same. A

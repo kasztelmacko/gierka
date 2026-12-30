@@ -35,6 +35,3 @@ export function readPresets(value: unknown): Presets {
   };
   return [read(0), read(1)];
 }
-
-/** As the rows are numbered on the table. */
-export const describePair = ({ primary, secondary }: Pair) => `primary ${primary + 1}, secondary ${secondary + 1}`;
