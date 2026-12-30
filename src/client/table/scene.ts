@@ -47,7 +47,7 @@ import { addFigure, trimOf } from './figure.ts';
 import { calm, fall, glide } from './motion.ts';
 import { type Paint, pitchTexture } from './pitch.ts';
 import { comicBackyard } from './comic/backyard.ts';
-import { CARDS, ComicPrinter, MARKS, PLAY } from './comic/printer.ts';
+import { CARDS, ComicPrinter, MARKS, MOVING, PLAY } from './comic/printer.ts';
 import { FILL_STEPS, labelTexture } from './row-label.ts';
 import { joinParts, roundedBox, standard } from './shapes.ts';
 import { addTable } from './standard-table.ts';
@@ -186,6 +186,8 @@ export class TableScene {
     this.ballOutline = new THREE.Mesh(this.ball.geometry, outlineMaterial());
     this.ballOutline.renderOrder = OUTLINE_ORDER;
     this.ballOutline.layers.set(MARKS);
+    this.ball.layers.set(MOVING);
+    for (const { root } of this.rods) root.traverse((part) => part.layers.set(MOVING));
     this.ball.add(this.ballOutline);
     this.scene.add(this.ball);
 
@@ -639,7 +641,11 @@ export class TableScene {
     this.moveView(performance.now());
     if (this.comic && THEMES[this.arena]?.comic) {
       for (const guest of this.guests) guest.traverse((part) => part.layers.set(CARDS));
-      this.comic.draw(this.scene, this.camera, this.sun, this.menu === null && this.margins === null);
+      const atTable = this.menu === null && this.margins === null;
+      // Only a goal changes the map during a match. In the lobby the cards move, and so does the camera.
+      const steady = atTable && this.goalAt === -Infinity;
+      const look = [this.arena, this.scoreShown, this.scoreSlide, this.colors, steady || performance.now()].join();
+      this.comic.draw(this.scene, this.camera, this.sun, look, atTable);
     } else this.renderer.render(this.scene, this.camera);
   }
 }
