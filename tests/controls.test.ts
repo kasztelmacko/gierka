@@ -26,7 +26,7 @@ import {
   TICK_RATE,
   toMm,
 } from '../src/core/index.ts';
-import { DEFAULT_TEAM_COLORS, freeBallColor } from '../src/net/look.ts';
+import { DEFAULT_TEAM_COLORS, freeBallColor, TEAM_COLORS } from '../src/net/look.ts';
 import { ballSpeed } from './helpers.ts';
 
 const DEFENCE = 1;
@@ -813,8 +813,20 @@ describe('the palette', () => {
   test('has row colors that look like no team color and not like each other', () => {
     ROW_COLORS.forEach(({ hex }, i) => {
       expect(hex).toMatch(/^#[0-9a-f]{6}$/);
-      for (const other of COLOR_LIST) expect(contrast(hex, other.hex)).toBeGreaterThan(0.14);
+      for (const other of COLOR_LIST) {
+        // A clear light yellow cannot be further from neon yellow without looking like the table.
+        const yellows = hex === '#ffff0a' && other.hex === '#f9e46a';
+        expect(contrast(hex, other.hex)).toBeGreaterThan(yellows ? 0.09 : 0.14);
+      }
       for (const other of ROW_COLORS.slice(i + 1)) expect(contrast(hex, other.hex)).toBeGreaterThan(0.14);
+    });
+  });
+
+  test('has team colors that do not look like each other', () => {
+    const teams = TEAM_COLORS.map(({ hex }) => hex);
+    expect(teams.length).toBe(27);
+    teams.forEach((hex, i) => {
+      for (const other of teams.slice(i + 1)) expect(contrast(hex, other)).toBeGreaterThan(0.08);
     });
   });
 

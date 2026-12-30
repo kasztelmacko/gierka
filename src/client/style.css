@@ -582,11 +582,27 @@ button[aria-disabled='true'] {
   justify-content: space-between;
 }
 
+/* The three shades of a colour are in one column. */
+.shades {
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  gap: calc(var(--block) * 0.24);
+}
+
+/* The colours of the two teams, side by side. */
+.sides {
+  display: flex;
+  justify-content: space-between;
+}
+
+.shades input {
+  width: calc(var(--block) * 0.62);
+  height: calc(var(--block) * 0.62);
+}
+
 .ball .swatches {
   margin-left: 0;
-  display: grid;
-  grid-template-columns: repeat(5, auto);
-  gap: calc(var(--block) * 0.45) calc(var(--block) * 0.32);
 }
 
 .actions {

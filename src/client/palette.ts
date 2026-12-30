@@ -1,39 +1,53 @@
 /**
- * The colours of the game, and the only place to change their values. Everything on screen has one
- * of them or a mix of two. Write them as #rrggbb.
+ * The colours of the game, which this file is the only place to change. Everything on screen has one
+ * of them or a mix of two. Write them as #rrggbb. These are the ones the table and the menu are made of.
  */
 const COLORS = {
   amaranth: { hex: '#881b34', name: 'Dark amaranth' },
   pink: { hex: '#ef476f', name: 'Bubblegum pink' },
-  pollen: { hex: '#ffd166', name: 'Golden pollen' },
   vanilla: { hex: '#f8e9b5', name: 'Vanilla custard' },
-  sand: { hex: '#e0d26e', name: 'Golden sand' },
   amber: { hex: '#c1d375', name: 'Pale amber' },
   moss: { hex: '#83d483', name: 'Moss green' },
-  emerald: { hex: '#06d6a0', name: 'Emerald' },
-  ocean: { hex: '#118ab2', name: 'Ocean blue' },
   teal: { hex: '#073b4c', name: 'Dark teal' },
 };
 
 /**
- * The colours that players can pick for the teams and the ball, in the order of the menu. Take out
- * or add any, as long as four are left; the table keeps its own. After a change here or of a value
- * above, players get the default colours again.
+ * The colours that players can pick for the teams, and for the ball too: a deep, a strong and a light
+ * shade of each, which the menu shows in a column, and at the end black, grey and white. They are kept
+ * far from each other and from the pitches. After a change here, players get the default colours again.
  */
-const PLAYER_COLORS: (keyof typeof COLORS)[] = [
-  'amaranth',
-  'pink',
-  'pollen',
-  'vanilla',
-  'sand',
-  'amber',
-  'moss',
-  'emerald',
-  'ocean',
-  'teal',
+const BODY_COLORS = [
+  { hex: '#6b1b1c', name: 'Dark cherry' },
+  { hex: '#c61f29', name: 'Signal red' },
+  { hex: '#f66881', name: 'Coral' },
+  { hex: '#794822', name: 'Chestnut' },
+  { hex: '#da5717', name: 'Burnt orange' },
+  { hex: '#e9c0b1', name: 'Peach' },
+  { hex: '#a6981b', name: 'Olive gold' },
+  { hex: '#ddca27', name: 'Sunflower' },
+  { hex: '#f9e46a', name: 'Light yellow' },
+  { hex: '#0a5f38', name: 'Bottle green' },
+  { hex: '#1fb339', name: 'Grass green' },
+  { hex: '#a5c476', name: 'Pistachio' },
+  { hex: '#1b5159', name: 'Deep teal' },
+  { hex: '#1d9db2', name: 'Lagoon' },
+  { hex: '#bbe7f0', name: 'Ice blue' },
+  { hex: '#012091', name: 'Royal navy' },
+  { hex: '#236ead', name: 'Denim blue' },
+  { hex: '#80a2f6', name: 'Sky blue' },
+  { hex: '#4a1468', name: 'Aubergine' },
+  { hex: '#853aab', name: 'Purple' },
+  { hex: '#c5b9ee', name: 'Lavender' },
+  { hex: '#8f2c5c', name: 'Raspberry' },
+  { hex: '#d547a2', name: 'Hot pink' },
+  { hex: '#f997e2', name: 'Candy pink' },
+  { hex: '#1b1714', name: 'Black' },
+  { hex: '#5d6468', name: 'Slate grey' },
+  { hex: '#f7f8ff', name: 'White' },
 ];
 
-export const COLOR_LIST = PLAYER_COLORS.map((id) => COLORS[id]);
+/** All that a ball can have: the colours of the teams and the two main ones. */
+export const COLOR_LIST = [...BODY_COLORS, COLORS.vanilla, COLORS.teal];
 
 /** The colour that far on the way from one to the other, 0 to 1. */
 export function mix(from: string, to: string, share: number): string {
@@ -77,6 +91,9 @@ const grass = COLORS.moss.hex;
 /** What players can pick, but for the two main colours. */
 export const ACCENTS = COLOR_LIST.map(({ hex }) => hex).filter((hex) => hex !== light && hex !== dark);
 
+/** Those that a new player's teams get two of: none of black, grey and white. */
+export const VIVID = BODY_COLORS.slice(0, -3).map(({ hex }) => hex);
+
 /** What each part is painted with. The pitch is muted so that the figures stand out. */
 export const LOOK = {
   light,
@@ -104,15 +121,18 @@ export const LOOK = {
 
 /**
  * The colours that players can pick for the two rows in their hands, the default ones first. They are
- * brighter than the colours above and unlike all of them, so that no row looks like a team.
+ * brighter than the colours above and unlike them, so that no row looks like a team. Only neon yellow
+ * is rather close to the light yellow of a team.
  */
 export const ROW_COLORS = [
-  { hex: '#ff7a00', name: 'Neon orange' },
-  { hex: '#00ccff', name: 'Neon cyan' },
-  { hex: '#a8ff00', name: 'Neon lime' },
-  { hex: '#2f5bff', name: 'Neon blue' },
-  { hex: '#9b4dff', name: 'Neon violet' },
-  { hex: '#ff3df2', name: 'Neon magenta' },
+  { hex: '#ff8f12', name: 'Neon orange' },
+  { hex: '#07d1e6', name: 'Neon cyan' },
+  { hex: '#ffff0a', name: 'Neon yellow' },
+  { hex: '#26fd08', name: 'Neon green' },
+  { hex: '#0afabb', name: 'Neon mint' },
+  { hex: '#182ffe', name: 'Neon blue' },
+  { hex: '#885dfe', name: 'Neon violet' },
+  { hex: '#ec06fd', name: 'Neon magenta' },
 ];
 
 /** The number of every row the other team holds. Which one is the primary row stays their secret. */

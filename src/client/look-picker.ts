@@ -16,13 +16,14 @@ export class LookPicker {
   private readonly ballColors: HTMLElement;
 
   constructor(private readonly host: HTMLElement, private readonly choose: (look: TableLook) => void) {
-    host.append(element('h2', '', 'team colors'));
+    const teams = element('div', 'sides');
     for (const team of [0, 1] as const) {
       const row = element('div', 'row');
       const name = `Team ${team + 1}`;
       row.append(block('b', 'light', name), block('i', 'stick'), this.colors(team, `${name} color`));
-      host.append(row);
+      teams.append(row);
     }
+    host.append(element('h2', '', 'team colors'), teams);
 
     const balls = radioGroup('balls', 'Ball');
     this.balls = BALL_LOOKS.map((ball) => {
@@ -61,7 +62,7 @@ export class LookPicker {
   }
 
   private colors(owner: Owner, label: string): HTMLElement {
-    const group = radioGroup('swatches', label);
+    const group = radioGroup('swatches shades', label);
     for (const color of owner === 'ball' ? COLOR_LIST : TEAM_COLORS) {
       const { hex } = color;
       this.swatches.push({ owner, hex, input: swatch(group, color, () => this.pick(owner, hex)) });

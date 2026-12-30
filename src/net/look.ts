@@ -1,5 +1,5 @@
 import { ARENA_IDS, type ArenaId } from '../core/index.ts';
-import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast } from '../client/palette.ts';
+import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, VIVID } from '../client/palette.ts';
 
 // How a table looks and what counts as a goal, as players may choose it. A room has one look for everyone in it.
 
@@ -20,7 +20,7 @@ export interface TableLook {
   spinFoul: boolean;
 }
 
-export const DEFAULT_TEAM_COLORS: readonly [string, string] = mostContrast(ACCENTS, LOOK.pitch);
+export const DEFAULT_TEAM_COLORS: readonly [string, string] = mostContrast(VIVID, LOOK.pitch);
 
 /** Teams cannot have the two main colours, which the table and the menu are made of. */
 export const TEAM_COLORS = COLOR_LIST.filter(({ hex }) => ACCENTS.includes(hex));
