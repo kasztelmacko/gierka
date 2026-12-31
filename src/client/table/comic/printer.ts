@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import type { ArenaLook } from '../arenas/scenery.ts';
 import { INK, spread } from './ink-scenery.ts';
 
 // Draws the scene like a comic, in two steps.
 //
 // The map stands still and so does the camera, so the map is drawn once and kept: its plain colours, with
 // the number of the thing and of the part in each pixel, and the light of the sun with all shadows. From
-// those come ink lines between things, two flat tones of light and a pale distance.
+// those come ink lines between things, two flat tones of light and a pale distance. At night, neon and lit
+// windows shine by themselves with a halo around them, and what is deep below is lost in mist.
 //
 // In each frame, only the rows, the players and the ball are drawn on that picture, with the shadows they
 // throw. They have a thin line in a dark shade of their own colour, and three tones.
@@ -51,7 +53,7 @@ const VERTEX = `
 const FRAGMENT = `
   layout(location = 0) out vec4 oColor;
   layout(location = 1) out vec4 oNormal;
-  uniform sampler2D map; uniform vec3 paint;
+  uniform sampler2D map, lights; uniform vec3 paint, power;
   varying vec2 vUv; varying vec2 vId; varying vec3 vN; varying vec3 vC;
   void main() {
     vec3 c = vC * paint;
@@ -59,10 +61,49 @@ const FRAGMENT = `
       c *= texture(map, vUv).rgb;
     #endif
     oColor = vec4(c, vId.x);
-    oNormal = vec4(normalize(vN) * 0.5 + 0.5, vId.y);
+    // What gives light has a part number below 0.
+    float glow = 1.0;
+    #ifdef GLOW
+      glow = -1.0;
+    #endif
+    #ifdef LIGHTS
+      vec3 e = texture(lights, vUv).rgb;
+      if (max(e.r, max(e.g, e.b)) > 0.12) { oColor.rgb = e * power; glow = -1.0; }
+    #endif
+    oNormal = vec4(normalize(vN) * 0.5 + 0.5, vId.y * glow);
   }`;
 
 const SCREEN = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+/** How much of the air is in front of something: far away, and deep below. */
+const AIR = `
+  uniform vec2 deep;
+  float farAir(float dist) { return smoothstep(1500.0, 3300.0, dist); }
+  float lowAir(float y) { return deep.x > deep.y ? 1.0 - smoothstep(deep.y, deep.x, y) : 0.0; }`;
+
+/** What gives light, small and smooth, for the halo around it. */
+const GLOWS = `
+  uniform sampler2D tC, tN, tD; uniform vec2 size; uniform float near, far; uniform mat4 toWorld;
+  varying vec2 vUv;
+  ${AIR}
+  void main() {
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 16; i++) {
+      vec2 p = vUv + (vec2(float(i % 4), float(i / 4)) - 1.5) / size;
+      if (texture2D(tN, p).a < 0.0) sum += min(texture2D(tC, p).rgb, vec3(1.6));
+    }
+    float depth = texture2D(tD, vUv).x;
+    vec4 world = toWorld * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0); world /= world.w;
+    float dist = far * near / (far - depth * (far - near));
+    gl_FragColor = vec4(sum / 16.0 * (1.0 - 0.75 * farAir(dist)) * (1.0 - 0.9 * lowAir(world.y)), 1.0);
+  }`;
+const BLUR = `
+  uniform sampler2D page; uniform vec2 way; varying vec2 vUv;
+  void main() {
+    vec3 sum = vec3(0.0); float all = 0.0;
+    for (int i = -10; i <= 10; i++) { float k = exp(-float(i * i) / 36.0); sum += texture2D(page, vUv + way * float(i)).rgb * k; all += k; }
+    gl_FragColor = vec4(sum / all, 1.0);
+  }`;
 
 const MAP = `
   layout(location = 0) out vec4 oSunny;
@@ -70,8 +111,9 @@ const MAP = `
   layout(location = 2) out vec4 oDepth;
   uniform sampler2D tC, tN, tD, tL;
   uniform vec2 size; uniform float unit, near, far; uniform mat4 toWorld;
-  uniform vec3 haze, dark, farInk;
+  uniform vec3 haze, dark, farInk, low; uniform sampler2D tGlow, tWide; uniform float halo;
   varying vec2 vUv;
+  ${AIR}
   // One divided by the distance.
   float w(vec2 p) { return (far - texture(tD, p).x * (far - near)) / (far * near); }
   float h(vec2 p) { return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5453); }
@@ -94,22 +136,30 @@ const MAP = `
       if (abs(texture(tC, p).a - c.a) > 0.0006) thick = 1.0;
       if (abs(texture(tC, q).a - c.a) < 0.0006) {
         vec4 nq = texture(tN, q);
-        if (abs(nq.a - n.a) > 0.0006 || dot(nq.xyz * 2.0 - 1.0, n.xyz * 2.0 - 1.0) < 0.62) thin = 1.0;
+        if (abs(abs(nq.a) - abs(n.a)) > 0.0006 || dot(nq.xyz * 2.0 - 1.0, n.xyz * 2.0 - 1.0) < 0.62) thin = 1.0;
         else if (abs(2.0 * wc - w(q) - w(vUv - dir * press * 0.62)) * dist * dist > 16.0) thin = 1.0;
       }
     }
-    float away = smoothstep(1500.0, 3300.0, dist);
+    float away = farAir(dist), under = lowAir(world.y) * (1.0 - smoothstep(2600.0, 5600.0, dist));
+    bool glows = n.a < 0.0;
+    // A line beside a light is drawn on the other thing, so that thin tubes stay whole.
+    if (glows) thick = thin = 0.0;
+    vec3 shine = (texture(tGlow, vUv).rgb * 0.5 + texture(tWide, vUv).rgb * 0.75) * halo;
     vec3 pen = mix(dark, farInk, smoothstep(1300.0, 3000.0, dist));
     // Once as it is, and once as it looks in the shadow of something that moves.
     vec3 tones[2];
     tones[1] = c.rgb * vec3(0.44, 0.42, 0.74) + vec3(0.012, 0.01, 0.045);
     tones[0] = mix(tones[1], c.rgb * vec3(1.05, 1.02, 0.97), smoothstep(0.30, 0.36, texture(tL, vUv).r));
+    if (glows) tones[0] = tones[1] = c.rgb;
     for (int i = 0; i < 2; i++) {
       // A little warmer to the top left, as if painted over with a wide brush.
       vec3 col = tones[i] * mix(vec3(0.93, 0.95, 1.08), vec3(1.06, 1.03, 0.96), clamp(0.5 + (vUv.y - vUv.x) * 0.5, 0.0, 1.0));
-      col = mix(col, haze, away * 0.62);
+      col = mix(col, haze, max(away * 0.62, smoothstep(3300.0, 5600.0, dist)));
+      col = mix(col, low, under);
+      pen = mix(pen, low * 0.55, under);
       col = mix(col, mix(pen, col * 0.4, 0.3), thin * (0.92 - away * 0.35));
-      col = mix(col, pen, thick * (1.0 - away * 0.3));
+      col = mix(col, pen, thick * (1.0 - away * 0.3) * (1.0 - under * 0.6));
+      col += shine * (glows ? 0.35 : 1.0);
       tones[i] = sqrt(clamp(mix(col, haze, bare), 0.0, 1.0));
     }
     oSunny = vec4(tones[0], 1.0);
@@ -204,6 +254,11 @@ export class ComicPrinter {
   private readonly sheet: THREE.Mesh;
   private readonly eye = new THREE.OrthographicCamera();
   private readonly drawMap: THREE.ShaderMaterial;
+  private readonly drawGlow: THREE.ShaderMaterial;
+  private readonly blur: THREE.ShaderMaterial;
+  /** The halo of the lights, narrow and wide. */
+  private readonly glow = [0, 1].map(() => target(1, THREE.HalfFloatType, THREE.LinearFilter, false));
+  private readonly wide = [0, 1].map(() => target(1, THREE.HalfFloatType, THREE.LinearFilter, false));
   private readonly drawPlayers: THREE.ShaderMaterial;
   private readonly copy: THREE.ShaderMaterial;
   /** What the kept map looks like, and from where. */
@@ -215,8 +270,6 @@ export class ComicPrinter {
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
     private readonly play: ReadonlyMap<THREE.Material, number>,
-    haze: string,
-    farInk: string,
   ) {
     this.colors.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
     const [tC, tN] = this.colors.textures.map((value) => ({ value }));
@@ -229,8 +282,14 @@ export class ComicPrinter {
     const screen = { vertexShader: SCREEN, depthTest: false, depthWrite: false };
     this.drawMap = new THREE.ShaderMaterial({
       ...screen, fragmentShader: MAP, glslVersion: THREE.GLSL3,
-      uniforms: { ...view, tC, tN, tD, tL, haze: { value: new THREE.Color(haze) }, dark: { value: new THREE.Color(INK) }, farInk: { value: new THREE.Color(farInk) } },
+      uniforms: {
+        ...view, tC, tN, tD, tL, tGlow: { value: this.glow[0].texture }, tWide: { value: this.wide[0].texture }, halo: { value: 0 },
+        haze: { value: new THREE.Color() }, dark: { value: new THREE.Color(INK) }, farInk: { value: new THREE.Color() },
+        low: { value: new THREE.Color() }, deep: { value: new THREE.Vector2() },
+      },
     });
+    this.drawGlow = new THREE.ShaderMaterial({ ...screen, fragmentShader: GLOWS, uniforms: { ...view, tC, tN, tD, deep: this.drawMap.uniforms.deep } });
+    this.blur = new THREE.ShaderMaterial({ ...screen, fragmentShader: BLUR, uniforms: { page: { value: null }, way: { value: new THREE.Vector2() } } });
     this.drawPlayers = new THREE.ShaderMaterial({
       ...screen, fragmentShader: PLAYERS,
       uniforms: {
@@ -247,6 +306,17 @@ export class ComicPrinter {
     this.paper.add(this.sheet);
   }
 
+  /** Takes the air and the light of another arena. */
+  enter(sky: string, { farInk, night }: NonNullable<ArenaLook['comic']>): void {
+    const { haze, farInk: far, low, deep, halo } = this.drawMap.uniforms;
+    haze.value.set(sky);
+    far.value.set(farInk);
+    low.value.set(night?.low ?? sky);
+    deep.value.set(...(night?.deep ?? [0, 0]));
+    halo.value = night ? 1 : 0;
+    this.kept = '';
+  }
+
   /** The material that shows only the colour of another one. */
   private plainOf(mesh: THREE.Mesh, material: THREE.Material): THREE.ShaderMaterial {
     let plain = this.plain.get(material);
@@ -254,11 +324,12 @@ export class ComicPrinter {
     const { color, map, vertexColors } = material as THREE.MeshLambertMaterial;
     const id = spread(++this.count);
     const parts = mesh.geometry.hasAttribute('ids');
+    const { glow, lights, power } = material.userData;
     plain = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, glslVersion: THREE.GLSL3, vertexColors, side: material.side,
-      defines: { ...(map ? { PICTURE: 1 } : {}), ...(parts ? { PARTS: 1 } : {}) },
+      defines: { ...(map ? { PICTURE: 1 } : {}), ...(parts ? { PARTS: 1 } : {}), ...(glow ? { GLOW: 1 } : {}), ...(lights ? { LIGHTS: 1 } : {}) },
       uniforms: {
-        map: { value: map }, paint: { value: color }, uvTurn: { value: map?.matrix ?? new THREE.Matrix3() },
+        lights: { value: lights ?? null }, power: { value: power ?? null }, map: { value: map }, paint: { value: color }, uvTurn: { value: map?.matrix ?? new THREE.Matrix3() },
         own: { value: new THREE.Vector2(this.play.get(material) ?? 0.05 + 0.95 * id, id) },
       },
     });
@@ -272,6 +343,8 @@ export class ComicPrinter {
     const [w, h] = [Math.round(width * finer), Math.round(height * finer)];
     if (this.page.width !== w || this.page.height !== h) {
       for (const t of [this.colors, this.light, this.map, this.page]) t.setSize(w, h);
+      for (const t of this.glow) t.setSize(w >> 2, h >> 2);
+      for (const t of this.wide) t.setSize(w >> 4, h >> 4);
       this.kept = '';
     }
     return [w, h];
@@ -281,6 +354,21 @@ export class ComicPrinter {
     this.sheet.material = material;
     this.renderer.setRenderTarget(to);
     this.renderer.render(this.paper, this.eye);
+  }
+
+  /** The light around neon and lit windows: small pictures of them, made soft. */
+  private drawHalo(): void {
+    const { page, way } = this.blur.uniforms, unit = this.drawMap.uniforms.unit.value;
+    const soft = (from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, x: number, y: number) => {
+      page.value = from.texture;
+      way.value.set((x * unit) / this.page.width, (y * unit) / this.page.height);
+      this.print(this.blur, to);
+    };
+    this.print(this.drawGlow, this.glow[0]);
+    soft(this.glow[0], this.wide[1], 11, 0);
+    soft(this.wide[1], this.wide[0], 0, 11);
+    soft(this.glow[0], this.glow[1], 1.7, 0);
+    soft(this.glow[1], this.glow[0], 0, 1.7);
   }
 
   /** The light of the sun on what is in these layers, then its colours and numbers. */
@@ -334,6 +422,7 @@ export class ComicPrinter {
       renderer.shadowMap.autoUpdate = true;
       this.drawParts(scene, camera, 0, [CARDS]);
       u.toWorld.value.copy(view).invert();
+      if (this.drawMap.uniforms.halo.value) this.drawHalo();
       this.print(this.drawMap, this.map);
     }
 

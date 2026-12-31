@@ -19,8 +19,15 @@ export interface ArenaLook {
   /** Paints the pitch in place of its tiles, in mm from its middle. */
   readonly floor?: (g: CanvasRenderingContext2D) => void;
   /** Drawn like a comic by comic/printer.ts, with lines in this colour far away. The haze is the sky. */
-  readonly comic?: { readonly farInk: string };
+  readonly comic?: { readonly farInk: string; readonly night?: Night };
   build(): ArenaScenery;
+}
+
+/** At night what shines has a halo, and what is below fades into the colour of the streets. */
+interface Night {
+  readonly low: string;
+  /** The height where that starts, and where nothing else is left. */
+  readonly deep: readonly [number, number];
 }
 
 export interface ArenaScenery {
