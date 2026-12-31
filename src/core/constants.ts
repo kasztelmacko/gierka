@@ -1,7 +1,7 @@
 import { PI } from './math.ts';
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 44;
+export const PHYSICS_VERSION = 45;
 
 /**
  * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds
@@ -156,8 +156,8 @@ export const BALL_INERTIA = (2 / 5) * BALL_R * BALL_R;
 
 /** Sliding friction of the ball on the pitch. It is what turns sliding into rolling. */
 export const TABLE_FRICTION = 0.25;
-/** Rolling resistance of a rolling ball, about 0.013 g. */
-export const ROLL_FRICTION = perTick2(130);
+/** Rolling resistance of a rolling ball, 0.01 g, as for a pool ball on cloth. */
+export const ROLL_FRICTION = perTick2(98.1);
 /** Slowing of a ball that spins on the spot, in rad/tick^2, from a contact patch of about 1.5 mm. */
 export const PIVOT_FRICTION = perTick2(20);
 /** Air drag: half of air density * drag coefficient * area / mass, per mm travelled. */
