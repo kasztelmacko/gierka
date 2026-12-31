@@ -36,7 +36,7 @@ import {
 } from '../../core/index.ts';
 import { type BallLook, DEFAULT_TEAM_COLORS } from '../../net/look.ts';
 import { type Seat, WHOLE } from '../../net/seats.ts';
-import type { HeldRod } from '../input/rod-controls.ts';
+import type { HeldRod, Strength } from '../input/rod-controls.ts';
 import { TITLE_FONT } from '../ui/fonts.ts';
 import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './comic/scenery.ts';
 import { ballGeometry, ballTexture, outlineMaterial } from './ball-look.ts';
@@ -557,11 +557,11 @@ export class TableScene {
 
   /**
    * Numbers the rows this player can pick, with colours for the two in hand, and those the other
-   * team holds, without telling which of them is the primary one. The number of the secondary row
-   * empties as the hand there tires. The bars of the two in hand have the colours of their numbers,
+   * team holds, without telling which of them is the primary one. The number of each of the
+   * two empties as the hand there tires. The bars of the two in hand have the colours of their numbers,
    * and nobody else sees that.
    */
-  setHeld(held: readonly HeldRod[], state: ArrayLike<number>, strength: number): void {
+  setHeld(held: readonly HeldRod[], state: ArrayLike<number>, strength: Strength): void {
     this.rods.forEach(({ label, team, bar }, index) => {
       const slot = TEAM_RODS[team].indexOf(index);
       const own = team === this.team;
@@ -575,7 +575,8 @@ export class TableScene {
       label.visible = own ? this.slots.includes(slot) : inHand;
       // The far ones look smaller.
       label.scale.setScalar(own ? 46 : 56);
-      const texture = this.label(String(slot + 1), color, mine && !mine.primary ? strength : 1, mine?.primary ?? false);
+      const fill = mine ? strength[mine.primary ? 'mouse' : 'keys'] : 1;
+      const texture = this.label(String(slot + 1), color, fill, mine?.primary ?? false);
       if (label.material.map !== texture) {
         label.material.map = texture;
         label.material.needsUpdate = true;

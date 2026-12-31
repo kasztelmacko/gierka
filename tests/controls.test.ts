@@ -525,14 +525,70 @@ describe('secondary rod', () => {
   test('many tiny taps tire the hand too', () => {
     const game = setUp(0, 300);
     taps(game, 40, 10, 50);
-    expect(game.controls.strength).toBeLessThan(0.1);
+    expect(game.controls.strength.keys).toBeLessThan(0.1);
   });
 
-  test('tilting with Shift and the mouse do not tire the hand', () => {
+  /** Counts per tick for a hand this fast, in m/s, that move the foot as far as at sensitivity 0.5. */
+  const counts = (dpi: number, speed: number) => ((dpi * 39.37 * speed) / TICK_RATE) * (mmPerCount(0.5) / SLIDE_MM);
+  /** Moves the mouse like this in every tick, and gives the full turns of the primary rod. */
+  const spin = ({ tick, rod }: ReturnType<typeof setUp>, ticks: number, dx: (i: number) => number) => {
+    let turns = 0;
+    let last = lean(rod(ATTACK, R.angle));
+    for (let i = 0; i < ticks; i++) {
+      tick(move(dx(i)));
+      const now = lean(rod(ATTACK, R.angle));
+      turns += (now - last) / 360 - Math.round((now - last) / 360);
+      last = now;
+    }
+    return turns;
+  };
+
+  test('spinning with the mouse tires its hand after less than two turns, whatever the DPI', () => {
+    for (const dpi of [800, 3200, 16000, 64000]) {
+      for (const team of [0, 1] as const) {
+        const game = setUp(team, 300);
+        const first = Math.abs(spin(game, TICK_RATE, () => counts(dpi, 0.5)));
+        expect(first).toBeGreaterThan(1.5);
+        expect(first).toBeLessThan(3.5);
+        expect(game.controls.strength.mouse).toBeLessThan(0.1);
+        expect(game.controls.strength.keys).toBe(1);
+        // 0.2 m/s is about half a turn a second.
+        expect(Math.abs(spin(game, TICK_RATE, () => counts(dpi, 0.5)))).toBeLessThan(0.7);
+        // The row stops with the hand, and another row does not help.
+        expect(Math.abs(spin(game, TICK_RATE / 2, () => 0))).toBeLessThan(0.1);
+        game.tick(down('Digit3'));
+        game.tick(down('Digit4'));
+        expect(Math.abs(spin(game, TICK_RATE / 4, () => counts(dpi, 0.5)))).toBeLessThan(1.2);
+        spin(game, 4.5 * TICK_RATE, () => 0);
+        expect(game.controls.strength.mouse).toBe(1);
+      }
+    }
+  });
+
+  test('swipe after swipe with the mouse is one long spin', () => {
+    for (const dpi of [1600, 16000]) {
+      const game = setUp(0, 300);
+      const swipes = () => Math.abs(spin(game, 4 * TICK_RATE, (i) => (i % 192 < 48 ? counts(dpi, 0.5) : 0)));
+      swipes();
+      expect(swipes()).toBeLessThan(6);
+      expect(game.controls.strength.mouse).toBeLessThan(0.2);
+    }
+  });
+
+  test('shots and dribbling with the mouse never tire its hand', () => {
+    const game = setUp(0, 300);
+    // 4 cm to and fro at 0.5 m/s, and a hard shot of half a turn every half second, wound up before.
+    spin(game, 10 * TICK_RATE, (i) => counts(800, Math.floor(i / 38) % 2 ? -0.5 : 0.5));
+    expect(game.controls.strength.mouse).toBe(1);
+    spin(game, 10 * TICK_RATE, (i) => (i % 240 < 20 ? counts(800, -1) : i % 240 < 40 ? counts(800, 1) : 0));
+    expect(game.controls.strength.mouse).toBe(1);
+  });
+
+  test('tilting with Shift does not tire the hand', () => {
     const { controls, tick, run } = setUp(0, 300);
     tick(down('ShiftLeft'), down('KeyD'));
-    run(2 * TICK_RATE, move(20));
-    expect(controls.strength).toBe(1);
+    run(2 * TICK_RATE);
+    expect(controls.strength.keys).toBe(1);
   });
 
   test('the newest key wins', () => {

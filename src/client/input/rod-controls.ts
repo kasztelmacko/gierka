@@ -18,6 +18,7 @@ import {
 import { type Action, actionOf, DEFAULT_KEYS, type Keys, PRESET_ACTIONS } from '../settings/keybinds.ts';
 import { DEFAULT_PRESETS, type Pair, type Presets } from '../settings/presets.ts';
 import { angleToTravel, travelToAngle } from './foot-travel.ts';
+import { MouseTurn } from './hand.ts';
 import { KeySlide, KeyTurn } from './key-row.ts';
 import type { InputEvent } from './queue.ts';
 
@@ -26,6 +27,11 @@ export interface HeldRod {
   readonly slot: number;
   /** Whether this is the primary rod, which the mouse moves. If not, it is the secondary one, which the keys move. */
   readonly primary: boolean;
+}
+
+export interface Strength {
+  readonly mouse: number;
+  readonly keys: number;
 }
 
 interface SampleContext {
@@ -119,6 +125,7 @@ export class RodControls {
   private readonly slides = PICK.map(() => new Pending());
   private readonly slide = new KeySlide();
   private readonly turn = new KeyTurn();
+  private readonly mouseTurn = new MouseTurn();
   /** The keys for flicks as far as they are down since the last pick, the newest last. */
   private turnKeys: string[] = [];
   private keys = DEFAULT_KEYS;
@@ -219,9 +226,13 @@ export class RodControls {
       const angle = state[rodBase(rod) + R.target] * RAD_PER_UNIT;
       const travel = angleToTravel(angle);
       const turnByKey = slot === this.secondary ? keyTurned : 0;
-      const turn = sign * (turning.ask(mmPerCount) + turnByKey);
+      const wanted = turning.ask(mmPerCount);
+      const turnByMouse = this.mouseTurn.ask(wanted);
+      const turn = sign * (turnByMouse + turnByKey);
       const spin = wholeUnits((travelToAngle(travel + turn) - angle) / SPIN_UNIT, SPIN_LIMIT);
       turning.done(sign * (angleToTravel(angle + spin * SPIN_UNIT) - travel) - turnByKey);
+      // Otherwise the row would go on turning long after the hand has stopped.
+      if (this.mouseTurn.tired && turnByMouse !== wanted) turning.clear();
 
       const sliding = this.slides[slot];
       const slideByKey = slot === this.secondary ? keySlid : 0;
@@ -237,11 +248,12 @@ export class RodControls {
       const limit = RODS[rod].travel;
       if ((y >= limit && asked > 0) || (y <= -limit && asked < 0)) sliding.clear();
     });
+    this.mouseTurn.tick();
   }
 
-  /** How much strength the hand on the keys has left for flicks, from 0 to 1. */
-  get strength(): number {
-    return this.turn.strength;
+  /** How much strength each hand has left for turning its row, from 0 to 1. */
+  get strength(): Strength {
+    return { mouse: this.mouseTurn.strength, keys: this.turn.strength };
   }
 
   held(): readonly HeldRod[] {

@@ -24,7 +24,8 @@ const LET_GO = bisect(pushesBall, 0, Math.PI / 2);
 
 const UPRIGHT = ballInFront(0);
 const LET_GO_TRAVEL = ballInFront(LET_GO) - UPRIGHT;
-const HALF_TURN_TRAVEL = LET_GO_TRAVEL + (Math.PI - LET_GO) * BALL_ARM;
+/** Travel in mm for half a turn. */
+export const HALF_TURN_TRAVEL = LET_GO_TRAVEL + (Math.PI - LET_GO) * BALL_ARM;
 
 /** Travel in mm for a rod angle in radians. Grows steadily through any number of turns. */
 export function angleToTravel(angle: number): number {
