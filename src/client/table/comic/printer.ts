@@ -264,6 +264,11 @@ const COPY = `
 
 /** The most pixels to draw. Lines are smooth because they are drawn finer than the screen, if it is not too large. */
 const MOST_PIXELS = 3840 * 2160;
+/** How much finer than the screen, from the best look to the fastest. A slow computer goes down step by step. */
+const FINER = [2, 1.5, 1.25];
+/** Slower than this, in ms for a frame, is a step down. The usual one of so many frames counts, not a single hitch. */
+const SLOW_MS = 19;
+const FRAMES_TO_JUDGE = 60;
 /** With this light, the edge of the shadow on a round thing is where LINES expects it. */
 const SUN = 3;
 
@@ -295,6 +300,10 @@ export class ComicPrinter {
   private readonly glow = [0, 1].map(() => target(1, THREE.HalfFloatType, THREE.LinearFilter, false));
   private readonly wide = [0, 1].map(() => target(1, THREE.HalfFloatType, THREE.LinearFilter, false));
   private readonly drawPlayers: THREE.ShaderMaterial;
+  /** The step in FINER, and how long the last frames took. */
+  private step = 0;
+  private lastDraw = 0;
+  private frameTimes: number[] = [];
   private readonly copy: THREE.ShaderMaterial;
   /** What the kept map looks like, and from where. */
   private kept = '';
@@ -379,9 +388,23 @@ export class ComicPrinter {
     return plain;
   }
 
+  /** Goes a step down if the last frames were slow. */
+  private judgeSpeed(): void {
+    const now = performance.now();
+    const took = now - this.lastDraw;
+    this.lastDraw = now;
+    // A hidden tab stands still, which says nothing about the computer.
+    if (took > 250 || this.step === FINER.length - 1) return;
+    this.frameTimes.push(took);
+    if (this.frameTimes.length < FRAMES_TO_JUDGE) return;
+    const usual = this.frameTimes.sort((a, b) => a - b)[FRAMES_TO_JUDGE / 2];
+    this.frameTimes = [];
+    if (usual > SLOW_MS) this.step++;
+  }
+
   private resize(): [number, number] {
     const { width, height } = this.renderer.domElement;
-    const finer = Math.min(2, Math.max(1, Math.sqrt(MOST_PIXELS / (width * height))));
+    const finer = Math.min(FINER[this.step], Math.max(1, Math.sqrt(MOST_PIXELS / (width * height))));
     const [w, h] = [Math.round(width * finer), Math.round(height * finer)];
     if (this.page.width !== w || this.page.height !== h) {
       for (const t of [this.colors, this.light, this.map, this.page]) t.setSize(w, h);
@@ -446,6 +469,7 @@ export class ComicPrinter {
    */
   draw(scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, look: string, seeBall: boolean): void {
     const { renderer, sunEye } = this;
+    this.judgeSpeed();
     const [w, h] = this.resize();
     const strength = sun.intensity;
     const color = sun.color.clone();
