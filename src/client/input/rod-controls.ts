@@ -1,3 +1,4 @@
+import { CONFIG } from '../../config.ts';
 import {
   attackSign,
   I,
@@ -18,8 +19,8 @@ import {
 import { type Action, actionOf, DEFAULT_KEYS, type Keys, PRESET_ACTIONS } from '../settings/keybinds.ts';
 import { DEFAULT_PRESETS, type Pair, type Presets } from '../settings/presets.ts';
 import { angleToTravel, travelToAngle } from './foot-travel.ts';
-import { MouseTurn } from './hand.ts';
 import { KeySlide, KeyTurn } from './key-row.ts';
+import { MouseTurn } from './mouse-turn.ts';
 import type { InputEvent } from './queue.ts';
 
 export interface HeldRod {
@@ -56,9 +57,9 @@ const TURNS: Partial<Record<Action, 1 | -1>> = { left: -1, right: 1 };
  * pushing it. The foot therefore glides after the hand and closes the distance in about
  * this time.
  */
-const FOLLOW_TICKS = 0.05 * TICK_RATE;
+const FOLLOW_TICKS = CONFIG.mouse.smoothing * TICK_RATE;
 /** This far behind it closes the distance twice as fast, and further behind faster still, so quick shots stay direct. */
-const FOLLOW_MM = 4;
+const FOLLOW_MM = CONFIG.mouse.smoothingDistance;
 /** Smallest step, about one unit of a rod command. Less would round to nothing and stop the foot short. */
 const MIN_STEP_MM = 0.006;
 
@@ -227,11 +228,11 @@ export class RodControls {
       const travel = angleToTravel(angle);
       const turnByKey = slot === this.secondary ? keyTurned : 0;
       const wanted = turning.ask(mmPerCount);
-      const turnByMouse = this.mouseTurn.ask(wanted);
+      const turnByMouse = this.mouseTurn.limit(wanted);
       const turn = sign * (turnByMouse + turnByKey);
       const spin = wholeUnits((travelToAngle(travel + turn) - angle) / SPIN_UNIT, SPIN_LIMIT);
       turning.done(sign * (angleToTravel(angle + spin * SPIN_UNIT) - travel) - turnByKey);
-      if (turnByMouse !== 0 && spin !== 0) this.mouseTurn.done(turnByMouse);
+      if (turnByMouse !== 0 && spin !== 0) this.mouseTurn.spend(turnByMouse);
       // Otherwise the row would go on turning long after the hand has stopped.
       if (this.mouseTurn.tired && turnByMouse !== wanted) turning.clear();
 

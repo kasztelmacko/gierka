@@ -1,3 +1,4 @@
+import { CONFIG } from '../config.ts';
 import {
   type ArenaId, attackSign, createInput, createState, GOAL_PAUSE_TICKS, I, MAX_SCORE, R, ROD_COUNT, rodBase, RODS, S,
   type SimState, START_LAYOUT, step, type Team, team_1, team_2, TEAM_RODS, TICK_RATE, type TickInput, tossBall, toUnits,
@@ -19,7 +20,7 @@ const SEED = MOVES + ROD_COUNT * 2;
 const FOUL = SEED + 1;
 
 /** The row that gets the ball after a foul, and how far in front of it the ball lies, in mm. */
-const FOUL_SLOT = 2;
+const FOUL_SLOT = CONFIG.spinFoul.ballForRow - 1;
 const IN_FRONT = 27;
 
 /** A hand of which nothing has been heard yet probably goes on for a moment. */

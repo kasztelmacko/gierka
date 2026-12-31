@@ -1,3 +1,4 @@
+import { CONFIG } from '../config.ts';
 import {
   BALL_R,
   BOUNCE_LOSS,
@@ -11,25 +12,10 @@ import {
 import { round, sqrt } from './math.ts';
 import { clearFinishedMatch, R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
-/**
- * How likely the ball is to stop at each distance from the halfway line, towards either goal:
- * distance in mm and height of the curve, with straight lines in between. Per team this gives
- * about 24% for row 3 (at 75 mm), 17% for row 4 (225), 7% for row 2 (375) and 2% for row 1 (525).
- */
-const TOSS_CURVE: readonly (readonly [distance: number, height: number])[] = [
-  [10, 0],
-  [45, 1],
-  [110, 1],
-  [225, 0.6],
-  [375, 0.25],
-  [525, 0.05],
-  [580, 0],
-];
-
-/** Height of the ball's centre when it is let go: just clear of a figure standing on its head. */
-const TOSS_HEIGHT = 175;
-/** The ball lands on the halfway line, at most this far from the centre spot. */
-const LANDING_SPREAD = 30;
+const TOSS_CURVE: readonly (readonly [distance: number, height: number])[] = CONFIG.toss.curve;
+/** Height of the ball's centre when it is let go. By default just clear of a figure standing on its head. */
+const TOSS_HEIGHT = CONFIG.toss.height;
+const LANDING_SPREAD = CONFIG.toss.spread;
 /** No foot reaches halfway between two rows, so no ball is thrown to stop this close to it. */
 const UNREACHABLE = 12;
 const ROW_GAP = 150;

@@ -1,4 +1,10 @@
+import { CONFIG } from '../config.ts';
 import { PI } from './math.ts';
+
+// The sizes of the table and the numbers that the physics needs, in its own units. What balances the
+// game comes from config.ts.
+
+const { match, row, ball, bounce, trap } = CONFIG;
 
 /** Bump whenever a change alters simulation results. */
 export const PHYSICS_VERSION = 45;
@@ -14,6 +20,8 @@ export const TICK_RATE = 480;
 const perTick = (v: number) => v / TICK_RATE;
 /** Converts mm/s^2 to mm/tick^2. */
 const perTick2 = (a: number) => a / (TICK_RATE * TICK_RATE);
+/** Converts m/s to mm/tick. */
+export const speedPerTick = (metres: number) => perTick(metres * 1000);
 
 // Lengths are millimetres. x runs from the team_1 goal (-) to the team_2 goal (+),
 // y across the table, z up from the pitch. The pitch, the rows and the length of the leg
@@ -25,8 +33,8 @@ export const GOAL_HALF_Y = 100;
 export const GOAL_DEPTH = 90;
 
 export const BALL_R = 17.5;
-/** Top speed of the ball, and of a foot. An estimate of the hardest shots. */
-export const BALL_MAX_SPEED = perTick(10000);
+/** Top speed of the ball, and of a foot. */
+export const BALL_MAX_SPEED = speedPerTick(ball.maxSpeed);
 
 export const ROD_HEIGHT = 77;
 /** Rod axis down to the height of the ball's centre: the arm that sets kick speed. */
@@ -144,20 +152,20 @@ export const SLIDE_INPUT_ONE = 10000;
 export const SLIDE_MAX = BALL_MAX_SPEED;
 
 /**
- * Real quantities behind the motion. Masses are in balls (one ball is 27 g, the
- * usual weight of a match ball), so impulses read directly as ball speed.
+ * Real quantities behind the motion. Masses are in balls (one ball is 27 g by
+ * default, the usual weight of a match ball), so impulses read directly as ball speed.
  * The friction and bounce values are estimates for hard plastic on a table; no
  * published measurement for table football was found.
  */
-const BALL_KG = 0.027;
-export const GRAVITY = perTick2(9810);
+const BALL_KG = ball.weight;
+export const GRAVITY = perTick2(ball.gravity * 1000);
 /** Solid sphere of mass 1. */
 export const BALL_INERTIA = (2 / 5) * BALL_R * BALL_R;
 
 /** Sliding friction of the ball on the pitch. It is what turns sliding into rolling. */
-export const TABLE_FRICTION = 0.25;
-/** Rolling resistance of a rolling ball, 0.01 g, as for a pool ball on cloth. */
-export const ROLL_FRICTION = perTick2(98.1);
+export const TABLE_FRICTION = ball.pitchFriction;
+/** Rolling resistance of a rolling ball. By default 0.01 g, as for a pool ball on cloth. */
+export const ROLL_FRICTION = perTick2(ball.rollFriction);
 /** Slowing of a ball that spins on the spot, in rad/tick^2, from a contact patch of about 1.5 mm. */
 export const PIVOT_FRICTION = perTick2(20);
 /** Air drag: half of air density * drag coefficient * area / mass, per mm travelled. */
@@ -168,55 +176,55 @@ export const GOAL_DRAG = 12 / TICK_RATE;
 /** The corners are raised, as on real one-goalkeeper tables, so the ball never dies there. */
 export const CORNER_X = 455;
 export const CORNER_Y = 115;
-export const CORNER_ACCEL = perTick2(500);
+export const CORNER_ACCEL = perTick2(ball.cornerPush * 1000);
 
 /** Share of the closing speed returned by a hard impact. */
-export const WALL_BOUNCE = 0.7;
+export const WALL_BOUNCE = bounce.wall;
 /** Sideways, when the ball comes from the next figure of the row. */
-export const FOOT_BOUNCE = 0.5;
+export const FOOT_BOUNCE = bounce.footSide;
 /** From the front or the back, where the thin leg bends and takes up much of a pass. */
-export const FOOT_BOUNCE_FRONT = 0.3;
+export const FOOT_BOUNCE_FRONT = bounce.footFront;
 /** The rod gives way when the ball hits the bar or a body, which takes much of the bounce. */
-export const BODY_BOUNCE = 0.15;
-export const PITCH_BOUNCE = 0.6;
+export const BODY_BOUNCE = bounce.body;
+export const PITCH_BOUNCE = bounce.pitch;
 export const NET_BOUNCE = 0.1;
 /** The back of the goal catches the ball, so a goal does not roll out again. */
 export const GOAL_BACK_BOUNCE = 0.05;
 /** Closing speed absorbed without any bounce, so a ball can come to rest. */
 export const BOUNCE_LOSS = perTick(50);
-export const WALL_FRICTION = 0.2;
-export const FOOT_FRICTION = 0.25;
+export const WALL_FRICTION = ball.wallFriction;
+export const FOOT_FRICTION = ball.footFriction;
 
 /** Shaft, handle and bumpers of a row, then one figure, in ball masses. */
-export const SHAFT_MASS = 0.9 / BALL_KG;
-export const FIGURE_MASS = 0.06 / BALL_KG;
+export const SHAFT_MASS = row.barWeight / BALL_KG;
+export const FIGURE_MASS = row.figureWeight / BALL_KG;
 /** The shaft lies on the axis, so it adds little. A figure spreads its mass over the leg and torso. */
 export const SHAFT_INERTIA = SHAFT_MASS * 8.5 * 8.5;
 export const FIGURE_INERTIA = FIGURE_MASS * 42 * 42;
 /** Bearing friction of a row nobody holds: a constant part and a part that grows with speed. */
-export const FREE_SLIDE_FRICTION = perTick2(1000);
-export const FREE_SPIN_FRICTION = perTick2(12);
+export const FREE_SLIDE_FRICTION = perTick2(row.looseSlideFriction * 1000);
+export const FREE_SPIN_FRICTION = perTick2(row.looseTurnFriction);
 export const FREE_DRAG = 2 / TICK_RATE;
 
 /**
- * The weight of a row in the hand: how quickly a held foot can speed up, 125 m/s^2. A mouse
+ * The weight of a row in the hand: how quickly a held foot can speed up. A mouse
  * with a high DPI looks the same as a fast hand, so without this it would shoot harder. With
- * it, the hardest shot depends on how far the foot was wound up: about 5 m/s from 5 cm.
+ * it, the hardest shot depends on how far the foot was wound up: with 125 m/s^2, about 5 m/s from 5 cm.
  * Slowing down and stopping are not limited, so the foot never runs past the hand.
  */
-export const HAND_ACCEL = perTick2(125_000);
+export const HAND_ACCEL = perTick2(row.acceleration * 1000);
 
 /** How far a hand can wind a row up against a ball it has trapped, in mm at the sole. */
 export const PRESS_TRAVEL = 1;
-/** Impulse per tick on the trapped ball at that point: a hand pressing with about 10 N. */
-export const PRESS_LOAD = perTick2((10 / BALL_KG) * 1000);
+/** Impulse per tick on the trapped ball at that point. */
+export const PRESS_LOAD = perTick2((trap.press / BALL_KG) * 1000);
 /** Radius of the slight rounding that lets a ball slip out from between a figure and a wall. An estimate. */
 export const PINCH_ROUNDING = 50;
-/** A hand that turns the foot at least this fast onto a trapped ball breaks its grip. An estimate. */
-export const SLIP_SPEED = perTick(700);
+/** A hand that turns the foot at least this fast onto a trapped ball breaks its grip. */
+export const SLIP_SPEED = speedPerTick(trap.breakSpeed);
 
 /** A ball that lies still this long where no figure can play it is out of play. */
-export const STRANDED_TICKS = 0.25 * TICK_RATE;
+export const STRANDED_TICKS = match.deadBall * TICK_RATE;
 
 /** Slip at the ground below which the ball counts as rolling. */
 export const ROLLING_SLIP = perTick(2.4);
@@ -226,13 +234,13 @@ export const STILL_SPEED = perTick(4.8);
 export const JAM_SPEED = perTick(0.24);
 
 /** Time from a goal, or from the ball leaving play, to its return to its spot. */
-export const GOAL_PAUSE_TICKS = 3 * TICK_RATE;
-/** The pause ends with a countdown: 3, 2, 1, each for this long. */
-export const COUNT_FROM = 3;
-export const COUNT_TICKS = 0.8 * TICK_RATE;
+export const GOAL_PAUSE_TICKS = match.pause * TICK_RATE;
+/** The pause ends with a countdown from this number, each for this long. */
+export const COUNT_FROM = match.countFrom;
+export const COUNT_TICKS = match.countStep * TICK_RATE;
 /** This long after a goal the rows start to glide back to the middle, and they take this long. */
-export const ROWS_STAY_TICKS = 0.4 * TICK_RATE;
-export const ROWS_GLIDE_TICKS = 0.8 * TICK_RATE;
+export const ROWS_STAY_TICKS = match.rowsStay * TICK_RATE;
+export const ROWS_GLIDE_TICKS = match.rowsGlide * TICK_RATE;
 
 /** A match ends at this score, then both sides go back to 0. */
-export const MAX_SCORE = 10;
+export const MAX_SCORE = match.goalsToWin;

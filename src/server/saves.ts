@@ -1,12 +1,13 @@
+import { CONFIG } from '../config.ts';
 import {
   attackSign, FIELD_HALF_X, GOAL_HALF_Y, ROD_COUNT, RODS, S, type SimState, type Team, team_1, team_2, TICK_RATE, toMm,
 } from '../core/index.ts';
 import { speedOf } from './speed.ts';
 
 /** A ball slower than this only rolls to the goal, in km/h. */
-const SHOT_KMH = 5;
+const SHOT_KMH = CONFIG.stats.slowestShot;
 /** A ball that goes in this soon after a touch, off a wall for example, was not saved. */
-const SAVED_TICKS = TICK_RATE;
+const SAVED_TICKS = CONFIG.stats.savedAfter * TICK_RATE;
 
 /** The team whose goal the ball flies into if nothing stops it, or null. */
 function threatened(state: SimState): Team | null {

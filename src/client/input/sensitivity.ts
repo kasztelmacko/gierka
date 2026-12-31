@@ -1,12 +1,11 @@
-/** Foot travel in mm for one mouse count at sensitivity 0.5. */
-const USUAL = 0.15;
-/** Sensitivity 1 moves the foot this many times as far, and 0 as much less. */
-const RANGE = 4;
+import { CONFIG } from '../../config.ts';
+
+const { travelPerCount, sensitivityRange } = CONFIG.mouse;
 
 /**
  * Foot travel in mm for one mouse count. Each step of the slider changes it by the same
- * factor, so the slow end is as easy to tune as the fast one. 0.25 more doubles it.
+ * factor, so the slow end is as easy to tune as the fast one. With a range of 4, 0.25 more doubles it.
  */
 export function mmPerCount(sensitivity: number): number {
-  return USUAL * RANGE ** (2 * sensitivity - 1);
+  return travelPerCount * sensitivityRange ** (2 * sensitivity - 1);
 }

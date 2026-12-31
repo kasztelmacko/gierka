@@ -1,7 +1,8 @@
+import { CONFIG } from '../config.ts';
 import { attackSign, RODS, S, type SimState, type Team, team_1, team_2, TICK_RATE } from '../core/index.ts';
 
 /** A shot that goes in this soon after the other team got a foot to it was only deflected. */
-const DEFLECTION_TICKS = TICK_RATE / 2;
+const DEFLECTION_TICKS = CONFIG.stats.deflection * TICK_RATE;
 
 /** A goal and the row it came from. An own goal counts for the other team. */
 export interface Goal {

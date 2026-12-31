@@ -1,15 +1,18 @@
-import { TICK_RATE } from '../../core/index.ts';
-import { Hand, perTick } from './hand.ts';
+import { CONFIG } from '../../config.ts';
+import { speedPerTick, TICK_RATE } from '../../core/index.ts';
+import { Hand } from './hand.ts';
 
 // How the keys move a row: W and S slide it, A and D flick it, or tilt it with Shift. Only
 // whole ticks count, so the same key presses always give the same movement.
 
+const { keyboard, tiredHand } = CONFIG;
+
 /** A slide starts slowly, so that a tap places the foot, and gets quicker while the key is held. */
-const SLIDE_START = perTick(0.25);
-const SLIDE_FULL = perTick(1.2);
-const SLIDE_RAMP_TICKS = 0.2 * TICK_RATE;
+const SLIDE_START = speedPerTick(keyboard.slideStart);
+const SLIDE_FULL = speedPerTick(keyboard.slideFull);
+const SLIDE_RAMP_TICKS = keyboard.slideRamp * TICK_RATE;
 /** Even speed for small adjustments, while Shift is held. */
-const SLIDE_FINE = perTick(0.1);
+const SLIDE_FINE = speedPerTick(keyboard.slowSlide);
 
 /** Slides a row while a key is down. */
 export class KeySlide {
@@ -27,13 +30,13 @@ export class KeySlide {
 }
 
 /** Speed of the foot in a flick, and so of the ball it hits. */
-const FLICK_SPEED = perTick(1);
+const FLICK_SPEED = speedPerTick(keyboard.flick);
 /** Even the shortest tap costs as much as this, so many tiny ones are no way around it. */
-const TAP_TICKS = 0.05 * TICK_RATE;
+const TAP_TICKS = tiredHand.shortestTap * TICK_RATE;
 /** With Shift it starts very slowly, so that a tap turns the leg by a few degrees, and gets quicker too. */
-const TILT_START = perTick(0.02);
-const TILT_FULL = perTick(0.15);
-const TILT_RAMP_TICKS = 0.3 * TICK_RATE;
+const TILT_START = speedPerTick(keyboard.tiltStart);
+const TILT_FULL = speedPerTick(keyboard.tiltFull);
+const TILT_RAMP_TICKS = keyboard.tiltRamp * TICK_RATE;
 
 /**
  * Turns a row while a key is down, all the way around if need be. The leg stays where the key leaves it.

@@ -67,8 +67,7 @@ The secondary rod slides from 0.25 m/s up to 1.2 m/s after 0.2 s. With Shift it 
 be, and it stays where the key is let go. The foot moves at 1 m/s, so that is also the
 speed of a shot, and a short tap is a flick. With Shift it tilts slowly instead, by a few
 degrees for a tap and quicker the longer the key is held, from 0.02 to 0.15 m/s. Shift can
-be pressed or let go while the key is held. The numbers are in
-`src/client/input/key-row.ts`.
+be pressed or let go while the key is held.
 
 Turning a row over and over tires the hand that does it, on the keys as on the mouse. On the keys, the first full turn, or about seven quick taps
 in a row, goes at full speed. After that every flick is slower, down to 0.2 m/s, and so are its shots.
@@ -79,7 +78,7 @@ Picking another row does not help. Tilting with Shift and sliding do not tire th
 The hand on the mouse has its own strength. Three quarters of a turn one way are free, so shots and
 dribbling never tire it. Only what a row turns beyond that does: after one more full turn the hand gets
 slower, down to 0.2 m/s. Swipes less than 0.5 s apart count as one turn. The distance counts and not the
-time, so a high DPI does not help. The numbers are in `src/client/input/hand.ts`.
+time, so a high DPI does not help.
 
 The foot goes where the mouse puts it, and the ball leaves at the speed of the
 foot. There is no speed boost. Pushing at 1 m/s gives a ball at 1 m/s, sideways or
@@ -126,7 +125,7 @@ in a direction that is free of figures at that moment, but players can still get
 After a goal, or when the ball has left play, a countdown of 3, 2, 1 comes before the toss. After
 a goal all rows first glide back to the middle, upright, and then listen to the players again.
 
-The curve of the toss is at the top of `src/core/toss.ts`. The simulation itself draws nothing: it gets one
+The curve of the toss is in `src/config.ts`. The simulation itself draws nothing: it gets one
 random number, so the same number gives the same toss.
 
 A row can turn a full 360 degrees in one swing. A row that is let go keeps moving until
@@ -198,6 +197,13 @@ The bars of these two rows have the same colours, on your own screen only.
 Every row the other team holds has a number in a third colour, so nobody sees which of them is the
 primary one. The colours are `ROW_COLORS` and `ENEMY_ROW` in `src/net/palette.ts`.
 
+## Balancing
+
+`src/config.ts` holds the numbers that balance the game: the rules of a match, the tired hand, the
+speeds of the keys and the mouse, the weight of the rows, and how the ball rolls and bounces. They are
+in m/s, mm and seconds, each with a note on what it does. Save the file, reload the page and start a
+new game to try a change. The parts marked PHYSICS change the locked runs of the tests.
+
 ## How it works
 
 | Folder | What it holds |
@@ -228,8 +234,8 @@ further than the distance at which the ball could touch a moving foot, a wall or
 
 **Contacts.** Everything the ball touches at one moment is solved together: figures, walls
 and the pitch each give a normal impulse and Coulomb friction. Trapping, wedging, spin and
-rolling all come out of that one solver. The constants are real quantities in
-`core/constants.ts`; the bounce and friction values are estimates.
+rolling all come out of that one solver. The constants are real quantities from
+`config.ts` and `core/constants.ts`; the bounce and friction values are estimates.
 
 **One simplification** keeps kicks at mouse speed: a held foot passes on its own speed
 without bounce, and only the speed the ball brings along bounces. By the book, a foot

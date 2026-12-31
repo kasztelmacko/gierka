@@ -61,12 +61,12 @@ describe('determinism', () => {
 
   test('the core uses no clock, randomness, DOM, three.js or inexact Math', async () => {
     const allowed = /Math\.(abs|floor|min|max|imul)\b/g;
-    for await (const file of new Glob('src/core/*.ts').scan()) {
+    for (const file of [...new Glob('src/core/*.ts').scanSync(), 'src/config.ts']) {
       const code = (await Bun.file(file).text())
         .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
         .replace(allowed, '');
       expect(code).not.toMatch(/\bMath\.|\bDate\b|performance|\*\*|window|document|three/);
-      for (const [, from] of code.matchAll(/from '([^']+)'/g)) expect(from).toStartWith('./');
+      for (const [, from] of code.matchAll(/from '([^']+)'/g)) expect(from).toMatch(/^\.\/|^\.\.\/config\.ts$/);
     }
   });
 

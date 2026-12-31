@@ -1,7 +1,10 @@
+import { CONFIG } from '../config.ts';
 import { R, ROD_COUNT, rodBase, type SimState, TICK_RATE, TURN } from '../core/index.ts';
 
 /** A row that rests for this long starts a new swing. Quick taps of a key therefore make one long one. */
-const REST_TICKS = 0.25 * TICK_RATE;
+const REST_TICKS = CONFIG.spinFoul.rest * TICK_RATE;
+/** Turning this far in one go is a foul. */
+const FULL = CONFIG.spinFoul.turns * TURN;
 /** Turning back by less than this does not end a swing, as a ball can push a row back a little. */
 const SLACK = TURN / 36;
 
@@ -31,8 +34,8 @@ class Swing {
     const size = Math.abs(this.turned);
     if (touched) {
       this.atTouch = size;
-      this.full = size >= TURN;
-    } else if (this.atTouch !== null && size - this.atTouch >= TURN) this.full = true;
+      this.full = size >= FULL;
+    } else if (this.atTouch !== null && size - this.atTouch >= FULL) this.full = true;
   }
 
   private restart(turned: number): void {
@@ -41,7 +44,7 @@ class Swing {
     this.atTouch = null;
   }
 
-  /** Whether the row turned all the way around in one go, before or after it last touched the ball. */
+  /** Whether the row turned too far in one go, before or after it last touched the ball. */
   get spun(): boolean {
     return this.full;
   }
