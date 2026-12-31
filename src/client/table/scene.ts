@@ -37,7 +37,6 @@ import {
 import { type BallLook, DEFAULT_TEAM_COLORS } from '../../net/look.ts';
 import { type Seat, WHOLE } from '../../net/seats.ts';
 import type { HeldRod } from '../input/rod-controls.ts';
-import { castle } from './arenas/castle.ts';
 import { gym } from './arenas/gym.ts';
 import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
 import { stadium } from './arenas/stadium.ts';
@@ -46,6 +45,7 @@ import { addFigure, trimOf } from './figure.ts';
 import { calm, fall, glide } from './motion.ts';
 import { type Paint, pitchTexture } from './pitch.ts';
 import { comicBackyard } from './comic/backyard.ts';
+import { comicCastle } from './comic/castle.ts';
 import { comicCyberpunk } from './comic/cyberpunk.ts';
 import { CARDS, ComicPrinter, MARKS, MOVING, PLAY } from './comic/printer.ts';
 import { FILL_STEPS, labelTexture } from './row-label.ts';
@@ -108,7 +108,7 @@ interface ScoreCube {
 }
 
 /** The arenas besides the standard one, which is the table built here. */
-const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard: comicBackyard, castle, stadium, cyberpunk: comicCyberpunk, gym };
+const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard: comicBackyard, castle: comicCastle, stadium, cyberpunk: comicCyberpunk, gym };
 
 /** An arena that has been built. It is kept, so that coming back to it takes no time. */
 interface ArenaView {

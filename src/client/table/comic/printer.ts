@@ -322,7 +322,7 @@ export class ComicPrinter {
     let plain = this.plain.get(material);
     if (plain) return plain;
     const { color, map, vertexColors } = material as THREE.MeshLambertMaterial;
-    const id = spread(++this.count);
+    const id = mesh.userData.ink ?? spread(++this.count);
     const parts = mesh.geometry.hasAttribute('ids');
     const { glow, lights, power } = material.userData;
     plain = new THREE.ShaderMaterial({
