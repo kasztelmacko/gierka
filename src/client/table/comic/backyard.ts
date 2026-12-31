@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { RODS } from '../../../core/index.ts';
-import { type ArenaLook, cheerAt, glowing, pitchPaint, randomFrom, surface, Swarm } from '../arenas/scenery.ts';
-import { road } from '../surroundings/kit.ts';
+import { type ArenaLook, cheerAt, glowing, randomFrom, surface, Swarm } from './scenery.ts';
 import { drawn, flat, INK, InkScenery, lumpy } from './ink-scenery.ts';
-import { arch, ball, bead, cone, cube, cyl, FAR_PUFFS, fronds, type G, GREENS, paper, plate, puffs, PUFFS, SCALE, SEA, tree, tuft, wide } from './pieces.ts';
+import { arch, ball, bead, cone, cube, cyl, FAR_PUFFS, fronds, type G, GREENS, paper, plate, puffs, PUFFS, road, SCALE, SEA, tree, tuft, wide } from './pieces.ts';
 
 // The backyard as a comic drawing: crooked houses behind the goals, a pond, washing on a line and a
-// farm around them. The houses and the fence are as large as in arenas/backyard.ts, so what is solid
-// in src/core/arena.ts fits both.
+// farm around them. The houses and the fence are as large as what is solid
+// in src/core/arena.ts.
 
 const [CREAM, YELLOW, ORANGE, RED, MINT, TEAL, DEEP, LILAC, BLUE, PURPLE] = ['#fff0c4', '#ffc03a', '#f5713a', '#e2463f', '#66d8a4', '#2fa9a6', '#1c6f82', '#a9a3e6', '#5d7be0', '#6a56b8'];
 
@@ -309,12 +308,12 @@ function build() {
     return { end, floor, usual: new THREE.Color(FLOORS[end > 0 ? 1 : 0]) };
   });
   const r = randomFrom(5);
-  const smoke = new Swarm(lumpy(3, 4), Array(8).fill('#ffffff'), surface('plain'));
+  const smoke = new Swarm(lumpy(3, 4), Array(8).fill('#ffffff'), surface());
   smoke.mesh.castShadow = false;
   const straws = Array.from({ length: 60 }, () => ({
     z: r.span(-110, 110), vx: r.span(-0.15, 0.75), vy: r.span(0.5, 1), vz: r.span(-0.6, 0.6), turn: r.span(2, 9),
   }));
-  const straw = new Swarm(new THREE.BoxGeometry(26, 7, 7), straws.map(() => r.pick([YELLOW, CREAM, ORANGE])), surface('plain'));
+  const straw = new Swarm(new THREE.BoxGeometry(26, 7, 7), straws.map(() => r.pick([YELLOW, CREAM, ORANGE])), surface());
   root.add(smoke.mesh, straw.mesh);
 
   return {
@@ -337,7 +336,7 @@ function build() {
 }
 
 export const comicBackyard: ArenaLook = {
-  paint: { ...pitchPaint('#3aa782', '#3aa782', '#7fe0a8'), lines: '#fff6d8', bar: '#c9ced0', bumper: '#5b4632', scoreUnused: '#a08a66' },
+  paint: { pitch: '#3aa782', pitchCorner: '#7fe0a8', lines: '#fff6d8', bar: '#c9ced0', bumper: '#5b4632', scoreUnused: '#a08a66' },
   ink: '#3d2413',
   sky: '#a8cdf6',
   bounce: '#8fbf6a',

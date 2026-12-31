@@ -841,7 +841,7 @@ describe('the palette', () => {
     const files = [...new Bun.Glob('**/*.{ts,css,html}').scanSync('src/client')];
     expect(files.length).toBeGreaterThan(5);
     for (const file of files) {
-      if (/^table[\\/](arenas|surroundings|comic)[\\/]/.test(file)) continue;
+      if (/^table[\\/]comic[\\/]/.test(file)) continue;
       const text = await Bun.file(`src/client/${file}`).text();
       // White light (0xffffff) is no paint.
       const found = text.match(/#[0-9a-f]{3,8}\b(?=['";\s)])|\brgba?\(|\bhsla?\(|0x(?!ffffff)[0-9a-f]{6}\b/gi);

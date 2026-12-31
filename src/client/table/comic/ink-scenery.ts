@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { randomFrom } from '../arenas/scenery.ts';
+import type { randomFrom } from './scenery.ts';
 
 // The things of an arena that is drawn like a comic. They are collected into one mesh for each
 // picture. Every part knows which thing it belongs to, so that printer.ts can put lines around both.

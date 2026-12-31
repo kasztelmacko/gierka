@@ -1,16 +1,36 @@
 import * as THREE from 'three';
-import { shapes } from '../surroundings/kit.ts';
 import { blade, InkScenery, lumpy } from './ink-scenery.ts';
 
 // Shapes, plants and ground that the comic arenas share.
 
 export type G = CanvasRenderingContext2D;
+
+/** A path through these points. */
+export function road(g: G, points: number[][], wide: number, color: string, edge?: string): void {
+  g.lineCap = g.lineJoin = 'round';
+  const line = () => {
+    g.beginPath();
+    g.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i + 1 < points.length; i++) {
+      const [a, b] = [points[i], points[i + 1]];
+      if (i + 2 === points.length) g.quadraticCurveTo(a[0], a[1], b[0], b[1]);
+      else g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    }
+    g.stroke();
+  };
+  if (edge) (g.strokeStyle = edge), (g.lineWidth = wide + 26), line();
+  g.strokeStyle = color;
+  g.lineWidth = wide;
+  line();
+}
+
 /** The pictures that plants are made of. */
 interface Kit {
   readonly plain: THREE.Material;
   readonly wood: THREE.Material;
 }
-export const { cyl, cone } = shapes;
+export const cyl = new THREE.CylinderGeometry(1, 1, 1, 12);
+export const cone = new THREE.ConeGeometry(1, 1, 14);
 export const ball = new THREE.SphereGeometry(1, 28, 18);
 export const cube = new THREE.BoxGeometry(1, 1, 1);
 export const wide = new THREE.CylinderGeometry(1, 1, 1, 28);

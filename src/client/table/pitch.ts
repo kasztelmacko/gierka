@@ -6,18 +6,16 @@ import {
   FIELD_HALF_Y,
 } from '../../core/index.ts';
 import type { LOOK } from '../../net/palette.ts';
-import type { ArenaLook } from './arenas/scenery.ts';
+import type { ArenaLook } from './comic/scenery.ts';
 
-/** Rounding of the pitch markings and tiles. */
+/** Rounding of the pitch markings. */
 const MARK_CORNER = 26;
-const TILES_X = 12;
-const TILES_Y = 7;
 
 /** The colours of an arena. */
 export type Paint = typeof LOOK;
 
 /** The floor of the pitch with its markings. */
-export function pitchTexture(paint: Paint, football = false, floor?: ArenaLook['floor']): THREE.Texture {
+export function pitchTexture(paint: Paint, floor: ArenaLook['floor'], football = false): THREE.Texture {
   const scale = 2.5;
   const w = FIELD_HALF_X * 2;
   const h = FIELD_HALF_Y * 2;
@@ -29,27 +27,11 @@ export function pitchTexture(paint: Paint, football = false, floor?: ArenaLook['
   g.translate(w / 2, h / 2);
   g.fillStyle = paint.pitch;
   g.fillRect(-w / 2, -h / 2, w, h);
-
-  const tileW = w / TILES_X;
-  const tileH = h / TILES_Y;
-  g.fillStyle = paint.pitchTile;
-  for (let i = 0; i < TILES_X && !floor; i++) {
-    if (football) {
-      if (i % 2 === 0) g.fillRect(i * tileW - w / 2, -h / 2, tileW, h);
-      continue;
-    }
-    for (let j = i % 2; j < TILES_Y; j += 2) {
-      g.beginPath();
-      g.roundRect(i * tileW - w / 2 + 2, j * tileH - h / 2 + 2, tileW - 4, tileH - 4, 14);
-      g.fill();
-    }
-  }
-
-  floor?.(g);
+  floor(g);
 
   g.fillStyle = paint.pitchCorner;
   // What the floor is made of goes on under the corners.
-  if (floor) g.globalAlpha = 0.6;
+  g.globalAlpha = 0.6;
   for (const sx of [1, -1]) {
     for (const sy of [1, -1]) {
       g.beginPath();

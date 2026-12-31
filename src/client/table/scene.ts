@@ -38,7 +38,7 @@ import { type BallLook, DEFAULT_TEAM_COLORS } from '../../net/look.ts';
 import { type Seat, WHOLE } from '../../net/seats.ts';
 import type { HeldRod } from '../input/rod-controls.ts';
 import { TITLE_FONT } from '../ui/fonts.ts';
-import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
+import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './comic/scenery.ts';
 import { ballGeometry, ballTexture, outlineMaterial } from './ball-look.ts';
 import { addFigure, trimOf } from './figure.ts';
 import { calm, fall, glide } from './motion.ts';
@@ -51,8 +51,6 @@ import { comicStadium } from './comic/stadium.ts';
 import { CARDS, ComicPrinter, MARKS, MOVING, PLAY } from './comic/printer.ts';
 import { FILL_STEPS, labelTexture } from './row-label.ts';
 import { joinParts, roundedBox, standard } from './shapes.ts';
-import { addTable } from './standard-table.ts';
-import { clubRoom } from './surroundings/club-room.ts';
 import { ENEMY_ROW, LOOK, mix } from '../../net/palette.ts';
 import { eyesAbovePitch, USUAL_HEIGHT } from '../settings/player-height.ts';
 import { DEFAULT_ROW_COLORS, type RowColors } from '../settings/row-colors.ts';
@@ -60,10 +58,11 @@ import { DEFAULT_ROW_COLORS, type RowColors } from '../settings/row-colors.ts';
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
 // so team_1 stands at +z and team_2 at -z, each with the enemy goal on the right.
 
-const SUN_AT = [-350, 1500, 250] as const;
+/** So low that its hard shadows can be seen. */
+const SUN_AT = [-420, 1500, 560] as const;
 /** Where the goalie stands: at the defence row, far enough from the goal to see its whole line. */
 const BACK_ROWS_X = 375;
-/** After the table, which has WALL_ORDER, and before everything else, which covers the outline where it stands in front. */
+/** Before everything else, which covers the outline where it stands in front. */
 const OUTLINE_ORDER = -1;
 const SCORE_EDGE = 2.6;
 const SCORE_SLIDE_MS = 280;
@@ -108,14 +107,20 @@ interface ScoreCube {
   readonly index: number;
 }
 
-/** How the arenas look. One without a look gets the plain table of standard-table.ts. */
-const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { standard: comicClub, backyard: comicBackyard, castle: comicCastle, stadium: comicStadium, cyberpunk: comicCyberpunk };
+/** How the arenas look. */
+const THEMES: Readonly<Record<ArenaId, ArenaLook>> = {
+  standard: comicClub,
+  backyard: comicBackyard,
+  castle: comicCastle,
+  stadium: comicStadium,
+  cyberpunk: comicCyberpunk,
+};
 
 /** An arena that has been built. It is kept, so that coming back to it takes no time. */
 interface ArenaView {
   readonly paint: Paint;
   readonly root: THREE.Group;
-  readonly scenery: ArenaScenery | null;
+  readonly scenery: ArenaScenery;
 }
 
 export class TableScene {
@@ -146,14 +151,12 @@ export class TableScene {
   private slots: readonly number[] = WHOLE[0].slots;
   private colors = DEFAULT_TEAM_COLORS;
   private rowColors = DEFAULT_ROW_COLORS;
-  private readonly sky = new THREE.Color();
   /** Light from below, in the colour of the ground. */
   private readonly bounce = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.3);
-  /** From the front, for the walls of the arenas. The table does without. */
+  /** From the front, for what stands upright. */
   private readonly front = new THREE.DirectionalLight(0xffffff, 0.9);
   private readonly arenas = new Map<ArenaId, ArenaView>();
-  /** For the arenas that look like a comic, from the first one on. */
-  private comic: ComicPrinter | null = null;
+  private readonly comic: ComicPrinter;
   /** What stands on the pitch before and after a match. */
   private readonly guests: THREE.Object3D[] = [];
   private arena: ArenaId = 'standard';
@@ -175,7 +178,6 @@ export class TableScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.scene.background = this.sky;
     this.camera.layers.enableAll();
     this.addLights();
     RODS.forEach((_, i) => {
@@ -193,6 +195,7 @@ export class TableScene {
     this.scene.add(this.ball);
 
     this.addScoreCubes();
+    this.comic = new ComicPrinter(this.renderer, this.playNumbers());
     this.view = this.enter('standard');
     // The numbers are drawn again once their font has arrived.
     document.fonts.load(`92px ${TITLE_FONT}`).then(() => this.labels.clear(), () => {});
@@ -206,10 +209,11 @@ export class TableScene {
     front.position.set(0, 0, 1000);
     sun.position.set(...SUN_AT);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.near = 600;
-    sun.shadow.camera.far = 2400;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.camera.near = 300;
+    sun.shadow.camera.far = 4200;
     sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 1.5;
     this.scene.add(this.bounce, sun, front);
     for (const light of [this.bounce, sun, front]) light.layers.enableAll();
   }
@@ -251,8 +255,6 @@ export class TableScene {
     this.lastFrame = now;
     const since = this.sinceField(now);
     const flying = !this.menu && this.margins !== null;
-    // Lights what stands upright, and leaves the ground as it is.
-    this.front.visible = this.menu !== null || flying || THEMES[this.arena] !== undefined;
     this.rods.forEach(({ root, label }, i) => {
       const falling = since - ROWS_AFTER_MS - i * ROW_AFTER_MS;
       root.visible = falling > 0 || (calm && !this.menu);
@@ -287,39 +289,21 @@ export class TableScene {
     const { paint, root, scenery } = view;
     root.visible = true;
     // It may have been left in the middle of a goal.
-    scenery?.celebrate(1, Infinity);
+    scenery.celebrate(1, Infinity);
 
-    this.sky.set(theme?.sky ?? LOOK.room);
-    this.scene.fog = !theme ? new THREE.Fog(this.sky, 3300, 6500) : theme.haze ? new THREE.Fog(this.sky, 2500, 4600) : null;
-    this.bounce.groundColor.set(theme?.bounce ?? mix(LOOK.dark, LOOK.light, 0.4));
-    this.sun.color.set(theme?.sun ?? 0xffffff);
-    this.front.visible = theme !== undefined;
+    this.bounce.groundColor.set(theme.bounce);
+    this.sun.color.set(theme.sun);
     // The shadows reach as far as there is something to cast them.
     const c = this.sun.shadow.camera;
-    const [x, y] = theme?.comic ? (theme.comic.reach ?? [2300, 1700]) : theme ? [1080, 780] : [820, 620];
+    const [x, y] = theme.comic.reach ?? [2300, 1700];
     [c.left, c.right, c.top, c.bottom] = [-x, x, y, -y];
-    // The sun of a comic stands lower, so that its hard shadows can be seen, and they need more detail.
-    const { sun } = this;
-    if (theme?.comic) sun.position.set(-420, 1500, 560);
-    else sun.position.set(...SUN_AT);
-    [c.near, c.far] = theme?.comic ? [300, 4200] : [600, 2400];
-    sun.shadow.normalBias = theme?.comic ? 1.5 : 0;
-    const detail = theme?.comic ? 4096 : 2048;
-    if (sun.shadow.mapSize.x !== detail) {
-      sun.shadow.mapSize.set(detail, detail);
-      sun.shadow.map?.dispose();
-      sun.shadow.map = null;
-    }
     c.updateProjectionMatrix();
-    if (theme?.comic) {
-      this.comic ??= new ComicPrinter(this.renderer, this.playNumbers());
-      this.comic.enter(theme.sky, theme.comic);
-    }
+    this.comic.enter(theme.sky, theme.comic);
 
     // setHeld() paints the bars.
     for (const { rubber } of this.rods) rubber.color.set(paint.bumper);
     (this.ballOutline.material as THREE.ShaderMaterial).uniforms.color.value.set(paint.hiddenBall);
-    this.ink = theme?.ink ?? LOOK.dark;
+    this.ink = theme.ink;
     this.labels.clear();
     return view;
   }
@@ -334,21 +318,17 @@ export class TableScene {
     return numbers;
   }
 
-  private buildArena(arena: ArenaId, theme: ArenaLook | undefined): ArenaView {
-    const paint: Paint = { ...LOOK, ...theme?.paint };
-    const scenery = theme?.build() ?? null;
-    const root = scenery?.root ?? new THREE.Group();
+  private buildArena(arena: ArenaId, theme: ArenaLook): ArenaView {
+    const paint: Paint = { ...LOOK, ...theme.paint };
+    const scenery = theme.build();
+    const { root } = scenery;
     const pitch = new THREE.Mesh(
       new THREE.PlaneGeometry(FIELD_HALF_X * 2, FIELD_HALF_Y * 2),
-      new THREE.MeshStandardMaterial({ map: pitchTexture(paint, theme?.football, theme?.floor), roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ map: pitchTexture(paint, theme.floor, theme.football), roughness: 0.85 }),
     );
     pitch.rotation.x = -Math.PI / 2;
     pitch.receiveShadow = true;
     root.add(pitch);
-    if (!scenery) {
-      addTable(root);
-      root.add(clubRoom());
-    }
     this.addScoreSticks(root, arena, paint);
     this.scene.add(root);
     return { paint, root, scenery };
@@ -606,7 +586,7 @@ export class TableScene {
   /** Shows the goal effect of the arena, and puts everything back once it is over. */
   private celebrate(): void {
     const { scenery } = this.view;
-    if (!scenery || this.goalAt === -Infinity) return;
+    if (this.goalAt === -Infinity) return;
     const since = (performance.now() - this.goalAt) / 1000;
     scenery.celebrate(this.goalEnd, since);
     if (since >= GOAL_SECONDS) this.goalAt = -Infinity;
@@ -643,14 +623,12 @@ export class TableScene {
     this.ballOutline.visible = !isOutside(ARENAS[this.arena], x, y);
     this.celebrate();
     this.moveView(performance.now());
-    if (this.comic && THEMES[this.arena]?.comic) {
-      // What can be seen through is drawn on top of the ink. All else is a part of the drawing.
-      for (const guest of this.guests) guest.traverse((part) => part.layers.set(part instanceof THREE.Mesh && part.material.transparent ? CARDS : 0));
-      const atTable = this.menu === null && this.margins === null;
-      // Only a goal changes the map during a match. In the lobby the cards move, and so does the camera.
-      const steady = atTable && this.goalAt === -Infinity;
-      const look = [this.arena, this.scoreShown, this.scoreSlide, this.colors, steady || performance.now()].join();
-      this.comic.draw(this.scene, this.camera, this.sun, look, atTable);
-    } else this.renderer.render(this.scene, this.camera);
+    // What can be seen through is drawn on top of the ink. All else is a part of the drawing.
+    for (const guest of this.guests) guest.traverse((part) => part.layers.set(part instanceof THREE.Mesh && part.material.transparent ? CARDS : 0));
+    const atTable = this.menu === null && this.margins === null;
+    // Only a goal changes the map during a match. In the lobby the cards move, and so does the camera.
+    const steady = atTable && this.goalAt === -Infinity;
+    const look = [this.arena, this.scoreShown, this.scoreSlide, this.colors, steady || performance.now()].join();
+    this.comic.draw(this.scene, this.camera, this.sun, look, atTable);
   }
 }

@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { RODS } from '../../../core/index.ts';
-import { type ArenaLook, cheerAt, glowing, pitchPaint, randomFrom, surface, Swarm } from '../arenas/scenery.ts';
-import { road } from '../surroundings/kit.ts';
+import { type ArenaLook, cheerAt, glowing, randomFrom, surface, Swarm } from './scenery.ts';
 import { drawn, flat, INK, InkScenery } from './ink-scenery.ts';
-import { arch, ball, bead, cone, cyl, FAR_PUFFS, fronds, type G, paper, plate, puffs, SCALE, SEA, tree, tuft, wide } from './pieces.ts';
+import { arch, ball, bead, cone, cyl, FAR_PUFFS, fronds, type G, paper, plate, puffs, road, SCALE, SEA, tree, tuft, wide } from './pieces.ts';
 
 // The castle as a comic drawing, late in the afternoon: a crooked wall of pale stone, a gatehouse with two pointed
 // towers behind each goal, a moat with somebody in it, and a village on market day. What is solid is as large as in
-// arenas/castle.ts.
+// src/core/arena.ts.
 
 const [CREAM, SAND, GOLD, ORANGE, RED, ROSE] = ['#fff0d2', '#f3d3a4', '#ffc83d', '#f58a3c', '#e2504a', '#f58fa0'];
 const [LILAC, VIOLET, TEAL, SKY, IRON] = ['#c3b2ec', '#9a6fd8', '#2ba39c', '#6fb7e8', '#4b4474'];
@@ -403,7 +402,7 @@ function build() {
   });
   const { pick, span } = randomFrom(41);
   const bits = Array.from({ length: 50 }, (_, i) => ({ side: i % 2 ? 1 : -1, vx: span(-150, 150), up: span(200, 420), vz: span(-150, 150), turn: span(3, 9) }));
-  const confetti = new Swarm(new THREE.BoxGeometry(28, 6, 20), bits.map(() => pick([GOLD, CREAM, VIOLET, RED, SKY])), surface('plain'));
+  const confetti = new Swarm(new THREE.BoxGeometry(28, 6, 20), bits.map(() => pick([GOLD, CREAM, VIOLET, RED, SKY])), surface());
   root.add(confetti.mesh);
 
   return {
@@ -429,7 +428,7 @@ function build() {
 }
 
 export const comicCastle: ArenaLook = {
-  paint: { ...pitchPaint('#7fab60', '#7fab60', '#b4dc88'), lines: '#fff6dc', bar: '#d2ccd8', bumper: '#4b3a5c', scoreUnused: '#a58ab8' },
+  paint: { pitch: '#7fab60', pitchCorner: '#b4dc88', lines: '#fff6dc', bar: '#d2ccd8', bumper: '#4b3a5c', scoreUnused: '#a58ab8' },
   ink: '#3d2440',
   sky: '#ffd0b0',
   bounce: '#a9b27e',

@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import {
   FIELD_HALF_X, FIELD_HALF_Y, GOAL_DEPTH, GOAL_HALF_Y, RAIL_TOP, RAIL_WIDTH, ROD_HEIGHT, RODS, ROOM_FLOOR, TABLE_BOTTOM, TABLE_HALF_X, TABLE_HALF_Y,
 } from '../../../core/index.ts';
-import { type ArenaLook, cheerAt, glowing, pitchPaint, randomFrom, surface, Swarm } from '../arenas/scenery.ts';
+import { type ArenaLook, cheerAt, glowing, randomFrom, surface, Swarm } from './scenery.ts';
 import { drawn, flat, INK, InkScenery } from './ink-scenery.ts';
 import { ball, bead, cone, cube, cyl, type G, LEAF, paper, plate, PUFFS, wide } from './pieces.ts';
 
 // The standard arena as a comic drawing: a well-used foosball table of honey-coloured wood with metal fittings, in
-// a club room with a sofa, pinball machines, a pool table and a bar. The table is as large as in standard-table.ts.
+// a club room with a sofa, pinball machines, a pool table and a bar. The table is as large as in src/core.
 
 const [HONEY, AMBER, WALNUT, CREAM] = ['#f8c988', '#e39a4e', '#8a4636', '#fff0cf'];
 const [STEEL, STEEL_DARK, RUBBER] = ['#dbe3f5', '#8f9ac4', '#39345c'];
@@ -323,7 +323,7 @@ function build() {
   });
   const { pick, span } = randomFrom(71);
   const flying = Array.from({ length: 26 }, () => ({ z: span(-70, 70), vx: span(-0.2, 0.9), vy: span(0.6, 1), vz: span(-0.8, 0.8), turn: span(3, 8) }));
-  const stars = new Swarm(plate(star(19, 0.5), 7), flying.map(() => pick([YELLOW, CREAM, PINK])), surface('plain'));
+  const stars = new Swarm(plate(star(19, 0.5), 7), flying.map(() => pick([YELLOW, CREAM, PINK])), surface());
   root.add(stars.mesh);
 
   return {
@@ -340,7 +340,7 @@ function build() {
 }
 
 export const comicClub: ArenaLook = {
-  paint: { ...pitchPaint('#4a9d80', '#4a9d80', '#8bd6ae'), lines: '#fff6dc', bar: '#d2d8e6', bumper: '#39345c', scoreUnused: '#7a6f9c', hiddenBall: '#7a1f3c' },
+  paint: { pitch: '#4a9d80', pitchCorner: '#8bd6ae', lines: '#fff6dc', bar: '#d2d8e6', bumper: '#39345c', scoreUnused: '#7a6f9c', hiddenBall: '#7a1f3c' },
   ink: '#3d2440',
   sky: '#7cc0b4',
   bounce: '#a9b27e',

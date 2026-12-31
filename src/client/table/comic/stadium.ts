@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { RODS } from '../../../core/index.ts';
-import { type ArenaLook, cheerAt, pitchPaint, randomFrom, surface, Swarm } from '../arenas/scenery.ts';
-import { road } from '../surroundings/kit.ts';
+import { type ArenaLook, cheerAt, randomFrom, surface, Swarm } from './scenery.ts';
 import { drawn, flat, INK, InkScenery } from './ink-scenery.ts';
-import { ball, bead, cone, cube, cyl, fronds, type G, paper, puffs, SEA, tree, tuft, wide } from './pieces.ts';
+import { ball, bead, cone, cube, cyl, fronds, type G, paper, puffs, road, SEA, tree, tuft, wide } from './pieces.ts';
 import { MARKS } from './printer.ts';
 
 // The stadium as a comic drawing: a training ground in the morning, just after the rain. There are puddles on the
-// running track, and nobody is there yet but a fox. What is solid is as large as in arenas/stadium.ts.
+// running track, and nobody is there yet but a fox. What is solid is as large as in src/core/arena.ts.
 
 const [CREAM, WHITE, STEEL, NAVY, SLATE] = ['#fff3d6', '#fbf6ee', '#cfdcef', '#2f4a8c', '#4a5688'];
 const [RED, YELLOW, TEAL, BLUE, ORANGE, PINK] = ['#ee5a4c', '#ffcb45', '#2fa9a4', '#4a8ae0', '#f8893c', '#f79ab4'];
@@ -317,7 +316,7 @@ function build() {
 
   const { pick, span } = randomFrom(83);
   const drops = Array.from({ length: 72 }, (_, i) => ({ side: i % 2 ? 1 : -1, wait: span(0, 0.7), turn: span(-1.1, 1.1), out: span(150, 330), up: span(300, 460), size: span(0.6, 1.2) }));
-  const water = new Swarm(new THREE.SphereGeometry(9, 10, 8), drops.map(() => pick(['#8fe0ff', '#d9f7ff', '#5fc0ee'])), surface('plain'));
+  const water = new Swarm(new THREE.SphereGeometry(9, 10, 8), drops.map(() => pick(['#8fe0ff', '#d9f7ff', '#5fc0ee'])), surface());
   root.add(water.mesh);
 
   return {
@@ -343,7 +342,7 @@ function build() {
 }
 
 export const comicStadium: ArenaLook = {
-  paint: { ...pitchPaint(MOWN, MOWN, '#8fd694'), lines: '#fffaf0', bar: '#d6deec', bumper: '#35406e', scoreUnused: '#8fa2d8' },
+  paint: { pitch: MOWN, pitchCorner: '#8fd694', lines: '#fffaf0', bar: '#d6deec', bumper: '#35406e', scoreUnused: '#8fa2d8' },
   football: true,
   ink: '#2a2f5e',
   sky: '#c6ecf4',

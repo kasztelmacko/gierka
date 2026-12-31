@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import { RODS } from '../../../core/index.ts';
-import { type ArenaLook, cheerAt, glowing, pitchPaint, randomFrom } from '../arenas/scenery.ts';
-import { shapes } from '../surroundings/kit.ts';
+import { type ArenaLook, cheerAt, glowing, randomFrom } from './scenery.ts';
+import { cone } from './pieces.ts';
 import { drawn, flat, INK, InkScenery, lumpy } from './ink-scenery.ts';
 
 // Cyberpunk as a comic drawing: a roof between two crooked skyscrapers, with shops for walls, over a city in a
-// sea of clouds. What is solid is as large as in arenas/cyberpunk.ts.
+// sea of clouds. What is solid is as large as in src/core/arena.ts.
 
 type G = CanvasRenderingContext2D;
-const { cone } = shapes;
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const wide = new THREE.CylinderGeometry(1, 1, 1, 24);
 const few = new THREE.CylinderGeometry(1, 1, 1, 10);
@@ -526,7 +525,7 @@ function build() {
 }
 
 export const comicCyberpunk: ArenaLook = {
-  paint: { ...pitchPaint('#7a75b6', '#7a75b6', '#a9a3e0'), lines: '#fff2fb', bar: '#d3d4ea', bumper: '#2a2350', scoreUnused: '#d8d2fa', hiddenBall: '#fff2fb' },
+  paint: { pitch: '#7a75b6', pitchCorner: '#a9a3e0', lines: '#fff2fb', bar: '#d3d4ea', bumper: '#2a2350', scoreUnused: '#d8d2fa', hiddenBall: '#fff2fb' },
   ink: '#fff2fb',
   sky: '#4a3a9c',
   bounce: '#7f88ab',

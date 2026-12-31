@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ArenaLook } from '../arenas/scenery.ts';
+import type { ArenaLook } from './scenery.ts';
 import { INK, spread } from './ink-scenery.ts';
 
 // Draws the scene like a comic, in two steps.
@@ -313,7 +313,7 @@ export class ComicPrinter {
   }
 
   /** Takes the air and the light of another arena. */
-  enter(sky: string, { farInk, night, air = [1500, 3300] }: NonNullable<ArenaLook['comic']>): void {
+  enter(sky: string, { farInk, night, air = [1500, 3300] }: ArenaLook['comic']): void {
     const { haze, farInk: far, low, deep, halo, air: thick } = this.drawMap.uniforms;
     thick.value.set(...air);
     haze.value.set(sky);
@@ -407,11 +407,9 @@ export class ComicPrinter {
   draw(scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, look: string, seeBall: boolean): void {
     const { renderer, sunEye } = this;
     const [w, h] = this.resize();
-    const { background, fog } = scene;
     const strength = sun.intensity;
     const color = sun.color.clone();
     const others = scene.children.filter((o) => o instanceof THREE.Light && o !== sun && o.visible);
-    scene.background = scene.fog = null;
     for (const light of others) light.visible = false;
     sun.intensity = SUN;
     sun.color.set(0xffffff);
@@ -460,7 +458,5 @@ export class ComicPrinter {
     renderer.autoClear = true;
     camera.layers.enableAll();
     renderer.shadowMap.autoUpdate = true;
-    scene.background = background;
-    scene.fog = fog;
   }
 }
