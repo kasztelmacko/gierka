@@ -3,6 +3,7 @@ import { RODS } from '../../../core/index.ts';
 import { type ArenaLook, cheerAt, glowing, randomFrom } from './scenery.ts';
 import { cone } from './pieces.ts';
 import { drawn, flat, INK, InkScenery, lumpy } from './ink-scenery.ts';
+import { MARKS } from './printer.ts';
 
 // Cyberpunk as a comic drawing: a roof between two crooked skyscrapers, with shops for walls, over a city in a
 // sea of clouds. What is solid is as large as in src/core/arena.ts.
@@ -462,6 +463,18 @@ function floor(g: G): void {
 const GATE = new THREE.Color('#4a3f94');
 const LIT = new THREE.Color('#ffe45a');
 
+/** A soft round light. */
+function haloPicture(): THREE.Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d')!;
+  const light = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, strength] of [[0, 0.5], [0.45, 0.6], [0.7, 0.2], [1, 0]]) light.addColorStop(at, `rgba(255, 255, 255, ${strength})`);
+  g.fillStyle = light;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(canvas);
+}
+
 function build() {
   const root = new THREE.Group();
   const kit = pictures();
@@ -502,15 +515,21 @@ function build() {
   shine.color.set(AQUA);
   for (const turn of [[0, 0], [1.05, 0], [2.1, 0], [Math.PI / 2, 1]]) holo.add(new THREE.Mesh(new THREE.TorusGeometry(52, 3, 6, 36), shine).rotateY(turn[1] ? 0 : turn[0]).rotateX(turn[1] ? Math.PI / 2 : 0));
   holo.visible = false;
-  root.add(holo);
-  const { color: tubes } = kit.neon as THREE.MeshLambertMaterial;
+  // Its halo, because only the lights of the map get one by themselves.
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloPicture(), color: AQUA, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.layers.set(MARKS);
+  halo.visible = false;
+  root.add(holo, halo);
+  for (const m of [kit.homes, kit.offices]) m.userData.power.setScalar(0.92);
+  const rings = kit.rings.flat();
 
   return {
     root,
+    moving: [holo],
+    changing: [...gates.map(({ mesh }) => mesh), ...root.children.filter((o) => o instanceof THREE.Mesh && rings.includes(o.material))],
+    flash: (since: number) => 1 + 0.5 * cheerAt(since),
     celebrate(end: number, since: number) {
       const cheer = cheerAt(since);
-      tubes.setScalar(1 + 0.5 * cheer);
-      for (const m of [kit.homes, kit.offices]) m.userData.power.setScalar(0.92 + 0.5 * cheer);
       for (const { end: own, mesh, rings } of gates) {
         const share = own === end ? cheer : 0;
         mesh.material.color.copy(GATE).lerp(LIT, share);
@@ -520,6 +539,10 @@ function build() {
       holo.position.set(end * 630, 236, 0);
       holo.rotation.set(0.3, since * 2.4, 0.2);
       holo.scale.setScalar(0.6 + 0.4 * cheer);
+      halo.visible = holo.visible;
+      halo.position.copy(holo.position);
+      halo.scale.setScalar(230 * holo.scale.x);
+      halo.material.opacity = 0.55 * cheer;
     },
   };
 }

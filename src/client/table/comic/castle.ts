@@ -407,6 +407,8 @@ function build() {
 
   return {
     root,
+    moving: [confetti.mesh, ...gates.flatMap(({ portcullis, flames }) => [portcullis, ...flames])],
+    changing: gates.flatMap(({ floor, back }) => [floor, back]),
     celebrate(end: number, since: number) {
       const cheer = cheerAt(since);
       confetti.mesh.visible = cheer > 0;

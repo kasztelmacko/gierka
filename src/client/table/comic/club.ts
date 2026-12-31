@@ -326,12 +326,16 @@ function build() {
   const stars = new Swarm(plate(star(19, 0.5), 7), flying.map(() => pick([YELLOW, CREAM, PINK])), surface());
   root.add(stars.mesh);
 
+  for (const lamp of kit.lamps) lamp.color.setScalar(0.92);
+
   return {
     root,
+    moving: [stars.mesh],
+    changing: goals.map(({ mesh }) => mesh),
+    flash: (since: number) => 1 + cheerAt(since) * (0.2 + 0.7 * Math.max(0, Math.sin(since * 22))),
     celebrate(end: number, since: number) {
       const cheer = cheerAt(since);
       for (const { end: own, mesh } of goals) mesh.material.color.copy(FELT).lerp(LIT, own === end ? cheer : 0);
-      kit.lamps.forEach(({ color }, i) => color.setScalar(cheer > 0 ? 0.92 + cheer * (0.2 + 0.7 * Math.max(0, Math.sin(since * 22 + i * 2.1))) : 0.92));
       stars.mesh.visible = cheer > 0;
       if (cheer === 0) return;
       flying.forEach(({ z, vx, vy, vz, turn }, i) => stars.put(i, end * (650 + vx * 280 * since), 70 + vy * 560 * since - 460 * since * since, z + vz * 300 * since, Math.min(1, cheer * 2), turn * since));

@@ -10,19 +10,24 @@ import { INK, spread } from './ink-scenery.ts';
 // windows shine by themselves with a halo around them, and what is deep below is lost in mist.
 //
 // In each frame, only the rows, the players and the ball are drawn on that picture, with the shadows they
-// throw. They have a thin line in a dark shade of their own colour, and three tones.
+// throw. They have a thin line in a dark shade of their own colour, and three tones. After a goal, what moves
+// or changes in the arena is drawn there too, but it looks like the map.
 
 /** Numbers of what moves in play. Those of the map are below 2. */
 export const PLAY = 2;
+/** Added to the numbers of a part of the arena while it is drawn with what moves in play. */
+const LOOSE = 4;
 
 /** Layers of what is drawn on top, as in the other arenas: the cards on the pitch, which throw a shadow, and marks. */
 export const CARDS = 1;
 export const MARKS = 2;
 /** The layer of what moves in play. */
 export const MOVING = 3;
+/** The same for what throws no shadow. */
+export const UNSHADED = 4;
 
 const VERTEX = `
-  uniform vec2 own; uniform mat3 uvTurn;
+  uniform vec2 own; uniform float loose; uniform mat3 uvTurn;
   #ifdef PARTS
     attribute vec2 ids;
   #endif
@@ -33,6 +38,7 @@ const VERTEX = `
     #ifdef PARTS
       vId = ids;
     #endif
+    vId.x += loose;
     vC = vec3(1.0);
     #ifdef USE_COLOR
       vC = color;
@@ -168,14 +174,15 @@ const MAP = `
       col += shine * (glows ? 0.35 : 1.0);
       tones[i] = sqrt(clamp(mix(col, haze, bare), 0.0, 1.0));
     }
-    oSunny = vec4(tones[0], 1.0);
-    oShade = vec4(tones[1], 1.0);
+    // Also what can flash, and where there is a line.
+    oSunny = vec4(tones[0], glows ? 0.0 : 1.0);
+    oShade = vec4(tones[1], 1.0 - max(thin, thick));
     oDepth = vec4(depth);
   }`;
 
 const PLAYERS = `
   uniform sampler2D tSunny, tShade, tMap, tC, tN, tD, tL, tShadow;
-  uniform vec2 size; uniform float unit, near, far, shadowSize; uniform mat4 toWorld, toShadow; uniform mat3 turn; uniform vec3 toSun;
+  uniform vec2 size; uniform float unit, near, far, shadowSize; uniform mat4 toWorld, toShadow; uniform mat3 turn; uniform vec3 toSun, ink; uniform float flash;
   varying vec2 vUv;
   float w(float depth) { return (far - depth * (far - near)) / (far * near); }
   float open(vec2 p, float z) { return step(z, texture2D(tShadow, p).x); }
@@ -189,10 +196,12 @@ const PLAYERS = `
   }
   void main() {
     float still = texture2D(tMap, vUv).x, moving = texture2D(tD, vUv).x;
-    bool play = moving < still;
+    vec4 c = texture2D(tC, vUv), n4 = texture2D(tN, vUv);
+    // A part of the arena, which may be in the map as well, at the same place.
+    bool loose = moving < 1.0 && c.a > 3.9, same = loose && abs(moving - still) < 1e-6;
+    bool play = moving < still || same;
     float depth = min(still, moving), wc = w(depth);
-    vec4 c = texture2D(tC, vUv);
-    float edge = 0.0;
+    float edge = 0.0, thin = 0.0;
     vec3 paint = vec3(0.0);
     for (int i = 0; i < 12; i++) {
       float a = float(i) * 0.5236;
@@ -201,36 +210,56 @@ const PLAYERS = `
       vec4 ce = texture2D(tC, e);
       if (ce.a < 1.5) continue;
       float de = texture2D(tD, e).x;
-      if (de < texture2D(tMap, e).x && (!play || (abs(ce.a - c.a) > 0.004 && w(de) > wc * 1.0015))) { edge = 1.0; paint = ce.rgb; }
+      if (de < texture2D(tMap, e).x && (!play || (abs(ce.a - c.a) > 0.004 && w(de) > wc * 1.0015))) { edge = ce.a > 3.9 ? 2.0 : 1.0; paint = ce.rgb; }
+      if (play && loose && ce.a > 3.9) {
+        vec4 ne = texture2D(tN, vUv + (e - vUv) * 0.4);
+        if (abs(abs(ne.a) - abs(n4.a)) > 0.0006 || dot(ne.xyz * 2.0 - 1.0, n4.xyz * 2.0 - 1.0) < 0.62) thin = 1.0;
+      }
     }
+    // As in the map, a line beside a light is drawn on the other thing.
+    if (edge > 1.5 && play && loose && n4.a < 0.0) edge = 0.0;
     vec3 col;
-    if (edge > 0.5) col = sqrt(paint * vec3(0.075, 0.05, 0.12) + vec3(0.008, 0.006, 0.02));
+    if (edge > 1.5) col = sqrt(ink);
+    else if (edge > 0.5) col = sqrt(paint * vec3(0.075, 0.05, 0.12) + vec3(0.008, 0.006, 0.02));
     else {
       vec4 world = toWorld * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0); world /= world.w;
       if (play) {
         // The top, the side and the shadow.
-        vec3 n = normalize(turn * (texture2D(tN, vUv).xyz * 2.0 - 1.0));
+        vec3 n = normalize(turn * (n4.xyz * 2.0 - 1.0));
         float lit = smoothstep(0.30, 0.36, texture2D(tL, vUv).r * sunAt(world.xyz + n * 2.0 + toSun * 2.0));
-        col = mix(c.rgb * vec3(0.36, 0.31, 0.6) + vec3(0.008, 0.007, 0.03), c.rgb * vec3(0.86, 0.8, 0.86), lit);
-        col = mix(col, min(c.rgb * 1.1 + 0.029, vec3(1.0)), smoothstep(0.74, 0.78, dot(n, toSun)) * lit);
-        col = sqrt(col);
+        if (loose) {
+          // As in the map.
+          vec3 sunny = c.rgb * vec3(1.05, 1.02, 0.97), shade = c.rgb * vec3(0.44, 0.42, 0.74) + vec3(0.012, 0.01, 0.045);
+          col = n4.a < 0.0 ? c.rgb : n4.a > 1.5 ? sunny : mix(shade, sunny, lit);
+          col *= mix(vec3(0.93, 0.95, 1.08), vec3(1.06, 1.03, 0.96), clamp(0.5 + (vUv.y - vUv.x) * 0.5, 0.0, 1.0));
+          col = mix(col, mix(ink, col * 0.4, 0.3), n4.a < 0.0 || same ? 0.0 : thin * 0.92);
+          col = sqrt(min(col, vec3(1.0)));
+          if (same) col = mix(texture2D(tSunny, vUv).rgb, col, texture2D(tShade, vUv).a);
+        } else {
+          col = mix(c.rgb * vec3(0.36, 0.31, 0.6) + vec3(0.008, 0.007, 0.03), c.rgb * vec3(0.86, 0.8, 0.86), lit);
+          col = mix(col, min(c.rgb * 1.1 + 0.029, vec3(1.0)), smoothstep(0.74, 0.78, dot(n, toSun)) * lit);
+          col = sqrt(col);
+        }
       } else {
         float lit = smoothstep(0.3, 0.7, sunAt(world.xyz + toSun * 2.0));
-        col = mix(texture2D(tShade, vUv).rgb, texture2D(tSunny, vUv).rgb, lit);
+        vec4 sunny = texture2D(tSunny, vUv);
+        col = mix(texture2D(tShade, vUv).rgb, sunny.rgb, lit);
+        // The map keeps the roots of its colours.
+        if (sunny.a < 0.5) col = min(col * sqrt(flash), vec3(1.0));
       }
     }
     gl_FragColor = vec4(col, 1.0);
   }`;
 
 const COPY = `
-  uniform sampler2D page, tMap, tD; uniform bool seeBall; varying vec2 vUv;
+  uniform sampler2D page, tMap, tD, tC; uniform bool seeBall; varying vec2 vUv;
   void main() {
     vec3 c = texture2D(page, vUv).rgb;
     gl_FragColor = vec4(c * c, 1.0);
     #include <colorspace_fragment>
     // The outline of a hidden ball is only for walls, so it must not see the rows and the players.
     float still = texture2D(tMap, vUv).x, moving = texture2D(tD, vUv).x;
-    gl_FragDepth = seeBall && moving < still ? 1.0 : min(still, moving);
+    gl_FragDepth = seeBall && moving < still && texture2D(tC, vUv).a < 3.9 ? 1.0 : min(still, moving);
   }`;
 
 /** The most pixels to draw. Lines are smooth because they are drawn finer than the screen, if it is not too large. */
@@ -300,11 +329,11 @@ export class ComicPrinter {
       ...screen, fragmentShader: PLAYERS,
       uniforms: {
         ...view, tSunny, tShade, tMap, tC, tN, tD, tL, tShadow: { value: this.shadow.depthTexture }, shadowSize: { value: SHADOW_PIXELS },
-        toShadow: { value: new THREE.Matrix4() }, turn: { value: new THREE.Matrix3() }, toSun: { value: new THREE.Vector3() },
+        toShadow: { value: new THREE.Matrix4() }, turn: { value: new THREE.Matrix3() }, toSun: { value: new THREE.Vector3() }, ink: { value: new THREE.Color(INK) }, flash: { value: 1 },
       },
     });
     this.copy = new THREE.ShaderMaterial({
-      uniforms: { page: { value: this.page.texture }, tMap, tD, seeBall: { value: false } },
+      uniforms: { page: { value: this.page.texture }, tMap, tD, tC, seeBall: { value: false } },
       vertexShader: SCREEN, fragmentShader: COPY, depthFunc: THREE.AlwaysDepth,
     });
     this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.copy);
@@ -324,6 +353,11 @@ export class ComicPrinter {
     this.kept = '';
   }
 
+  /** Makes everything that gives light this many times as bright, until the next call. */
+  flash(brightness: number): void {
+    this.drawPlayers.uniforms.flash.value = brightness;
+  }
+
   /** The material that shows only the colour of another one. */
   private plainOf(mesh: THREE.Mesh, material: THREE.Material): THREE.ShaderMaterial {
     let plain = this.plain.get(material);
@@ -336,8 +370,9 @@ export class ComicPrinter {
       vertexShader: VERTEX, fragmentShader: FRAGMENT, glslVersion: THREE.GLSL3, vertexColors, side: material.side,
       defines: { ...(map ? { PICTURE: 1 } : {}), ...(parts ? { PARTS: 1 } : {}), ...(glow ? { GLOW: 1 } : {}), ...(printed ? { PRINTED: 1 } : {}), ...(lights ? { LIGHTS: 1 } : {}) },
       uniforms: {
-        lights: { value: lights ?? null }, power: { value: power ?? null }, map: { value: map }, paint: { value: color }, uvTurn: { value: map?.matrix ?? new THREE.Matrix3() },
-        own: { value: new THREE.Vector2(this.play.get(material) ?? 0.05 + 0.95 * id, id) },
+        loose: { value: 0 }, lights: { value: lights ?? null }, power: { value: power ?? null }, map: { value: map }, paint: { value: color }, uvTurn: { value: map?.matrix ?? new THREE.Matrix3() },
+        // Below 0.05, where InkScenery has no numbers, so that there is a line between this and any thing there.
+        own: { value: new THREE.Vector2(this.play.get(material) ?? 0.005 + 0.044 * id, id) },
       },
     });
     this.plain.set(material, plain);
@@ -378,23 +413,28 @@ export class ComicPrinter {
     soft(this.glow[1], this.glow[0], 0, 1.7);
   }
 
-  /** The light of the sun on what is in these layers, then its colours and numbers. */
-  private drawParts(scene: THREE.Scene, camera: THREE.Camera, layer: number, shadowsOf: number[]): void {
+  /** The light of the sun on what is in this layer and the other one, then the colours and numbers of what is in `shown`. */
+  private drawParts(scene: THREE.Scene, camera: THREE.Camera, layer: number, other: number, shown: readonly number[]): void {
     const { renderer } = this;
     camera.layers.set(layer);
-    for (const other of shadowsOf) camera.layers.enable(other);
+    camera.layers.enable(other);
     renderer.setRenderTarget(this.light);
     scene.overrideMaterial = this.white;
     renderer.render(scene, camera);
     scene.overrideMaterial = null;
     renderer.shadowMap.autoUpdate = false;
 
-    camera.layers.set(layer);
+    camera.layers.disableAll();
+    for (const one of shown) camera.layers.enable(one);
     const meshes: [THREE.Mesh, THREE.Material][] = [];
     scene.traverseVisible((o) => {
       if (o instanceof THREE.Mesh && o.layers.test(camera.layers)) meshes.push([o, o.material]);
     });
-    for (const [mesh, material] of meshes) mesh.material = this.plainOf(mesh, material);
+    for (const [mesh, material] of meshes) {
+      const plain = this.plainOf(mesh, material);
+      plain.uniforms.loose.value = layer === MOVING && !this.play.has(material) ? LOOSE : 0;
+      mesh.material = plain;
+    }
     renderer.setRenderTarget(this.colors);
     renderer.render(scene, camera);
     for (const [mesh, material] of meshes) mesh.material = material;
@@ -425,7 +465,7 @@ export class ComicPrinter {
       this.keptView.copy(view);
       // It throws its shadows once, and so do the cards.
       renderer.shadowMap.autoUpdate = true;
-      this.drawParts(scene, camera, 0, [CARDS]);
+      this.drawParts(scene, camera, 0, CARDS, [0]);
       u.toWorld.value.copy(view).invert();
       if (this.drawMap.uniforms.halo.value) this.drawHalo();
       this.print(this.drawMap, this.map);
@@ -439,7 +479,7 @@ export class ComicPrinter {
     renderer.setRenderTarget(this.shadow);
     scene.overrideMaterial = this.white;
     renderer.render(scene, sunEye);
-    this.drawParts(scene, camera, MOVING, []);
+    this.drawParts(scene, camera, MOVING, UNSHADED, [MOVING, UNSHADED]);
     u.toShadow.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(sunEye.projectionMatrix).multiply(sunEye.matrixWorldInverse);
     u.turn.value.setFromMatrix4(camera.matrixWorld);
     u.toSun.value.copy(sun.position).normalize();

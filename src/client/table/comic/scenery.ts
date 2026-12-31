@@ -36,11 +36,17 @@ interface Night {
 
 export interface ArenaScenery {
   readonly root: THREE.Group;
+  /** What moves at a goal. Meanwhile it is drawn in every frame, and the rest of the arena is not. */
+  readonly moving: readonly THREE.Object3D[];
+  /** What stays in its place at a goal but changes its colour. */
+  readonly changing: readonly THREE.Object3D[];
   /**
    * Shows a goal at that end, 1 or -1, that many seconds after it. Between goals nothing moves,
-   * so that the ball is the only thing to follow.
+   * so that the ball is the only thing to follow. It may only touch what is in the two lists.
    */
   celebrate(end: number, since: number): void;
+  /** How much brighter all lights are that many seconds after a goal, where they flash. */
+  flash?(since: number): number;
 }
 
 /** The effects of a goal are over when the ball comes back. */

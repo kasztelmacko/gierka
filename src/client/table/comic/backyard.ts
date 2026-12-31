@@ -318,6 +318,8 @@ function build() {
 
   return {
     root,
+    moving: [smoke.mesh, straw.mesh],
+    changing: floors.map(({ floor }) => floor),
     celebrate(end: number, since: number) {
       const cheer = cheerAt(since);
       smoke.mesh.visible = straw.mesh.visible = cheer > 0;

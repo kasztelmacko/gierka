@@ -319,12 +319,16 @@ function build() {
   const water = new Swarm(new THREE.SphereGeometry(9, 10, 8), drops.map(() => pick(['#8fe0ff', '#d9f7ff', '#5fc0ee'])), surface());
   root.add(water.mesh);
 
+  kit.lamp.color.setScalar(0.9);
+
   return {
     root,
+    moving: [shout, water.mesh],
+    changing: [],
+    flash: (since: number) => 1 + 0.55 * cheerAt(since) * Math.max(0, Math.sin(since * 20)),
     celebrate(end: number, since: number) {
       const cheer = cheerAt(since);
       shout.visible = cheer > 0;
-      kit.lamp.color.setScalar(cheer > 0 ? 0.9 + 0.5 * cheer * Math.max(0, Math.sin(since * 20)) : 0.9);
       for (const { end: own, back } of ends) {
         const push = own === end && cheer > 0 ? 26 * Math.exp(-since * 3) * Math.sin(Math.min(1, since * 9) * (Math.PI / 2)) : 0;
         for (let i = 0; i < back.count; i++) { const [u, v] = [back.getX(i) / 106, back.getY(i) / 45]; back.setZ(i, -push * (1 - u * u) * (1 - v * v)); }

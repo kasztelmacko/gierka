@@ -48,7 +48,7 @@ import { comicCastle } from './comic/castle.ts';
 import { comicClub } from './comic/club.ts';
 import { comicCyberpunk } from './comic/cyberpunk.ts';
 import { comicStadium } from './comic/stadium.ts';
-import { CARDS, ComicPrinter, MARKS, MOVING, PLAY } from './comic/printer.ts';
+import { CARDS, ComicPrinter, MARKS, MOVING, PLAY, UNSHADED } from './comic/printer.ts';
 import { FILL_STEPS, labelTexture } from './row-label.ts';
 import { joinParts, roundedBox, standard } from './shapes.ts';
 import { ENEMY_ROW, LOOK, mix } from '../../net/palette.ts';
@@ -263,7 +263,8 @@ export class TableScene {
     });
     if (this.menu && this.margins) {
       const [from, to, share] = [this.margins, this.menu, glide(passed)];
-      const between = (side: keyof Margins) => from[side] + (to[side] - from[side]) * share;
+      // It arrives for good once it is close, because the arena is drawn again whenever the camera moves.
+      const between = (side: keyof Margins) => (Math.abs(to[side] - from[side]) < 0.2 ? to[side] : from[side] + (to[side] - from[side]) * share);
       this.margins = { top: between('top'), right: between('right'), bottom: between('bottom') };
       this.resize();
     } else if (flying) {
@@ -289,7 +290,7 @@ export class TableScene {
     const { paint, root, scenery } = view;
     root.visible = true;
     // It may have been left in the middle of a goal.
-    scenery.celebrate(1, Infinity);
+    this.showGoal(scenery, Infinity);
 
     this.bounce.groundColor.set(theme.bounce);
     this.sun.color.set(theme.sun);
@@ -394,6 +395,7 @@ export class TableScene {
       }
       const x = (cube.team === team_1 ? -1 : 1) * scoreX;
       cube.mesh.position.set(x, scoreHeight, z);
+      cube.mesh.layers.set(sliding ? MOVING : 0);
       cube.material.color.set(scored ? this.colors[cube.team] : scoreUnused);
     }
   }
@@ -586,11 +588,33 @@ export class TableScene {
 
   /** Shows the goal effect of the arena, and puts everything back once it is over. */
   private celebrate(): void {
-    const { scenery } = this.view;
     if (this.goalAt === -Infinity) return;
     const since = (performance.now() - this.goalAt) / 1000;
-    scenery.celebrate(this.goalEnd, since);
+    this.showGoal(this.view.scenery, since);
     if (since >= GOAL_SECONDS) this.goalAt = -Infinity;
+  }
+
+  /** While the effect lasts, what is a part of it is drawn like the rows, and not with the rest of the arena. */
+  private showGoal(scenery: ArenaScenery, since: number): void {
+    const on = since < GOAL_SECONDS;
+    scenery.celebrate(this.goalEnd, since);
+    for (const thing of scenery.moving) {
+      thing.traverse((part) => part.layers.set(!on ? 0 : part.castShadow ? MOVING : UNSHADED));
+    }
+    for (const thing of scenery.changing) {
+      if (on) thing.layers.enable(UNSHADED);
+      else thing.layers.disable(UNSHADED);
+    }
+    this.comic.flash(on ? (scenery.flash?.(since) ?? 1) : 1);
+  }
+
+  /** Everything that tells one state of the cards on the pitch from another. A changed card is a new object. */
+  private guestState(): string {
+    let state = '';
+    for (const guest of this.guests) {
+      guest.traverseVisible(({ id, position, scale }) => (state += `${id} ${position.y} ${scale.x},`));
+    }
+    return state;
   }
 
   /** Draws the state between two ticks. alpha 0 is the earlier one, 1 the later one. */
@@ -627,9 +651,9 @@ export class TableScene {
     // What can be seen through is drawn on top of the ink. All else is a part of the drawing.
     for (const guest of this.guests) guest.traverse((part) => part.layers.set(part instanceof THREE.Mesh && part.material.transparent ? CARDS : 0));
     const atTable = this.menu === null && this.margins === null;
-    // Only a goal changes the map during a match. In the lobby the cards move, and so does the camera.
-    const steady = atTable && this.goalAt === -Infinity;
-    const look = [this.arena, this.scoreShown, this.scoreSlide, this.colors, steady || performance.now()].join();
+    // The map changes when a goal effect or the slide of a score cube starts or ends, and while cards fall.
+    const sliding = this.scoreSlide.map((share) => share < 1);
+    const look = [this.arena, this.scoreShown, sliding, this.colors, this.goalAt !== -Infinity, this.guestState()].join();
     this.comic.draw(this.scene, this.camera, this.sun, look, atTable);
   }
 }
