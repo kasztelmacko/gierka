@@ -3,11 +3,14 @@
   left: 50%;
   top: 45%;
   transform: translate(-50%, -50%);
+  font-family: var(--title);
+  font-weight: 400;
+  color: var(--main-second);
   /* The words are longer than the numbers. */
   font-size: min(34vh, 22vw);
   line-height: 1;
   white-space: nowrap;
-  -webkit-text-stroke: 0.09em var(--main-dark);
+  -webkit-text-stroke: 0.1em var(--main-ink);
   paint-order: stroke fill;
   pointer-events: none;
 }
@@ -17,10 +20,12 @@
   left: 50%;
   top: 10px;
   transform: translateX(-50%);
-  padding: 9px 18px;
-  border-radius: 999px;
-  background: var(--main-dark);
-  border: 1px solid color-mix(in srgb, var(--main-light) 22%, transparent);
+  padding: 7px 18px;
+  border: 3px solid var(--main-ink);
+  border-radius: 3px;
+  background: var(--main-light);
+  box-shadow: 4px 4px 0 var(--main-ink);
+  color: var(--main-ink);
   font-size: 20px;
   white-space: nowrap;
   opacity: 0;
@@ -52,7 +57,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--main-dark) 50%, transparent);
+  background: var(--dots), color-mix(in srgb, var(--main-dark) 50%, transparent);
   font-size: calc(var(--block) * 0.42);
   pointer-events: none;
 }
@@ -114,8 +119,8 @@
   top: -6vh;
   width: var(--size);
   height: var(--size);
+  border: 2px solid var(--main-ink);
   border-radius: 3px;
   background: var(--color);
-  box-shadow: 0 calc(var(--size) * 0.35) 0 color-mix(in srgb, var(--color) 60%, var(--main-dark));
   pointer-events: none;
 }

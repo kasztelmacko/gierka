@@ -4,7 +4,8 @@ import {
   BASE, BASE_COLOR, cardShapes, drawBackdrop, flat, pedestal, picture, putAt, remove, SPOTS, standingCard, TURNS, WIDTH, write,
 } from './card-parts.ts';
 import { calm, fall } from '../table/motion.ts';
-import { inkOn, LOOK, mix } from '../../net/palette.ts';
+import { MENU } from '../../net/palette.ts';
+import { TITLE_FONT } from '../ui/fonts.ts';
 import { POSITIONS } from '../ui/players.ts';
 import type { TableScene } from '../table/scene.ts';
 
@@ -20,7 +21,7 @@ export interface Card {
   readonly ready: boolean;
   readonly here: boolean;
   readonly host: boolean;
-  /** Whether it is the player at this screen, whose card is lighter and cut like a gem. */
+  /** Whether it is the player at this screen, whose card is lighter and has bright rays. */
   readonly mine: boolean;
 }
 
@@ -34,39 +35,29 @@ const SHAPES = cardShapes(HEIGHT);
 
 /** What is behind the portrait. */
 function drawFace(g: CanvasRenderingContext2D, color: string, { mine, host }: Card): void {
-  const top = mine ? mix(color, LOOK.text, 0.12) : mix(color, LOOK.dark, 0.3);
-  drawBackdrop(g, HEIGHT, {
-    top,
-    bottom: mix(color, LOOK.dark, 0.7),
-    length: HEIGHT,
-    facets: mine
-      ? [mix(color, LOOK.text, 0.35), mix(color, LOOK.text, 0.6), mix(color, LOOK.dark, 0.25), mix(color, LOOK.text, 0.2)]
-      : [mix(color, LOOK.dark, 0.5), mix(color, LOOK.dark, 0.66)],
-  });
-  if (!host) return;
-  const behind = mine ? mix(color, LOOK.text, 0.4) : top;
-  write(g, 'host', WIDTH / 2, 20, 20, 60, inkOn(behind));
+  drawBackdrop(g, HEIGHT, { color, bright: mine, middle: 112 });
+  if (host) write(g, 'host', WIDTH / 2, 24, 24, 60, MENU.second, MENU.ink);
 }
 
 function build(card: Card, place: number, teamColor: string): THREE.Group {
   const { mine, here, name, role } = card;
   // Someone who is away has no colour.
-  const color = here ? teamColor : LOOK.scoreUnused;
+  const color = here ? teamColor : MENU.away;
   const ready = here && card.ready;
-  const tone = ready ? LOOK.second : BASE_COLOR;
-  const state = flat(WIDTH, BASE, (g) => {
+  const tone = ready ? MENU.second : BASE_COLOR;
+  const state = flat(WIDTH, BASE - 6, (g) => {
     g.fillStyle = tone;
-    g.fillRect(0, 2, WIDTH, BASE - 4);
-    write(g, !here ? 'away' : ready ? 'ready' : 'not ready', WIDTH / 2, BASE / 2 + 1, 24, WIDTH, ready ? LOOK.dark : LOOK.text);
+    g.fillRect(0, 0, WIDTH, BASE);
+    write(g, !here ? 'away' : ready ? 'ready!' : 'not ready', WIDTH / 2, BASE / 2 - 2, 21, WIDTH, ready ? MENU.ink : MENU.text);
   });
   state.position.set(0, BASE / 2, 32.4);
 
   const root = new THREE.Group();
   root.add(pedestal(BASE, tone), state, standingCard(SHAPES, BASE, {
     place, color, name, role,
-    frame: mine ? LOOK.light : LOOK.dark,
-    ink: mine ? LOOK.dark : LOOK.text,
-    plate: { height: 54, y: 38 },
+    frame: mine ? MENU.light : MENU.dark,
+    sticker: ready ? 'tick' : null,
+    plate: { height: 64, y: 40 },
     drawFace: (g) => drawFace(g, color, card),
   }));
   putAt(place, root, SIZE);
@@ -100,7 +91,7 @@ export class PlayerCards {
   constructor(private readonly scene: TableScene, host: HTMLElement, choose: (place: number) => void) {
     scene.add(this.root);
     this.marks = PLACES.map((place) => this.addMark(place, host, choose));
-    document.fonts.load('35px "Jersey 25"').then(() => (this.fontReady = true), () => {});
+    document.fonts.load(`35px ${TITLE_FONT}`).then(() => (this.fontReady = true), () => {});
   }
 
   private addMark(place: number, host: HTMLElement, choose: (place: number) => void): Mark {
@@ -111,6 +102,8 @@ export class PlayerCards {
     );
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x, 1.5, z);
+    // Until the field is shown.
+    mesh.visible = false;
     const ghost = new THREE.Mesh(
       SHAPES.body,
       new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5, roughness: 0.4 }),
@@ -177,23 +170,35 @@ export class PlayerCards {
     const { material } = mark.mesh;
     material.map?.dispose();
     material.map = picture(MARK_WIDTH, MARK_DEPTH, (g) => {
-      g.beginPath();
-      g.roundRect(6, 6, MARK_WIDTH - 12, MARK_DEPTH - 12, 24);
-      g.globalAlpha = 0.62;
-      g.fillStyle = LOOK.dark;
+      const frame = () => {
+        g.beginPath();
+        for (const [x, y] of [[12, 16], [MARK_WIDTH - 9, 10], [MARK_WIDTH - 13, MARK_DEPTH - 9], [8, MARK_DEPTH - 14]]) g.lineTo(x, y);
+        g.closePath();
+      };
+      g.lineJoin = 'round';
+      frame();
+      g.globalAlpha = 0.6;
+      g.fillStyle = MENU.dark;
       g.fill();
       g.globalAlpha = 1;
-      for (const [tone, width] of [[LOOK.light, 9], [color, 5]] as const) {
+      for (const [tone, width] of [[MENU.ink, 17], [MENU.light, 11], [color, 6]] as const) {
         g.strokeStyle = tone;
         g.lineWidth = width;
         g.stroke();
       }
-      g.fillStyle = LOOK.light;
-      g.beginPath();
-      g.roundRect(92, 24, 16, 60, 4);
-      g.roundRect(70, 46, 60, 16, 4);
-      g.fill();
-      write(g, POSITIONS[place % 2], MARK_WIDTH / 2, 113, 42, 170, LOOK.text);
+      // A plus.
+      for (const [tone, width] of [[MENU.ink, 27], [MENU.second, 16]] as const) {
+        g.strokeStyle = tone;
+        g.lineWidth = width;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(MARK_WIDTH / 2, 32);
+        g.lineTo(MARK_WIDTH / 2 + 1, 76);
+        g.moveTo(MARK_WIDTH / 2 - 22, 55);
+        g.lineTo(MARK_WIDTH / 2 + 22, 53);
+        g.stroke();
+      }
+      write(g, POSITIONS[place % 2], MARK_WIDTH / 2, 111, 40, 170, MENU.text, MENU.ink);
     });
     material.needsUpdate = true;
   }

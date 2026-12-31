@@ -4,7 +4,7 @@ import { teamAt } from '../../net/seats.ts';
 import { type Member, type RoomState, seatedIn } from '../../net/state.ts';
 import { byId, element } from '../ui/dom.ts';
 import { calm } from '../table/motion.ts';
-import { inkOn, LOOK } from '../../net/palette.ts';
+import { inkOn, MENU } from '../../net/palette.ts';
 import { positionOf, POSITIONS } from '../ui/players.ts';
 import { type Result, ResultCards } from './result-cards.ts';
 import type { Margins, TableScene } from '../table/scene.ts';
@@ -16,7 +16,7 @@ const CUBES = 70;
 export function rainCubes(state: RoomState, numbers: ArrayLike<number>): void {
   if (calm) return;
   const color = readLook(JSON.parse(state.look)).colors[winnerOf(numbers)];
-  const colors = [color, color, LOOK.light, LOOK.second];
+  const colors = [color, color, MENU.light, MENU.second];
   for (let i = 0; i < CUBES; i++) {
     const cube = document.createElement('i');
     cube.className = 'cube';
@@ -92,7 +92,9 @@ export class Ending {
         stats: statsOf(player, role),
       };
     });
-    byId('verdict').textContent = verdict(numbers, me.seat < 0 ? null : teamAt(me.seat));
+    const word = verdict(numbers, me.seat < 0 ? null : teamAt(me.seat));
+    byId('verdict').textContent = word;
+    byId('verdict').className = word === 'Defeat' ? 'lost' : '';
     [S.score_team_1, S.score_team_2].forEach((word, team) => {
       const cube = byId(`end-score-${team}`);
       cube.dataset.block = colors[team];

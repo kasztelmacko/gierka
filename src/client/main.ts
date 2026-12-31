@@ -16,14 +16,14 @@ import { Meter } from './hud/meter.ts';
 import { Online } from './online.ts';
 import { SettingsScreen } from './settings/settings-screen.ts';
 import { TableScene } from './table/scene.ts';
-import { LOOK } from '../net/palette.ts';
+import { MENU } from '../net/palette.ts';
 import { loadSettings, saveSettings } from './settings/settings.ts';
 import { Stats } from './hud/stats.ts';
 import { verdict } from './field/verdict.ts';
 
 // The stylesheet takes its colours from here.
-for (const name of ['light', 'second', 'dark', 'text'] as const) {
-  document.documentElement.style.setProperty(`--main-${name}`, LOOK[name]);
+for (const name of ['light', 'second', 'dark', 'text', 'ink', 'leave', 'stick'] as const) {
+  document.documentElement.style.setProperty(`--main-${name}`, MENU[name]);
 }
 
 const gpuNotice = new GpuNotice();

@@ -37,6 +37,7 @@ import {
 import { type BallLook, DEFAULT_TEAM_COLORS } from '../../net/look.ts';
 import { type Seat, WHOLE } from '../../net/seats.ts';
 import type { HeldRod } from '../input/rod-controls.ts';
+import { TITLE_FONT } from '../ui/fonts.ts';
 import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
 import { ballGeometry, ballTexture, outlineMaterial } from './ball-look.ts';
 import { addFigure, trimOf } from './figure.ts';
@@ -194,7 +195,7 @@ export class TableScene {
     this.addScoreCubes();
     this.view = this.enter('standard');
     // The numbers are drawn again once their font has arrived.
-    document.fonts.load('96px "Jersey 25"').then(() => this.labels.clear(), () => {});
+    document.fonts.load(`92px ${TITLE_FONT}`).then(() => this.labels.clear(), () => {});
     window.addEventListener('resize', () => this.resize());
     this.resize();
   }
@@ -643,7 +644,8 @@ export class TableScene {
     this.celebrate();
     this.moveView(performance.now());
     if (this.comic && THEMES[this.arena]?.comic) {
-      for (const guest of this.guests) guest.traverse((part) => part.layers.set(CARDS));
+      // What can be seen through is drawn on top of the ink. All else is a part of the drawing.
+      for (const guest of this.guests) guest.traverse((part) => part.layers.set(part instanceof THREE.Mesh && part.material.transparent ? CARDS : 0));
       const atTable = this.menu === null && this.margins === null;
       // Only a goal changes the map during a match. In the lobby the cards move, and so does the camera.
       const steady = atTable && this.goalAt === -Infinity;

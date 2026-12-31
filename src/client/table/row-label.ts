@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mix } from '../../net/palette.ts';
+import { TITLE_FONT } from '../ui/fonts.ts';
 
 /** The filling of a row number sinks in this many steps. */
 export const FILL_STEPS = 16;
@@ -23,7 +24,7 @@ export function labelTexture(text: string, color: string, ink: string, fill: num
   g.lineWidth = 9;
   g.stroke();
   g.fillStyle = ink;
-  g.font = '96px "Jersey 25", system-ui, sans-serif';
+  g.font = `92px ${TITLE_FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 64, 68);

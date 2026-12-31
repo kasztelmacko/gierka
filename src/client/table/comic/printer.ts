@@ -61,7 +61,7 @@ const FRAGMENT = `
       c *= texture(map, vUv).rgb;
     #endif
     oColor = vec4(c, vId.x);
-    // What gives light has a part number below 0.
+    // What gives light has a part number below 0. A printed picture, which has no shadow on it, has one above 2.
     float glow = 1.0;
     #ifdef GLOW
       glow = -1.0;
@@ -69,6 +69,11 @@ const FRAGMENT = `
     #ifdef LIGHTS
       vec3 e = texture(lights, vUv).rgb;
       if (max(e.r, max(e.g, e.b)) > 0.12) { oColor.rgb = e * power; glow = -1.0; }
+    #endif
+    #ifdef PRINTED
+      glow = 1.0;
+      oNormal = vec4(normalize(vN) * 0.5 + 0.5, vId.y + 2.0);
+      return;
     #endif
     oNormal = vec4(normalize(vN) * 0.5 + 0.5, vId.y * glow);
   }`;
@@ -151,6 +156,7 @@ const MAP = `
     tones[1] = c.rgb * vec3(0.44, 0.42, 0.74) + vec3(0.012, 0.01, 0.045);
     tones[0] = mix(tones[1], c.rgb * vec3(1.05, 1.02, 0.97), smoothstep(0.30, 0.36, texture(tL, vUv).r));
     if (glows) tones[0] = tones[1] = c.rgb;
+    if (n.a > 1.5) tones[0] = tones[1] = c.rgb * vec3(1.05, 1.02, 0.97);
     for (int i = 0; i < 2; i++) {
       // A little warmer to the top left, as if painted over with a wide brush.
       vec3 col = tones[i] * mix(vec3(0.93, 0.95, 1.08), vec3(1.06, 1.03, 0.96), clamp(0.5 + (vUv.y - vUv.x) * 0.5, 0.0, 1.0));
@@ -325,10 +331,10 @@ export class ComicPrinter {
     const { color, map, vertexColors } = material as THREE.MeshLambertMaterial;
     const id = mesh.userData.ink ?? spread(++this.count);
     const parts = mesh.geometry.hasAttribute('ids');
-    const { glow, lights, power } = material.userData;
+    const { glow, lights, power, printed } = material.userData;
     plain = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, glslVersion: THREE.GLSL3, vertexColors, side: material.side,
-      defines: { ...(map ? { PICTURE: 1 } : {}), ...(parts ? { PARTS: 1 } : {}), ...(glow ? { GLOW: 1 } : {}), ...(lights ? { LIGHTS: 1 } : {}) },
+      defines: { ...(map ? { PICTURE: 1 } : {}), ...(parts ? { PARTS: 1 } : {}), ...(glow ? { GLOW: 1 } : {}), ...(printed ? { PRINTED: 1 } : {}), ...(lights ? { LIGHTS: 1 } : {}) },
       uniforms: {
         lights: { value: lights ?? null }, power: { value: power ?? null }, map: { value: map }, paint: { value: color }, uvTurn: { value: map?.matrix ?? new THREE.Matrix3() },
         own: { value: new THREE.Vector2(this.play.get(material) ?? 0.05 + 0.95 * id, id) },

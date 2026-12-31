@@ -6,8 +6,7 @@ main {
 }
 
 .veil {
-  background: color-mix(in srgb, var(--main-dark) 76%, transparent);
-  backdrop-filter: blur(6px);
+  background: var(--dots), color-mix(in srgb, var(--main-dark) 66%, transparent);
 }
 
 main {
@@ -38,6 +37,9 @@ canvas[id$='-blocks'] {
   border: 0;
   background: none;
   font: inherit;
+  font-family: var(--title);
+  font-weight: 400;
+  letter-spacing: 0.05em;
   line-height: 1;
   text-align: center;
   white-space: nowrap;
@@ -48,7 +50,13 @@ canvas[id$='-blocks'] {
 [data-block='second'],
 [data-block][aria-selected='true'],
 [data-block]:has(:checked) {
-  color: var(--main-dark);
+  color: var(--main-ink);
+}
+
+/* Letters on a coloured button have a line around them. */
+:is([data-block='dark'], [data-block='leave']):not([aria-selected='true'], :has(:checked)) {
+  -webkit-text-stroke: 0.16em var(--main-ink);
+  paint-order: stroke fill;
 }
 
 i[data-block] {
@@ -88,9 +96,14 @@ label:has(:focus-visible),
 
 h2 {
   margin: calc(var(--block) * 0.5) 0 calc(var(--block) * 0.2);
-  font-size: 1em;
+  font-family: var(--title);
+  font-size: 1.25em;
   font-weight: 400;
+  letter-spacing: 0.05em;
   line-height: 1.1;
+  color: var(--main-second);
+  -webkit-text-stroke: 0.16em var(--main-ink);
+  paint-order: stroke fill;
 }
 
 .row {
@@ -111,6 +124,12 @@ b[data-block] {
 
 p {
   margin: calc(var(--block) * 0.4) 0 0;
+}
+
+/* The arena is behind it. */
+p:not(.note) {
+  -webkit-text-stroke: 0.2em var(--main-ink);
+  paint-order: stroke fill;
 }
 
 .balls {
@@ -180,11 +199,15 @@ button:disabled {
 }
 
 .field input::placeholder {
-  color: color-mix(in srgb, var(--main-dark) 55%, transparent);
+  color: color-mix(in srgb, var(--main-ink) 55%, transparent);
 }
 
+/* Whoever types it has to see which letters are small. */
 .link {
   flex: 1;
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: 0;
   user-select: text;
 }
 
@@ -286,9 +309,10 @@ button[aria-disabled='true'] {
 #gpu-notice {
   width: min(var(--block) * 13, 100vw - 48px);
   padding: calc(var(--block) * 0.7);
-  border: 1px solid color-mix(in srgb, var(--main-light) 22%, transparent);
-  border-radius: 12px;
-  background: var(--main-dark);
+  border: 4px solid var(--main-ink);
+  border-radius: 6px;
+  background: var(--dots), var(--main-dark);
+  box-shadow: 9px 9px 0 color-mix(in srgb, var(--main-ink) 60%, transparent);
   color: var(--main-light);
   font-size: calc(var(--block) * 0.46);
   line-height: 1.25;

@@ -1,6 +1,6 @@
 /**
  * The colours of the game, which this file is the only place to change. Everything on screen has one
- * of them or a mix of two. Write them as #rrggbb. These are the ones the table and the menu are made of.
+ * of them or a mix of two. Write them as #rrggbb. These are the ones the table is made of.
  */
 const COLORS = {
   amaranth: { hex: '#881b34', name: 'Dark amaranth' },
@@ -83,10 +83,29 @@ export function contrast(one: string, other: string): number {
 }
 
 /** The colour for text on something of that colour: the dark one or white. */
-export const inkOn = (hex: string): string =>
-  contrast(hex, COLORS.teal.hex) > contrast(hex, '#ffffff') ? COLORS.teal.hex : '#ffffff';
+export const inkOn = (hex: string): string => (contrast(hex, MENU.ink) > contrast(hex, '#ffffff') ? MENU.ink : '#ffffff');
 
-/** The main colours of the table and the menu. */
+/** What the menu, the cards on the pitch and the texts are drawn with, to go with the comic arenas. */
+export const MENU = {
+  light: '#fff3d6',
+  second: '#ffcf4a',
+  /** Panels, and what is behind light text. */
+  dark: '#2c2b60',
+  text: '#ffffff',
+  /** Lines around everything, and text on something light. */
+  ink: '#1b1838',
+  /** The usual button. */
+  button: '#4d5bbd',
+  /** The button that leaves. */
+  leave: '#e8504c',
+  stick: '#c3cbea',
+  /** The tick of someone who is ready. */
+  ready: '#5fce6e',
+  /** Someone who is away. */
+  away: '#8d93b8',
+};
+
+/** The main colours of the table. */
 const light = COLORS.vanilla.hex;
 const second = COLORS.amber.hex;
 const dark = COLORS.teal.hex;
@@ -103,10 +122,6 @@ export const LOOK = {
   light,
   second,
   dark,
-  /** The button that leaves the lobby. */
-  leave: COLORS.amaranth.hex,
-  /** Text on dark blocks. */
-  text: '#ffffff',
   room: dark,
   frame: light,
   pitch: mix(dark, grass, 0.58),
@@ -121,8 +136,6 @@ export const LOOK = {
   bumper: dark,
   scoreUnused: mix(light, dark, 0.6),
   notHeld: mix(dark, light, 0.55),
-  /** The card of the best player. */
-  best: '#bbe7f0',
 };
 
 /**

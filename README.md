@@ -140,8 +140,9 @@ them the pitch, the walls and the goals are the same for a ball that stays low, 
 stands there: `src/core/arena.ts` has the solid shapes, and `src/client/table/comic` draws the scenery like a comic in
 its own colours. All other colours are set at the top of `src/net/palette.ts`, and so is the list
 of those that players can pick. The key list is in `src/client/settings/keybinds.ts`.
-`src/client/ui/menu-blocks.ts` draws a 3D block behind each menu element. The font, Jersey 25,
-comes from Google Fonts, so without a connection the menu falls back to a system font.
+`src/client/ui/menu-blocks.ts` draws an inked 3D block behind each menu element, and
+`MENU` in `palette.ts` has the colours of the menu and of the cards on the pitch. The fonts, Bangers and
+Balsamiq Sans, come from Google Fonts, so without a connection the menu falls back to a system font.
 
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.

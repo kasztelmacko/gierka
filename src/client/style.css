@@ -6,11 +6,17 @@
 
 :root {
   color-scheme: dark;
-  /* --main-light, --main-second, --main-dark and --main-text come from palette.ts, by way of main.ts. */
+  /* --main-light, --main-second, --main-dark, --main-text, --main-ink, --main-leave and --main-stick come from palette.ts, by way of main.ts. */
   /* Height of a menu block. The rest of the menu is sized from it. */
   --block: clamp(38px, 5.4vh, 64px);
   --sheet: min(var(--block) * 15.8, 100vw - 48px);
-  font-family: 'Jersey 25', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* For what is short and loud, and for sentences. fonts.ts has the first one too. */
+  --title: 'Bangers', system-ui, sans-serif;
+  font-family: 'Balsamiq Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-weight: 700;
+  /* Printed dots, for something large and dark. */
+  --dots: radial-gradient(circle, color-mix(in srgb, var(--main-ink) 45%, transparent) 28%, transparent 32%) 0 0 / 11px 11px,
+    radial-gradient(circle, color-mix(in srgb, var(--main-ink) 45%, transparent) 28%, transparent 32%) 5.5px 5.5px / 11px 11px;
   color: var(--main-light);
 }
 

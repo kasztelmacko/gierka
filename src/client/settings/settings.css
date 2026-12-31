@@ -1,7 +1,6 @@
 /* The table shows what the height does. */
 #menu:has(#screen-settings:not([hidden]) #panel-view:not([hidden])) .veil {
   background: color-mix(in srgb, var(--main-dark) 45%, transparent);
-  backdrop-filter: none;
 }
 
 /* As high in every tab, so the tabs stay in place when another one opens. */
@@ -138,7 +137,7 @@ kbd[data-block],
 
 #panel-presets b {
   width: calc(var(--block) * 2.9);
-  color: var(--main-dark);
+  color: var(--main-ink);
 }
 
 #row-colors b {

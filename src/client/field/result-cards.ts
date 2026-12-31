@@ -3,7 +3,7 @@ import {
   BASE, BASE_COLOR, box, cardShapes, drawBackdrop, pedestal, putAt, remove, sideOf, SPOTS, standingCard, TURNS, WIDTH, write,
 } from './card-parts.ts';
 import { calm, fall } from '../table/motion.ts';
-import { inkOn, LOOK, mix } from '../../net/palette.ts';
+import { inkOn, MENU, mix } from '../../net/palette.ts';
 import type { TableScene } from '../table/scene.ts';
 
 /** What one player did in a match. */
@@ -44,25 +44,20 @@ const UP = new THREE.Vector3(0, 1, 0);
 const SHAPES = cardShapes(HEIGHT);
 
 /** The picture behind the player, and the stats below the name. */
-function drawFace(g: CanvasRenderingContext2D, { color, best, stats }: Result, frame: string): void {
-  const back = best ? mix(LOOK.best, LOOK.dark, 0.35) : mix(color, LOOK.dark, 0.3);
-  drawBackdrop(g, HEIGHT, {
-    top: back,
-    bottom: mix(back, LOOK.dark, 0.6),
-    length: STATS_TOP,
-    facets: best
-      ? [LOOK.best, LOOK.text, mix(LOOK.best, LOOK.dark, 0.5), mix(LOOK.best, LOOK.dark, 0.2)]
-      : [mix(back, LOOK.dark, 0.25), mix(back, LOOK.dark, 0.5)],
-  });
+function drawFace(g: CanvasRenderingContext2D, { color, best, mine, stats }: Result, frame: string): void {
+  drawBackdrop(g, HEIGHT, { color: best ? MENU.second : color, bright: best || mine, middle: 88 });
   g.fillStyle = frame;
   g.fillRect(0, STATS_TOP, WIDTH, HEIGHT - STATS_TOP);
   const ink = inkOn(frame);
+  // Between the stats.
+  g.fillStyle = mix(ink, frame, 0.72);
+  for (const y of [252, 278]) for (let x = 14; x < WIDTH - 14; x += 8) g.fillRect(x, y - 0.8, 5, 1.6);
   stats.forEach(([name, value], line) => {
-    const y = 236 + line * 25;
+    const y = 239 + line * 26;
     g.textAlign = 'left';
-    write(g, name, 14, y, 20, 60, mix(ink, frame, 0.25));
+    write(g, name, 14, y, 23, 70, mix(ink, frame, 0.25));
     g.textAlign = 'right';
-    write(g, value, WIDTH - 14, y, 22, 62, ink);
+    write(g, value, WIDTH - 16, y, 25, 54, ink);
   });
 }
 
@@ -70,10 +65,10 @@ function build(result: Result, frame: string): THREE.Group {
   const { place, color, name, role, won } = result;
   const base = won ? WINNER_BASE : BASE;
   const root = new THREE.Group();
-  root.add(pedestal(base, won ? LOOK.second : BASE_COLOR), standingCard(SHAPES, base, {
+  root.add(pedestal(base, won ? MENU.second : BASE_COLOR), standingCard(SHAPES, base, {
     place, color, name, role, frame,
-    ink: inkOn(frame),
-    plate: { height: 50, y: 144 },
+    sticker: result.best ? 'star' : null,
+    plate: { height: 58, y: 149 },
     drawFace: (g) => drawFace(g, result, frame),
   }));
   putAt(place, root, SIZE);
@@ -121,7 +116,7 @@ export class ResultCards {
     const now = performance.now() + CARDS_AFTER_MS;
     this.parts = results.flatMap((result, i) => {
       const since = now + i * CARD_AFTER_MS;
-      const frame = result.best ? LOOK.best : result.mine ? LOOK.light : LOOK.dark;
+      const frame = result.best ? MENU.second : result.mine ? MENU.light : MENU.dark;
       return [
         falling(build(result, frame), since),
         ...buildCubes(result).map((cube, n) => falling(cube, since + CUBES_AFTER_MS + n * CUBE_AFTER_MS)),
