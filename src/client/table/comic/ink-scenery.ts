@@ -139,15 +139,16 @@ export class InkScenery {
     return this;
   }
 
-  into(root: THREE.Object3D): void {
+  /** `crooked` is how much everything leans and bends. */
+  into(root: THREE.Object3D, crooked = 1): void {
     for (const [material, { position, normal, uv, color, ids, index }] of this.batches) {
       // Nothing is quite straight.
       for (let i = 0; i < position.length; i += 3) {
         const [x, y, z] = [position[i], position[i + 1], position[i + 2]];
         if (y < 2) continue;
-        const bend = Math.min(1, y / 60) * 3;
+        const bend = Math.min(1, y / 60) * 3 * crooked;
         position[i] = x + bend * Math.sin(y * 0.021 + z * 0.013 + x * 0.004);
-        position[i + 1] = y + 1.6 * Math.sin(x * 0.03 + z * 0.021);
+        position[i + 1] = y + 1.6 * crooked * Math.sin(x * 0.03 + z * 0.021);
         position[i + 2] = z + bend * 0.7 * Math.sin(y * 0.018 + x * 0.017);
       }
       const g = new THREE.BufferGeometry();

@@ -19,7 +19,14 @@ export interface ArenaLook {
   /** Paints the pitch in place of its tiles, in mm from its middle. */
   readonly floor?: (g: CanvasRenderingContext2D) => void;
   /** Drawn like a comic by comic/printer.ts, with lines in this colour far away. The haze is the sky. */
-  readonly comic?: { readonly farInk: string; readonly night?: Night };
+  readonly comic?: {
+    readonly farInk: string;
+    readonly night?: Night;
+    /** How far away the haze begins, and where it is thick. */
+    readonly air?: readonly [number, number];
+    /** How far from the middle things throw shadows, to each side and to the front and back. */
+    readonly reach?: readonly [number, number];
+  };
   build(): ArenaScenery;
 }
 

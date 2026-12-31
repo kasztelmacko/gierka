@@ -46,6 +46,7 @@ import { calm, fall, glide } from './motion.ts';
 import { type Paint, pitchTexture } from './pitch.ts';
 import { comicBackyard } from './comic/backyard.ts';
 import { comicCastle } from './comic/castle.ts';
+import { comicClub } from './comic/club.ts';
 import { comicCyberpunk } from './comic/cyberpunk.ts';
 import { CARDS, ComicPrinter, MARKS, MOVING, PLAY } from './comic/printer.ts';
 import { FILL_STEPS, labelTexture } from './row-label.ts';
@@ -107,8 +108,8 @@ interface ScoreCube {
   readonly index: number;
 }
 
-/** The arenas besides the standard one, which is the table built here. */
-const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { backyard: comicBackyard, castle: comicCastle, stadium, cyberpunk: comicCyberpunk, gym };
+/** How the arenas look. One without a look gets the plain table of standard-table.ts. */
+const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { standard: comicClub, backyard: comicBackyard, castle: comicCastle, stadium, cyberpunk: comicCyberpunk, gym };
 
 /** An arena that has been built. It is kept, so that coming back to it takes no time. */
 interface ArenaView {
@@ -295,7 +296,7 @@ export class TableScene {
     this.front.visible = theme !== undefined;
     // The shadows reach as far as there is something to cast them.
     const c = this.sun.shadow.camera;
-    const [x, y] = theme?.comic ? [2300, 1700] : theme ? [1080, 780] : [820, 620];
+    const [x, y] = theme?.comic ? (theme.comic.reach ?? [2300, 1700]) : theme ? [1080, 780] : [820, 620];
     [c.left, c.right, c.top, c.bottom] = [-x, x, y, -y];
     // The sun of a comic stands lower, so that its hard shadows can be seen, and they need more detail.
     const { sun } = this;

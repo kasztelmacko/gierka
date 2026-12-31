@@ -77,8 +77,8 @@ const SCREEN = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(pos
 
 /** How much of the air is in front of something: far away, and deep below. */
 const AIR = `
-  uniform vec2 deep;
-  float farAir(float dist) { return smoothstep(1500.0, 3300.0, dist); }
+  uniform vec2 deep, air;
+  float farAir(float dist) { return smoothstep(air.x, air.y, dist); }
   float lowAir(float y) { return deep.x > deep.y ? 1.0 - smoothstep(deep.y, deep.x, y) : 0.0; }`;
 
 /** What gives light, small and smooth, for the halo around it. */
@@ -154,7 +154,7 @@ const MAP = `
     for (int i = 0; i < 2; i++) {
       // A little warmer to the top left, as if painted over with a wide brush.
       vec3 col = tones[i] * mix(vec3(0.93, 0.95, 1.08), vec3(1.06, 1.03, 0.96), clamp(0.5 + (vUv.y - vUv.x) * 0.5, 0.0, 1.0));
-      col = mix(col, haze, max(away * 0.62, smoothstep(3300.0, 5600.0, dist)));
+      col = mix(col, haze, max(away * 0.62, smoothstep(air.y, air.y * 1.697, dist)));
       col = mix(col, low, under);
       pen = mix(pen, low * 0.55, under);
       col = mix(col, mix(pen, col * 0.4, 0.3), thin * (0.92 - away * 0.35));
@@ -285,10 +285,10 @@ export class ComicPrinter {
       uniforms: {
         ...view, tC, tN, tD, tL, tGlow: { value: this.glow[0].texture }, tWide: { value: this.wide[0].texture }, halo: { value: 0 },
         haze: { value: new THREE.Color() }, dark: { value: new THREE.Color(INK) }, farInk: { value: new THREE.Color() },
-        low: { value: new THREE.Color() }, deep: { value: new THREE.Vector2() },
+        low: { value: new THREE.Color() }, deep: { value: new THREE.Vector2() }, air: { value: new THREE.Vector2() },
       },
     });
-    this.drawGlow = new THREE.ShaderMaterial({ ...screen, fragmentShader: GLOWS, uniforms: { ...view, tC, tN, tD, deep: this.drawMap.uniforms.deep } });
+    this.drawGlow = new THREE.ShaderMaterial({ ...screen, fragmentShader: GLOWS, uniforms: { ...view, tC, tN, tD, deep: this.drawMap.uniforms.deep, air: this.drawMap.uniforms.air } });
     this.blur = new THREE.ShaderMaterial({ ...screen, fragmentShader: BLUR, uniforms: { page: { value: null }, way: { value: new THREE.Vector2() } } });
     this.drawPlayers = new THREE.ShaderMaterial({
       ...screen, fragmentShader: PLAYERS,
@@ -307,8 +307,9 @@ export class ComicPrinter {
   }
 
   /** Takes the air and the light of another arena. */
-  enter(sky: string, { farInk, night }: NonNullable<ArenaLook['comic']>): void {
-    const { haze, farInk: far, low, deep, halo } = this.drawMap.uniforms;
+  enter(sky: string, { farInk, night, air = [1500, 3300] }: NonNullable<ArenaLook['comic']>): void {
+    const { haze, farInk: far, low, deep, halo, air: thick } = this.drawMap.uniforms;
+    thick.value.set(...air);
     haze.value.set(sky);
     far.value.set(farInk);
     low.value.set(night?.low ?? sky);
