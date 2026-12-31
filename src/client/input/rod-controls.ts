@@ -231,6 +231,7 @@ export class RodControls {
       const turn = sign * (turnByMouse + turnByKey);
       const spin = wholeUnits((travelToAngle(travel + turn) - angle) / SPIN_UNIT, SPIN_LIMIT);
       turning.done(sign * (angleToTravel(angle + spin * SPIN_UNIT) - travel) - turnByKey);
+      if (turnByMouse !== 0 && spin !== 0) this.mouseTurn.done(turnByMouse);
       // Otherwise the row would go on turning long after the hand has stopped.
       if (this.mouseTurn.tired && turnByMouse !== wanted) turning.clear();
 

@@ -76,9 +76,15 @@ export class MouseTurn {
 
   /** How much of this foot travel in mm the hand manages in this tick. */
   ask(mm: number): number {
-    if (mm === 0) return 0;
     const limit = this.hand.speed(SLIDE_MAX);
-    const travel = Math.max(-limit, Math.min(limit, mm));
+    return Math.max(-limit, Math.min(limit, mm));
+  }
+
+  /**
+   * Takes the strength for foot travel that the row really made. Less than one unit of a rod command
+   * waits without moving the row, maybe forever, and must not keep the hand from resting.
+   */
+  done(travel: number): void {
     this.moved = true;
     const beyond = this.beyond();
     this.follow(travel);
@@ -87,7 +93,6 @@ export class MouseTurn {
       this.spun = true;
       this.hand.spend(cost);
     }
-    return travel;
   }
 
   private beyond(): number {
@@ -106,7 +111,7 @@ export class MouseTurn {
     this.back = 0;
   }
 
-  /** Ends a tick, after all that was asked in it. The hand rests in every tick in which it does not spin a row. */
+  /** Ends a tick, after all that was done in it. The hand rests in every tick in which it does not spin a row. */
   tick(): void {
     this.still = this.moved ? 0 : this.still + 1;
     if (this.still >= PAUSE_TICKS) this.turned = this.back = 0;

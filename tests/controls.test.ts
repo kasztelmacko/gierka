@@ -565,6 +565,29 @@ describe('secondary rod', () => {
     }
   });
 
+  test('the hand on the mouse rests after every spin, wherever the row stops and however slowly', () => {
+    let tilted = 0;
+    let upright = 0;
+    for (let end = 0; end < 120; end++) {
+      const game = setUp((end % 2) as Team, 300);
+      spin(game, TICK_RATE / 2, () => 20);
+      // The hand slows down first. What is left at the end can be too little to turn the row.
+      spin(game, 120 + end * 2, (i) => (i % 4 === 0 ? 1 + (end % 3) : 0));
+      // The foot arrives where the hand is.
+      spin(game, TICK_RATE / 4, () => 0);
+      const before = game.controls.strength.mouse;
+      expect(before).toBeLessThan(0.5);
+      spin(game, TICK_RATE / 4, () => 0);
+      // A quarter of a second out of the four that a full rest takes.
+      expect(game.controls.strength.mouse - before).toBeCloseTo(0.25 / 4, 6);
+      const angle = Math.abs(lean(game.rod(ATTACK, R.angle))) % 360;
+      if (Math.min(angle, 360 - angle) < 15) upright++;
+      else tilted++;
+    }
+    expect(upright).toBeGreaterThan(0);
+    expect(tilted).toBeGreaterThan(0);
+  });
+
   test('swipe after swipe with the mouse is one long spin', () => {
     for (const dpi of [1600, 16000]) {
       const game = setUp(0, 300);
