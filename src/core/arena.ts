@@ -29,7 +29,7 @@ import {
 // all of them, so play on the ground does not depend on the arena. They differ in what a ball
 // meets that flies higher than the walls.
 
-export const ARENA_IDS = ['standard', 'backyard', 'castle', 'stadium', 'cyberpunk', 'gym'] as const;
+export const ARENA_IDS = ['standard', 'backyard', 'castle', 'stadium', 'cyberpunk'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 
 export interface Arena {
@@ -98,15 +98,6 @@ function onGround(
   return { ...shape, solids: withScore(solids), ground, bottom: 0, scoreX, scoreHeight };
 }
 
-/** The wooden stands along the walls of the gym, in three parts with a gap between them. */
-const benches = (at: Both): Solid[] =>
-  [0, 1, 2, 3, 4].flatMap((k) =>
-    [1, -1].flatMap((s) => {
-      const [near, far, top] = [s * (796 + k * 50), s * (844 + k * 50), 38.5 + k * 34];
-      return [at(0, 390, near, far, top), at(470, 1250, near, far, top)];
-    }),
-  );
-
 /** Deep in the fog under the roof, where a ball cannot be seen any more, not even when it bounces. */
 const FOG_FLOOR = -1800;
 const OVER_GOAL = BAR_BOTTOM + BAR_THICKNESS;
@@ -170,19 +161,6 @@ export const ARENAS: Readonly<Record<ArenaId, Arena>> = {
     // Not under the goal, where the ball rolls on the pitch.
     at(BACK_X, 844, -183, 183, 0, FOG_FLOOR),
   ], { scoreX: 642, scoreHeight: 152, ground: FOG_FLOOR }),
-  /** A school sports hall: vaulting boxes, open goals, and behind them mats under a basket. A ball can go through the rim. */
-  gym: onGround({ halfY: 377, halfX: 700, endHalfY: 112, endX: 627 }, (at) => [
-    at(706, 850, -186, 186, 96),
-    // The board of the basket, its arm and its stand.
-    at(786, 800, -78, 78, 311, 213),
-    at(800, 862, -8, 8, 256, 218),
-    at(862, 878, -8, 8, 253),
-    at(881, 947, -41, 41, 47),
-    // The walls of the hall.
-    at(1750, 1810, -1120, 1120, 520),
-    ...[1, -1].map((s) => at(0, 1750, s * 1060, s * 1120, 520)),
-    ...benches(at),
-  ], { scoreX: 726, scoreHeight: 128 }),
 };
 
 /** Whether a ball at this place has left the arena, or lies on the ground beside it. */

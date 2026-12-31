@@ -135,10 +135,10 @@ ball and the arena are picked in the lobby of a game, and the next game you crea
 team can have any colour but the two main ones of the game, and a plain ball, or the blocks on the
 dice, any that no team has; the rules are in `src/net/look.ts`. The host also picks there whether a
 goal with a full spin counts (see below). The arena is the plain table,
-a backyard, a castle, a football stadium, a cyberpunk city or a school sports hall. In all of
+a backyard, a castle, a football stadium or a cyberpunk city. In all of
 them the pitch, the walls and the goals are the same for a ball that stays low, and a ball that flies out lands on what
-stands there: `src/core/arena.ts` has the solid shapes, and `src/client/table/arenas` draws the scenery in
-its own colours, with what is further away in `src/client/table/surroundings`. All other colours are set at the top of `src/net/palette.ts`, and so is the list
+stands there: `src/core/arena.ts` has the solid shapes, and `src/client/table/comic` draws the scenery like a comic in
+its own colours. All other colours are set at the top of `src/net/palette.ts`, and so is the list
 of those that players can pick. The key list is in `src/client/settings/keybinds.ts`.
 `src/client/ui/menu-blocks.ts` draws a 3D block behind each menu element. The font, Jersey 25,
 comes from Google Fonts, so without a connection the menu falls back to a system font.

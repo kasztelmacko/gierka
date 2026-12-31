@@ -10,7 +10,7 @@ import { World } from '../src/net/world.ts';
 import { holdRod, random } from './helpers.ts';
 
 const NEW = ARENA_IDS.filter((id) => id !== 'standard');
-const OPEN_GOALS: readonly ArenaId[] = ['stadium', 'gym'];
+const OPEN_GOALS: readonly ArenaId[] = ['stadium'];
 
 /** Starts the ball in the air, in mm and mm per tick. */
 function launch([x, y, z]: number[], [vx, vy, vz]: number[]): SimState {
@@ -127,22 +127,6 @@ test.each(OPEN_GOALS)('a ball that flies over a goal of the %s is out of play, a
     for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput(), id);
     expect(isOutside(ARENAS[id], place(s)[0], place(s)[1])).toBe(true);
     expect([s[S.goalTimer], s[S.score_team_1], s[S.score_team_2]]).toEqual([GOAL_PAUSE_TICKS, 0, 0]);
-  }
-});
-
-test('a ball that flies into the stands of the gym stays on top of them', () => {
-  for (const [vx, vy] of [[0, 14], [0, -14], [2, 15], [-2, -15]]) {
-    const s = launch([150, 0, 130], [vx, vy, 7]);
-    for (let i = 0; i < TICK_RATE && s[S.goalTimer] === 0; i++) step(s, createInput(), 'gym');
-    let reached = 0;
-    for (let i = 0; i < GOAL_PAUSE_TICKS - 1; i++) {
-      step(s, createInput(), 'gym');
-      const [x, y, z] = place(s);
-      const inStands = Math.abs(y) > 800 && Math.abs(y) < 1040 && Math.abs(x) < 380;
-      if (inStands) reached++;
-      if (inStands && z < 38 + BALL_R) throw new Error(`under the stands at ${place(s)}`);
-    }
-    expect(reached).toBeGreaterThan(0);
   }
 });
 

@@ -37,7 +37,6 @@ import {
 import { type BallLook, DEFAULT_TEAM_COLORS } from '../../net/look.ts';
 import { type Seat, WHOLE } from '../../net/seats.ts';
 import type { HeldRod } from '../input/rod-controls.ts';
-import { gym } from './arenas/gym.ts';
 import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './arenas/scenery.ts';
 import { ballGeometry, ballTexture, outlineMaterial } from './ball-look.ts';
 import { addFigure, trimOf } from './figure.ts';
@@ -109,7 +108,7 @@ interface ScoreCube {
 }
 
 /** How the arenas look. One without a look gets the plain table of standard-table.ts. */
-const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { standard: comicClub, backyard: comicBackyard, castle: comicCastle, stadium: comicStadium, cyberpunk: comicCyberpunk, gym };
+const THEMES: Readonly<Partial<Record<ArenaId, ArenaLook>>> = { standard: comicClub, backyard: comicBackyard, castle: comicCastle, stadium: comicStadium, cyberpunk: comicCyberpunk };
 
 /** An arena that has been built. It is kept, so that coming back to it takes no time. */
 interface ArenaView {
