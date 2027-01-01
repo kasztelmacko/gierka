@@ -37,6 +37,10 @@ export const isWon = (numbers: ArrayLike<number>): boolean =>
 /** Whether the pause after the last goal is over too. From then on the match stands still. */
 export const isOver = (numbers: ArrayLike<number>): boolean => isWon(numbers) && numbers[S.goalTimer] <= 1;
 
+/** Whether the match still counts down to its first toss, going by its numbers. No ball is shown until then. */
+export const isOpening = (numbers: ArrayLike<number>): boolean =>
+  numbers[S.goalTimer] > 0 && numbers[S.tick] + numbers[S.goalTimer] === GOAL_PAUSE_TICKS;
+
 /** The team that gets the ball after a foul, going by the numbers of a match, or null. */
 export const ballAfterFoul = (numbers: ArrayLike<number>): Team | null =>
   numbers[FOUL] ? ((numbers[FOUL] - 1) as Team) : null;
@@ -87,8 +91,9 @@ export class World {
     this.state[S.ballY] = 0;
   }
 
-  /** Counts down to the first toss, which is made from the seed. */
+  /** Counts down to the first toss, which is made from the seed. Until then the ball is not shown, and lies in the middle, where no figure reaches it. */
   open(): void {
+    this.state[S.ballX] = this.state[S.ballY] = 0;
     this.state[S.goalTimer] = GOAL_PAUSE_TICKS;
   }
 

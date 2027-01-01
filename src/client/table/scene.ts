@@ -617,6 +617,10 @@ export class TableScene {
     return state;
   }
 
+  showBall(there: boolean): void {
+    this.ball.visible = there;
+  }
+
   /** Draws the state between two ticks. alpha 0 is the earlier one, 1 the later one. */
   render(before: ArrayLike<number>, after: ArrayLike<number>, alpha: number): void {
     const mix = (i: number) => before[i] + (after[i] - before[i]) * alpha;

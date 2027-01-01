@@ -1,13 +1,13 @@
 import type { InputHandle, Predict, Room } from '@colyseus/sdk';
 import {
   type ArenaId, createInput, createState, I, POS_ONE, R, RAD_PER_UNIT, ROD_COUNT, rodBase, S, type SimState, SPIN_INPUT_SHIFT,
-  START_LAYOUT, TEAM_RODS, TICK_RATE, type TickInput, toMm,
+  GOAL_PAUSE_TICKS, START_LAYOUT, TEAM_RODS, TICK_RATE, type TickInput, toMm,
 } from '../core/index.ts';
 import { clearRows, type HandsInput, packStep, unpackStep } from '../net/hands.ts';
 import { readLook, type TableLook } from '../net/look.ts';
 import { type Seat, seatAt, WHOLE } from '../net/seats.ts';
 import { type Member, ROOM_NAME, type RoomState, sizesOf } from '../net/state.ts';
-import { STEPS, World } from '../net/world.ts';
+import { isOpening, STEPS, World } from '../net/world.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
 import { mmPerCount } from './input/sensitivity.ts';
@@ -124,6 +124,16 @@ export class Online {
   /** The numbers of the server, which nobody can take back: for the score. */
   get settled(): ArrayLike<number> {
     return this.visit?.room.state.world ?? this.state;
+  }
+
+  /**
+   * Whether the first ball is still to come, so that none is drawn. The server knows, but this browser plays
+   * ahead of it and throws the ball in a little earlier. At first its own numbers are not those of this match yet.
+   */
+  get opening(): boolean {
+    const tick = this.visit?.world.state[S.tick] ?? 0;
+    const thrown = tick >= GOAL_PAUSE_TICKS && tick < GOAL_PAUSE_TICKS + TICK_RATE;
+    return isOpening(this.settled) && !thrown;
   }
 
   /** Goes to a room, or opens a new one. */
