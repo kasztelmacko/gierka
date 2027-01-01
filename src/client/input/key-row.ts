@@ -31,7 +31,7 @@ export class KeySlide {
 
 /** Speed of the foot in a flick, and so of the ball it hits. */
 const FLICK_SPEED = speedPerTick(keyboard.flick);
-/** Even the shortest tap costs as much as this, so many tiny ones are no way around it. */
+/** Even the shortest tap counts as much as this, so many tiny ones are no way around it. */
 const TAP_TICKS = tiredHand.shortestTap * TICK_RATE;
 /** With Shift it starts very slowly, so that a tap turns the leg by a few degrees, and gets quicker too. */
 const TILT_START = speedPerTick(keyboard.tiltStart);
@@ -40,7 +40,7 @@ const TILT_RAMP_TICKS = keyboard.tiltRamp * TICK_RATE;
 
 /**
  * Turns a row while a key is down, all the way around if need be. The leg stays where the key leaves it.
- * Flicking over and over tires the hand, which makes the flicks slower until it has rested.
+ * Spinning it one way tires the hand, which makes the flicks slower until it has rested. Flicks to and fro do not.
  */
 export class KeyTurn {
   private direction = 0;
@@ -58,24 +58,23 @@ export class KeyTurn {
     if (direction !== this.direction || !fine) this.ticks = 0;
     if (direction !== this.direction) this.flicked = 0;
     this.direction = direction;
-    if (direction === 0 || fine) {
-      this.flicked = 0;
-      this.hand.rest();
-    }
-    if (!fine) return direction === 0 ? 0 : direction * this.flick();
+    if (direction === 0 || fine) this.flicked = 0;
+    const flick = direction === 0 || fine ? 0 : this.flick(direction);
+    this.hand.tick();
+    if (!fine) return flick;
     const ramp = Math.min(1, this.ticks++ / TILT_RAMP_TICKS);
     return direction * (TILT_START + (TILT_FULL - TILT_START) * ramp);
   }
 
-  /** Speed of a flick in this tick, which costs strength. */
-  private flick(): number {
+  /** Foot travel of a flick in this tick, which costs strength once the row spins. */
+  private flick(direction: 1 | -1): number {
     const speed = this.hand.speed(FLICK_SPEED);
     // A tired hand pays as much for the time as a rested one. A tap is paid for at once, and holding the key on from then on.
     let cost = 0;
     if (this.flicked === 0) cost = TAP_TICKS;
     else if (this.flicked >= TAP_TICKS) cost = 1;
     this.flicked++;
-    this.hand.spend(cost * FLICK_SPEED);
-    return speed;
+    this.hand.spend(direction * cost * FLICK_SPEED);
+    return direction * speed;
   }
 }

@@ -69,16 +69,13 @@ speed of a shot, and a short tap is a flick. With Shift it tilts slowly instead,
 degrees for a tap and quicker the longer the key is held, from 0.02 to 0.15 m/s. Shift can
 be pressed or let go while the key is held.
 
-Turning a row over and over tires the hand that does it, on the keys as on the mouse. On the keys, the first full turn, or about seven quick taps
-in a row, goes at full speed. After that every flick is slower, down to 0.2 m/s, and so are its shots.
-About two taps a second can go on forever. A tired hand is back at full speed after 2 s without a flick and
-fully rested after 4 s. The number of the row empties to show it, only to its own player.
-Picking another row does not help. Tilting with Shift and sliding do not tire the hand.
-
-The hand on the mouse has its own strength. Three quarters of a turn one way are free, so shots and
-dribbling never tire it. Only what a row turns beyond that does: after one more full turn the hand gets
-slower, down to 0.2 m/s. Swipes less than 0.5 s apart count as one turn. The distance counts and not the
-time, so a high DPI does not help.
+Spinning a row around tires the hand that does it, on the keys as on the mouse. Each hand has its own strength.
+Three quarters of a turn one way are free, and turning back starts a new turn, so shots, dribbling and quick
+`A` and `D` to and fro never tire it. Only what a row turns beyond that does, and swipes or taps one way less
+than 0.5 s apart count as one turn. After about one more full turn the hand gets slower, down to 0.2 m/s, and so
+do its shots. A tired hand is back at full speed after 2 s without spinning and fully rested after 4 s. The number
+of the row empties to show it, only to its own player. Picking another row does not help. Tilting with Shift and
+sliding do not tire the hand. On the mouse the distance counts and not the time, so a high DPI does not help.
 
 The foot goes where the mouse puts it, and the ball leaves at the speed of the
 foot. There is no speed boost. Pushing at 1 m/s gives a ball at 1 m/s, sideways or

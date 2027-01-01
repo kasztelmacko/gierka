@@ -44,12 +44,12 @@ export const CONFIG = {
     rest: 4,
     /** The hand gets slower once less than this share of its strength is left. */
     slowerBelow: 0.5,
-    /** On the keys, even the shortest tap costs as much as holding the key this long. */
+    /** On the keys, even the shortest tap counts as much as holding the key this long. */
     shortestTap: 0.05,
-    /** On the mouse, this much turning one way costs nothing, so that shots and dribbling stay free. */
+    /** This much turning one way costs nothing, so that shots and dribbling stay free. Turning back starts a new turn. */
     freeTurns: 0.75,
-    /** On the mouse, swipes with a shorter break than this between them count as one turn. */
-    swipeBreak: 0.5,
+    /** Swipes or taps one way with a shorter break than this between them count as one turn. */
+    turnBreak: 0.5,
   },
 
   /** The secondary row, which the keys move. */

@@ -470,13 +470,13 @@ describe('secondary rod', () => {
           run(20);
           let last = way * lean(rod(MIDFIELD, R.angle));
           let turned = 0;
-          for (let i = 0; i < 2 * TICK_RATE + extra; i++) {
+          for (let i = 0; i < 2.5 * TICK_RATE + extra; i++) {
             tick();
             const now = way * lean(rod(MIDFIELD, R.angle));
             const step = (((now - last) % 360) + 360) % 360;
-            // 1 m/s at the height of the ball for the first turn, without a stop at 70 degrees, and then down to 0.2 m/s.
-            expect(step).toBeGreaterThan(turned < 300 ? 1.5 : 0.3);
-            expect(step).toBeLessThan(i > TICK_RATE ? 0.6 : 2.5);
+            // 1 m/s at the height of the ball for the first turns, without a stop at 70 degrees, and then down to 0.2 m/s.
+            expect(step).toBeGreaterThan(turned < 560 ? 1.5 : 0.3);
+            expect(step).toBeLessThan(i > 1.3 * TICK_RATE ? 0.6 : 2.5);
             turned += step;
             last = now;
           }
@@ -505,10 +505,10 @@ describe('secondary rod', () => {
   test('tapping D over and over makes the flicks weak, and a rest brings them back', () => {
     const game = setUp(0, 300);
     // 75 ms down and 75 ms up, as fast as a hand clicks.
-    const turns = taps(game, 20, 36, 36);
+    const turns = taps(game, 24, 36, 36);
     const full = turns[0];
-    for (const turn of turns.slice(0, 5)) expect(Math.abs(turn - full)).toBeLessThan(2);
-    for (const turn of turns.slice(14)) expect(turn).toBeLessThan(full * 0.35);
+    for (const turn of turns.slice(0, 8)) expect(Math.abs(turn - full)).toBeLessThan(2);
+    for (const turn of turns.slice(18)) expect(turn).toBeLessThan(full * 0.35);
     // Another row is moved by the same hand.
     game.tick(down('Digit3'));
     game.tick(down('Digit4'));
@@ -522,7 +522,44 @@ describe('secondary rod', () => {
     for (const turn of turns) expect(Math.abs(turn - turns[0])).toBeLessThan(2);
   });
 
-  test('many tiny taps tire the hand too', () => {
+  test('quick A and D to and fro never tire the hand, nor make the flicks weaker', () => {
+    for (const held of [10, 36, 96, 130]) {
+      const { controls, tick, run, rod } = setUp(0, 300);
+      const swings: number[] = [];
+      for (let i = 0; i < 60; i++) {
+        const code = i % 2 ? 'KeyA' : 'KeyD';
+        const from = rod(MIDFIELD, R.angle);
+        tick(down(code));
+        run(held - 1);
+        tick(up(code));
+        expect(controls.strength.keys).toBe(1);
+        swings.push(Math.abs(rod(MIDFIELD, R.angle) - from) * RAD_PER_UNIT);
+      }
+      expect(Math.abs(swings[58] - swings[2])).toBeLessThan(0.1);
+    }
+  });
+
+  test('a single flick is free, and a tired hand also rests during flicks to and fro', () => {
+    const { controls, tick, run } = setUp(0, 300);
+    tick(down('KeyD'));
+    run(TICK_RATE / 4);
+    tick(up('KeyD'));
+    expect(controls.strength.keys).toBe(1);
+    tick(down('KeyD'));
+    run(1.5 * TICK_RATE);
+    tick(up('KeyD'));
+    const before = controls.strength.keys;
+    expect(before).toBeLessThan(0.1);
+    for (let i = 0; i < 20; i++) {
+      const code = i % 2 ? 'KeyD' : 'KeyA';
+      tick(down(code));
+      run(47);
+      tick(up(code));
+    }
+    expect(controls.strength.keys - before).toBeGreaterThan(0.45);
+  });
+
+  test('many tiny taps one way tire the hand too', () => {
     const game = setUp(0, 300);
     taps(game, 40, 10, 50);
     expect(game.controls.strength.keys).toBeLessThan(0.1);
