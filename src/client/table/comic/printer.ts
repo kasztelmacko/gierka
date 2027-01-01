@@ -369,9 +369,13 @@ export class ComicPrinter {
 
   /** The material that shows only the colour of another one. */
   private plainOf(mesh: THREE.Mesh, material: THREE.Material): THREE.ShaderMaterial {
-    let plain = this.plain.get(material);
-    if (plain) return plain;
     const { color, map, vertexColors } = material as THREE.MeshLambertMaterial;
+    let plain = this.plain.get(material);
+    if (plain) {
+      // The ball of the room may differ from the one this page started with.
+      plain.uniforms.map.value = map;
+      return plain;
+    }
     const id = mesh.userData.ink ?? spread(++this.count);
     const parts = mesh.geometry.hasAttribute('ids');
     const { glow, lights, power, printed } = material.userData;
