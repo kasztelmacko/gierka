@@ -1,6 +1,6 @@
 import { readLook, type TableLook } from '../../net/look.ts';
 import { NAME_LENGTH } from '../../net/seats.ts';
-import { type Keys, readKeys } from './keybinds.ts';
+import { type Keys, KEYS_VERSION, moveOldKeys, readKeys } from './keybinds.ts';
 import { COLOR_LIST } from '../../net/palette.ts';
 import { readHeight, USUAL_HEIGHT } from './player-height.ts';
 import { type Presets, readPresets } from './presets.ts';
@@ -43,14 +43,14 @@ export function parseSettings(text: string | null): Settings {
   } catch {
     // Broken text; the defaults stay.
   }
-  const { name, mouseSensitivity, playerHeight, rowColors, keys, presets, ball, arena, spinFoul, palette } = saved;
+  const { name, mouseSensitivity, playerHeight, rowColors, keys, keysVersion, presets, ball, arena, spinFoul, palette } = saved;
   return {
     ...readLook(palette === PALETTE_NOW ? saved : { ball, arena, spinFoul }),
     name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '',
     mouseSensitivity: Number.isFinite(mouseSensitivity) ? readSensitivity(mouseSensitivity as number) : 0.5,
     playerHeight: Number.isFinite(playerHeight) ? readHeight(playerHeight as number) : USUAL_HEIGHT,
     rowColors: readRowColors(rowColors),
-    keys: readKeys(keys),
+    keys: readKeys(keysVersion === KEYS_VERSION ? keys : moveOldKeys(keys)),
     presets: readPresets(presets),
   };
 }
@@ -65,7 +65,7 @@ export function loadSettings(): Settings {
 
 /** The text that `parseSettings` reads. */
 export function writeSettings(settings: Settings): string {
-  return JSON.stringify({ ...settings, palette: PALETTE_NOW });
+  return JSON.stringify({ ...settings, palette: PALETTE_NOW, keysVersion: KEYS_VERSION });
 }
 
 export function saveSettings(settings: Settings): void {

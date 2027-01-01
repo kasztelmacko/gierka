@@ -863,8 +863,8 @@ describe('keys of the player', () => {
   });
 
   test('a key that is taken changes places with the old one', () => {
-    const keys = rebind(DEFAULT_KEYS, 'up', 'KeyR');
-    expect(keys).toEqual({ ...DEFAULT_KEYS, up: 'KeyR', toss: 'KeyW' });
+    const keys = rebind(DEFAULT_KEYS, 'up', 'KeyO');
+    expect(keys).toEqual({ ...DEFAULT_KEYS, up: 'KeyO', toss: 'KeyW' });
     expect(rebind(DEFAULT_KEYS, 'up', 'KeyW')).toEqual(DEFAULT_KEYS);
     expect(rebind(DEFAULT_KEYS, 'up', 'ShiftRight')).toEqual({ ...DEFAULT_KEYS, up: 'ShiftLeft', slow: 'KeyW' });
     // Ctrl keeps this one apart from the others.
@@ -888,6 +888,17 @@ describe('keys of the player', () => {
       const { meter, ...rest } = readKeys(broken);
       expect(new Set(Object.values(rest)).size).toBe(ACTIONS.length - 1);
     }
+  });
+
+  test('saved on R and T move to O and P once, but not those that the player picked', () => {
+    const old = (change: object) => parseSettings(JSON.stringify({ keys: { ...DEFAULT_KEYS, toss: 'KeyR', reset: 'KeyT', ...change } })).keys;
+    expect(old({})).toEqual(DEFAULT_KEYS);
+    expect(old({ toss: 'KeyG' })).toEqual({ ...DEFAULT_KEYS, toss: 'KeyG' });
+    // O has another use already.
+    expect(old({ presetOne: 'KeyO' })).toEqual({ ...DEFAULT_KEYS, presetOne: 'KeyO', toss: 'KeyR' });
+    // Whoever picks R again keeps it.
+    const again = { ...parseSettings(null), keys: rebind(DEFAULT_KEYS, 'toss', 'KeyR') };
+    expect(parseSettings(writeSettings(again)).keys.toss).toBe('KeyR');
   });
 
   test('have short names', () => {

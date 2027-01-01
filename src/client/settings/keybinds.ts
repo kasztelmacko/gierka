@@ -33,8 +33,9 @@ export const DEFAULT_KEYS: Keys = {
   left: 'KeyA',
   right: 'KeyD',
   slow: 'ShiftLeft',
-  toss: 'KeyR',
-  reset: 'KeyT',
+  // Far from the other keys, so that nobody hits them by accident.
+  toss: 'KeyO',
+  reset: 'KeyP',
   stats: 'Tab',
   meter: 'KeyI',
 };
@@ -168,6 +169,23 @@ export function readKeys(value: unknown): Keys {
     const code = saved[action];
     return typeof code === 'string' ? rebind(keys, action, code) : keys;
   }, DEFAULT_KEYS);
+}
+
+/** Goes up when a usual key moves, so that `moveOldKeys` runs once for keys that were saved before. */
+export const KEYS_VERSION = 2;
+
+/** The usual keys of version 1 that have moved since. */
+const MOVED: Partial<Keys> = { toss: 'KeyR', reset: 'KeyT' };
+
+/** Moves saved keys of version 1 to the usual ones of today, apart from those that the player has changed. */
+export function moveOldKeys(value: unknown): unknown {
+  const saved = { ...(value as Record<string, unknown> | null | undefined) };
+  for (const [action, old] of Object.entries(MOVED) as [Action, string][]) {
+    const now = DEFAULT_KEYS[action];
+    const taken = ACTIONS.some((other) => other !== 'meter' && saved[other] === now);
+    if (saved[action] === old && !taken) saved[action] = now;
+  }
+  return saved;
 }
 
 const NAMES: Readonly<Record<string, string>> = {
