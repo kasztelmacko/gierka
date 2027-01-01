@@ -100,6 +100,13 @@ export const CONFIG = {
     gravity: 9.81,
     /** Braking of a rolling ball, in mm/s^2. Lower makes it roll further. 98.1 is 0.01 g. */
     rollFriction: 98.1,
+    /**
+     * Halfway between two rows is a strip that no figure reaches. A ball slower than this, in m/s, rolls through it
+     * without braking, so that it does not stop there. But one that would need longer than this, in seconds, as it
+     * rolls nearly along the rows, does brake. With a time of 0 every ball brakes.
+     */
+    stripSpeed: 0.0625,
+    stripTime: 1,
     /** Friction of a ball that slides on the pitch, until it rolls. */
     pitchFriction: 0.25,
     wallFriction: 0.2,

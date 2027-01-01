@@ -110,7 +110,8 @@ forwards. From then on only physics acts:
   150 mm apart, bars 77 mm above the pitch and feet that reach 73 mm down. Feet of facing
   rows therefore pass each other with 4 mm to spare.
 - A ball that leaves the table, comes to lie on a rail, or stops in the 14 mm strip halfway
-  between two rows, where no foot reaches, is out of play. Nobody scores. A goal counts once
+  between two rows, where no foot reaches, is out of play. A slow ball rolls through that strip without
+  braking, so that it seldom stops there, but nothing pushes it or turns it. Nobody scores. A goal counts once
   the middle of the ball is over the line, under the crossbar.
 
 The toss is the only random element. It comes with `O`, after every goal and when the ball has

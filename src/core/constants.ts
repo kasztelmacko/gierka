@@ -7,7 +7,7 @@ import { PI } from './math.ts';
 const { match, row, ball, bounce, trap } = CONFIG;
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 45;
+export const PHYSICS_VERSION = 46;
 
 /**
  * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds
@@ -166,6 +166,9 @@ export const BALL_INERTIA = (2 / 5) * BALL_R * BALL_R;
 export const TABLE_FRICTION = ball.pitchFriction;
 /** Rolling resistance of a rolling ball. By default 0.01 g, as for a pool ball on cloth. */
 export const ROLL_FRICTION = perTick2(ball.rollFriction);
+/** A ball slower than this does not brake in the strip between two rows, if it gets out in this many ticks. */
+export const STRIP_SPEED = speedPerTick(ball.stripSpeed);
+export const STRIP_TICKS = ball.stripTime * TICK_RATE;
 /** Slowing of a ball that spins on the spot, in rad/tick^2, from a contact patch of about 1.5 mm. */
 export const PIVOT_FRICTION = perTick2(20);
 /** Air drag: half of air density * drag coefficient * area / mass, per mm travelled. */

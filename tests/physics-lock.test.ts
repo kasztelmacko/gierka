@@ -198,7 +198,7 @@ const CASES: readonly LockCase[] = [
     layout: { ball: [ATTACK + 64, 10], rods: { 5: 0 } },
     pose: { rod: 5, deg: 51 },
     strokes: [{ ticks: 20, commands: [hold(5, 0, slideShare(0.2))] }],
-    hash: '131167106759e99b',
+    hash: '738b8051bc078ef3',
   },
   {
     name: 'wedge against the side wall',

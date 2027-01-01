@@ -52,6 +52,8 @@ import {
   SPIN_INPUT_SHIFT,
   STILL_SPEED,
   STRANDED_TICKS,
+  STRIP_SPEED,
+  STRIP_TICKS,
   TABLE_FRICTION,
   TURN,
   WALL_FRICTION,
@@ -800,7 +802,7 @@ function slowBall(): void {
     const sx = ball.vx - BALL_R * ball.wy;
     const sy = ball.vy + BALL_R * ball.wx;
     const rolling = supported && sx * sx + sy * sy < ROLLING_SLIP * ROLLING_SLIP;
-    if (rolling) loss += ROLL_FRICTION;
+    if (rolling && !rollsOut(speed)) loss += ROLL_FRICTION;
     const keep = Math.max(0, speed - loss) / speed;
     ball.vx *= keep;
     ball.vy *= keep;
@@ -818,6 +820,20 @@ function slowBall(): void {
 /** Whether the ball lies on a rail or between two rows, where no figure can play it. */
 const outOfReach = () =>
   ball.z > 2 * BALL_R || RODS.every(({ x }) => Math.abs(ball.x - x) > BALL_REACH);
+
+/**
+ * Whether a slow ball is about to leave the strip between two rows, where no figure reaches it. It then keeps its
+ * speed, as it would otherwise stop there and be out of play. Nothing pushes it or turns it.
+ */
+function rollsOut(speed: number): boolean {
+  if (speed > STRIP_SPEED || inGoal() || !outOfReach()) return false;
+  for (let i = 1; i < ROD_COUNT; i++) {
+    const start = RODS[i - 1].x + BALL_REACH;
+    const end = RODS[i].x - BALL_REACH;
+    if (ball.x >= start && ball.x <= end) return Math.abs(ball.vx) * STRIP_TICKS > (ball.vx > 0 ? end - ball.x : ball.x - start);
+  }
+  return false;
+}
 
 function moveBall(s: SimState): void {
   ball.x = toMm(s[S.ballX]);
