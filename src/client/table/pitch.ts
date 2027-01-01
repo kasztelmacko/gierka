@@ -5,14 +5,10 @@ import {
   FIELD_HALF_X,
   FIELD_HALF_Y,
 } from '../../core/index.ts';
-import type { LOOK } from '../../net/palette.ts';
-import type { ArenaLook } from './comic/scenery.ts';
+import type { ArenaLook, Paint } from './comic/scenery.ts';
 
 /** Rounding of the pitch markings. */
 const MARK_CORNER = 26;
-
-/** The colours of an arena. */
-export type Paint = typeof LOOK;
 
 /** The floor of the pitch with its markings. */
 export function pitchTexture(paint: Paint, floor: ArenaLook['floor'], football = false): THREE.Texture {

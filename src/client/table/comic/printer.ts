@@ -18,7 +18,7 @@ export const PLAY = 2;
 /** Added to the numbers of a part of the arena while it is drawn with what moves in play. */
 const LOOSE = 4;
 
-/** Layers of what is drawn on top, as in the other arenas: the cards on the pitch, which throw a shadow, and marks. */
+/** Layers of what is drawn on top: the cards on the pitch, which throw a shadow, and marks. */
 export const CARDS = 1;
 export const MARKS = 2;
 /** The layer of what moves in play. */
@@ -476,11 +476,9 @@ export class ComicPrinter {
     this.judgeSpeed();
     const [w, h] = this.resize();
     const strength = sun.intensity;
-    const color = sun.color.clone();
     const others = scene.children.filter((o) => o instanceof THREE.Light && o !== sun && o.visible);
     for (const light of others) light.visible = false;
     sun.intensity = SUN;
-    sun.color.set(0xffffff);
     renderer.setClearColor(0xffffff, 0);
 
     const u = this.drawPlayers.uniforms;
@@ -518,7 +516,6 @@ export class ComicPrinter {
     // The cards, the numbers of the rows and the outline of the ball.
     for (const light of others) light.visible = true;
     sun.intensity = strength;
-    sun.color.copy(color);
     camera.layers.set(CARDS);
     camera.layers.enable(MARKS);
     renderer.autoClear = false;

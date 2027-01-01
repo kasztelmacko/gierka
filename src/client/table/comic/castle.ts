@@ -434,7 +434,6 @@ export const comicCastle: ArenaLook = {
   ink: '#3d2440',
   sky: '#ffd0b0',
   bounce: '#a9b27e',
-  sun: '#ffffff',
   floor,
   comic: { farInk: '#a8688c' },
   build,

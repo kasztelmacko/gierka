@@ -220,8 +220,7 @@ new game to try a change. The parts marked PHYSICS change the locked runs of the
 | `src/server` | The rooms, on [Colyseus](https://colyseus.io) |
 
 **Ticks.** The simulation advances at 480 Hz from the previous state and one
-`TickInput`: slide, spin and hold for each of the 8 rods, as 16-bit integers. The
-display interpolates between the last two ticks.
+`TickInput`: slide, spin and hold for each of the 8 rods, as 16-bit integers.
 
 **Exact repeatability.** The state is one `Int32Array` in fixed point. Within a tick
 the solver uses ordinary Numbers, but only `+ - * /`, which ECMAScript defines

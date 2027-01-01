@@ -416,7 +416,7 @@ function frame(): void {
   lobby.frame(now, field && !inMatch);
   ending.frame(now, field && inMatch);
   scene.showBall(shown === table || !online.opening);
-  scene.render(shown, shown, 0);
+  scene.render(shown);
   if (room && stats.shown) stats.render(room, online.id!, online.settled);
   if (ended) ending.update(room!, online.id!);
   announce(shown[S.goalTimer]);

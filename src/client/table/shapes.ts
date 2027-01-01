@@ -4,8 +4,8 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 
 // What the table, the rows and the score are built with.
 
-export const standard = (color: string, roughness = 0.6, metalness = 0) =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness });
+/** Only its colour counts, because comic/printer.ts does the light. */
+export const colored = (color?: string) => new THREE.MeshLambertMaterial({ color });
 
 export function roundedBox(w: number, h: number, d: number, radius: number, material: THREE.Material): THREE.Mesh {
   const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, radius), material);
@@ -37,7 +37,6 @@ export function joinParts(group: THREE.Group): void {
     const joined = new THREE.Mesh(mergeVertices(mergeGeometries(shapes)), parts[0].material);
     joined.castShadow = parts[0].castShadow;
     joined.receiveShadow = parts[0].receiveShadow;
-    joined.renderOrder = parts[0].renderOrder;
     group.add(joined);
   }
 }

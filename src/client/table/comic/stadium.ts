@@ -351,7 +351,6 @@ export const comicStadium: ArenaLook = {
   ink: '#2a2f5e',
   sky: '#c6ecf4',
   bounce: '#8fa88f',
-  sun: '#ffffff',
   floor,
   comic: { farInk: '#4f86a8' },
   build,

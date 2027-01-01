@@ -1,16 +1,25 @@
 import * as THREE from 'three';
-import type { LOOK } from '../../../net/palette.ts';
+
+/** The colours of the parts that every arena has. */
+export interface Paint {
+  readonly pitch: string;
+  readonly pitchCorner: string;
+  readonly lines: string;
+  readonly bar: string;
+  readonly bumper: string;
+  readonly scoreUnused: string;
+  /** The rim of a ball behind the wall. The usual one is dark. */
+  readonly hiddenBall?: string;
+}
 
 /** What an arena looks like, apart from what every arena has: the pitch, the rows and the score. */
 export interface ArenaLook {
-  /** Colours of the shared parts that differ from the usual ones. */
-  readonly paint: Partial<typeof LOOK>;
+  readonly paint: Paint;
   /** The numbers of the rows. */
   readonly ink: string;
   readonly sky: string;
   /** Light from below. */
   readonly bounce: string;
-  readonly sun: string;
   /** Round markings, as on a football pitch. */
   readonly football?: boolean;
   /** Paints the pitch under its markings, in mm from its middle. */
@@ -68,7 +77,7 @@ export function randomFrom(seed: number) {
 }
 
 /** For what flies around after a goal. */
-export const surface = () => new THREE.MeshStandardMaterial({ roughness: 0.75 });
+export const surface = () => new THREE.MeshLambertMaterial();
 
 /** Many small things of one shape that move. `put` places one of them; size 0 hides it. */
 export class Swarm {

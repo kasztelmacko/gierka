@@ -342,7 +342,6 @@ export const comicBackyard: ArenaLook = {
   ink: '#3d2413',
   sky: '#a8cdf6',
   bounce: '#8fbf6a',
-  sun: '#ffffff',
   floor,
   comic: { farInk: '#5b74c9' },
   build,

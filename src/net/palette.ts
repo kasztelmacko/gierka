@@ -6,7 +6,6 @@ const COLORS = {
   amaranth: { hex: '#881b34', name: 'Dark amaranth' },
   pink: { hex: '#ef476f', name: 'Bubblegum pink' },
   vanilla: { hex: '#f8e9b5', name: 'Vanilla custard' },
-  amber: { hex: '#c1d375', name: 'Pale amber' },
   moss: { hex: '#83d483', name: 'Moss green' },
   teal: { hex: '#073b4c', name: 'Dark teal' },
 };
@@ -107,7 +106,6 @@ export const MENU = {
 
 /** The main colours of the table. */
 const light = COLORS.vanilla.hex;
-const second = COLORS.amber.hex;
 const dark = COLORS.teal.hex;
 const grass = COLORS.moss.hex;
 
@@ -117,19 +115,13 @@ export const ACCENTS = COLOR_LIST.map(({ hex }) => hex).filter((hex) => hex !== 
 /** Those that a new player's teams get two of: none of black, grey and white. */
 export const VIVID = BODY_COLORS.slice(0, -3).map(({ hex }) => hex);
 
-/** What each part is painted with. The pitch is muted so that the figures stand out. */
+/** What is the same in every arena, and a usual pitch, from which the default colours differ. */
 export const LOOK = {
   light,
-  second,
   dark,
   pitch: mix(dark, grass, 0.58),
-  pitchCorner: mix(dark, grass, 0.78),
-  lines: light,
   /** The rim of a ball behind the wall, which is as light as the frame. */
   hiddenBall: COLORS.amaranth.hex,
-  bar: mix(light, dark, 0.25),
-  bumper: dark,
-  scoreUnused: mix(light, dark, 0.6),
   notHeld: mix(dark, light, 0.55),
 };
 

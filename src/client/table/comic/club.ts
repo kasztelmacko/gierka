@@ -348,7 +348,6 @@ export const comicClub: ArenaLook = {
   ink: '#3d2440',
   sky: '#7cc0b4',
   bounce: '#a9b27e',
-  sun: '#ffffff',
   floor,
   comic: { farInk: '#2f6670', night: { low: '#7cc0b4', deep: [0, 0] }, air: [2500, 5600], reach: [3300, 2700] },
   build,

@@ -552,7 +552,6 @@ export const comicCyberpunk: ArenaLook = {
   ink: '#fff2fb',
   sky: '#4a3a9c',
   bounce: '#7f88ab',
-  sun: '#ffffff',
   floor,
   comic: { farInk: '#33277c', night: { low: '#7d4fc0', deep: [-120, -820] } },
   build,

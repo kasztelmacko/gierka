@@ -32,17 +32,16 @@ import {
   team_2,
   TICK_RATE,
   toMm,
-  TURN,
 } from '../../core/index.ts';
 import { type BallLook, DEFAULT_TEAM_COLORS } from '../../net/look.ts';
 import { type Seat, WHOLE } from '../../net/seats.ts';
 import type { HeldRod, Strength } from '../input/rod-controls.ts';
 import { TITLE_FONT } from '../ui/fonts.ts';
-import { type ArenaLook, type ArenaScenery, GOAL_SECONDS } from './comic/scenery.ts';
+import { type ArenaLook, type ArenaScenery, GOAL_SECONDS, type Paint } from './comic/scenery.ts';
 import { ballGeometry, ballTexture, outlineMaterial } from './ball-look.ts';
 import { addFigure, trimOf } from './figure.ts';
 import { calm, fall, glide } from './motion.ts';
-import { type Paint, pitchTexture } from './pitch.ts';
+import { pitchTexture } from './pitch.ts';
 import { comicBackyard } from './comic/backyard.ts';
 import { comicCastle } from './comic/castle.ts';
 import { comicClub } from './comic/club.ts';
@@ -50,7 +49,7 @@ import { comicCyberpunk } from './comic/cyberpunk.ts';
 import { comicStadium } from './comic/stadium.ts';
 import { CARDS, ComicPrinter, MARKS, MOVING, PLAY, UNSHADED } from './comic/printer.ts';
 import { FILL_STEPS, labelTexture } from './row-label.ts';
-import { joinParts, roundedBox, standard } from './shapes.ts';
+import { colored, joinParts, roundedBox } from './shapes.ts';
 import { ENEMY_ROW, LOOK, mix } from '../../net/palette.ts';
 import { eyesAbovePitch, USUAL_HEIGHT } from '../settings/player-height.ts';
 import { DEFAULT_ROW_COLORS, type RowColors } from '../settings/row-colors.ts';
@@ -91,18 +90,18 @@ export interface Margins {
 interface RodView {
   readonly root: THREE.Group;
   readonly spinner: THREE.Group;
-  readonly grip: THREE.MeshStandardMaterial;
-  readonly plastic: THREE.MeshStandardMaterial;
-  readonly trim: THREE.MeshStandardMaterial;
-  readonly bar: THREE.MeshStandardMaterial;
-  readonly rubber: THREE.MeshStandardMaterial;
+  readonly grip: THREE.MeshLambertMaterial;
+  readonly plastic: THREE.MeshLambertMaterial;
+  readonly trim: THREE.MeshLambertMaterial;
+  readonly bar: THREE.MeshLambertMaterial;
+  readonly rubber: THREE.MeshLambertMaterial;
   readonly team: Team;
   readonly label: THREE.Sprite;
 }
 
 interface ScoreCube {
   readonly mesh: THREE.Mesh;
-  readonly material: THREE.MeshStandardMaterial;
+  readonly material: THREE.MeshLambertMaterial;
   readonly team: Team;
   readonly index: number;
 }
@@ -129,12 +128,7 @@ export class TableScene {
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 50, 6000);
   private readonly rods: RodView[] = [];
   private readonly ball: THREE.Mesh;
-  /** Glows a little, so that the ball stays easy to follow in the shadow of a row. */
-  private readonly ballMaterial = new THREE.MeshStandardMaterial({
-    roughness: 0.5,
-    emissive: 0xffffff,
-    emissiveIntensity: 0.25,
-  });
+  private readonly ballMaterial = colored();
   private readonly ballOutline: THREE.Mesh;
   private readonly labels = new Map<string, THREE.Texture>();
   private readonly scoreCubes: ScoreCube[] = [];
@@ -293,7 +287,6 @@ export class TableScene {
     this.showGoal(scenery, Infinity);
 
     this.bounce.groundColor.set(theme.bounce);
-    this.sun.color.set(theme.sun);
     // The shadows reach as far as there is something to cast them.
     const c = this.sun.shadow.camera;
     const [x, y] = theme.comic.reach ?? [2300, 1700];
@@ -303,7 +296,7 @@ export class TableScene {
 
     // setHeld() paints the bars.
     for (const { rubber } of this.rods) rubber.color.set(paint.bumper);
-    (this.ballOutline.material as THREE.ShaderMaterial).uniforms.color.value.set(paint.hiddenBall);
+    (this.ballOutline.material as THREE.ShaderMaterial).uniforms.color.value.set(paint.hiddenBall ?? LOOK.hiddenBall);
     this.ink = theme.ink;
     this.labels.clear();
     return view;
@@ -320,12 +313,12 @@ export class TableScene {
   }
 
   private buildArena(arena: ArenaId, theme: ArenaLook): ArenaView {
-    const paint: Paint = { ...LOOK, ...theme.paint };
+    const { paint } = theme;
     const scenery = theme.build();
     const { root } = scenery;
     const pitch = new THREE.Mesh(
       new THREE.PlaneGeometry(FIELD_HALF_X * 2, FIELD_HALF_Y * 2),
-      new THREE.MeshStandardMaterial({ map: pitchTexture(paint, theme.floor, theme.football), roughness: 0.85 }),
+      new THREE.MeshLambertMaterial({ map: pitchTexture(paint, theme.floor, theme.football) }),
     );
     pitch.rotation.x = -Math.PI / 2;
     pitch.receiveShadow = true;
@@ -338,7 +331,7 @@ export class TableScene {
   /** The sticks behind the goals that the score cubes slide on. */
   private addScoreSticks(root: THREE.Group, arena: ArenaId, paint: Paint): void {
     const { scoreX, scoreHeight } = ARENAS[arena];
-    const material = standard(paint.bar);
+    const material = colored(paint.bar);
     const postHeight = SCORE_POST_TOP - RAIL_TOP;
     const postTop = scoreHeight + SCORE_POST_TOP - SCORE_HEIGHT;
     for (const end of [1, -1]) {
@@ -360,7 +353,7 @@ export class TableScene {
     const geometry = new RoundedBoxGeometry(SCORE_CUBE, SCORE_CUBE, SCORE_CUBE, 3, SCORE_EDGE);
     for (const team of [team_1, team_2] as const) {
       for (let index = 0; index < MAX_SCORE; index++) {
-        const material = standard(LOOK.scoreUnused, 0.45);
+        const material = colored();
         const mesh = new THREE.Mesh(geometry, material);
         mesh.castShadow = mesh.receiveShadow = true;
         this.scene.add(mesh);
@@ -430,7 +423,8 @@ export class TableScene {
     const spinner = new THREE.Group();
     root.add(spinner);
 
-    const bar = standard(LOOK.bar);
+    // enter(), setTeamColors() and setHeld() paint all of these.
+    const [bar, grip, plastic, trim, rubber] = Array.from({ length: 5 }, () => colored());
     const wall = FIELD_HALF_Y + RAIL_WIDTH;
     const barEnd = wall + travel + 12;
     const barMesh = new THREE.Mesh(new THREE.CylinderGeometry(BAR_R, BAR_R, barEnd * 2, 16), bar);
@@ -438,18 +432,13 @@ export class TableScene {
     barMesh.castShadow = true;
     spinner.add(barMesh);
 
-    // setTeamColors() and setHeld() paint the grip, the figures and their trim.
-    const grip = standard(LOOK.light, 0.7);
     const gripMesh = roundedBox(28, 28, 110, 6, grip);
     gripMesh.position.z = near * (barEnd + 50);
     spinner.add(gripMesh);
 
-    const plastic = standard(LOOK.light, 0.38);
-    const trim = standard(LOOK.light, 0.5);
     for (let i = 0; i < count; i++) {
       addFigure(spinner, (i - (count - 1) / 2) * spacing, plastic, trim);
     }
-    const rubber = standard(LOOK.bumper, 0.9);
     const bumperSpan = ((count - 1) / 2) * spacing + 25;
     for (const side of [1, -1]) {
       const bumper = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 10, 16), rubber);
@@ -497,7 +486,7 @@ export class TableScene {
   setBall(look: BallLook, color: string): void {
     const material = this.ballMaterial;
     material.map?.dispose();
-    material.map = material.emissiveMap = ballTexture(look, color);
+    material.map = ballTexture(look, color);
     material.needsUpdate = true;
   }
 
@@ -621,33 +610,27 @@ export class TableScene {
     this.ball.visible = there;
   }
 
-  /** Draws the state between two ticks. alpha 0 is the earlier one, 1 the later one. */
-  render(before: ArrayLike<number>, after: ArrayLike<number>, alpha: number): void {
-    const mix = (i: number) => before[i] + (after[i] - before[i]) * alpha;
+  render(state: ArrayLike<number>): void {
     for (let rod = 0; rod < this.rods.length; rod++) {
       const b = rodBase(rod);
-      this.rods[rod].root.position.z = toMm(mix(b + R.y));
-      let turn = after[b + R.angle] - before[b + R.angle];
-      if (turn > TURN / 2) turn -= TURN;
-      if (turn < -TURN / 2) turn += TURN;
-      this.rods[rod].spinner.rotation.z = (before[b + R.angle] + turn * alpha) * RAD_PER_UNIT;
+      this.rods[rod].root.position.z = toMm(state[b + R.y]);
+      this.rods[rod].spinner.rotation.z = state[b + R.angle] * RAD_PER_UNIT;
     }
 
-    const x = toMm(mix(S.ballX));
-    const y = toMm(mix(S.ballY));
+    const x = toMm(state[S.ballX]);
+    const y = toMm(state[S.ballY]);
     // Turns the ball by its simulated spin, so sliding and backspin can be seen.
-    const time = before[S.tick] + alpha;
-    const ticks = time - this.lastTime;
-    this.lastTime = time;
+    const ticks = state[S.tick] - this.lastTime;
+    this.lastTime = state[S.tick];
     // The view swaps y and z, which mirrors the direction of a rotation.
-    const spin = new THREE.Vector3(-after[S.ballWX], -after[S.ballWZ], -after[S.ballWY]);
+    const spin = new THREE.Vector3(-state[S.ballWX], -state[S.ballWZ], -state[S.ballWY]);
     const turn = (spin.length() / POS_ONE) * ticks;
     if (turn > 0 && ticks < TICK_RATE) {
       this.ball.quaternion.premultiply(
         new THREE.Quaternion().setFromAxisAngle(spin.normalize(), turn),
       );
     }
-    this.ball.position.set(x, toMm(mix(S.ballZ)), y);
+    this.ball.position.set(x, toMm(state[S.ballZ]), y);
     // A ball that fell off the table is out of play and needs no outline.
     this.ballOutline.visible = !isOutside(ARENAS[this.arena], x, y);
     this.celebrate();
