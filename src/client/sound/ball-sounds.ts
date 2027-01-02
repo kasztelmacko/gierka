@@ -1,8 +1,9 @@
-// The sounds of a billiard ball, made from how one makes them, so there are no sound files to load.
+// The sounds of a light ball on solid wood. They are computed here, so there are no sound files to load.
 //
-// Two billiard balls that meet hardly ring. They push each other away within a third of a millisecond, and that
-// jerk is the click. Below it lies a short thud, which makes it heavy. Notes that stand out, gaps between them and
-// quick echoes all sound like an empty tube, so there are none. A harder hit is shorter, and so brighter.
+// Each hit starts like two billiard balls that meet: they push each other away within a third of a millisecond, and
+// that jerk is the click. Below it lies a short thud, which gives it weight. Notes that stand out, gaps between them
+// and quick echoes all sound like an empty tube, so there are none. High tones sound like glass, so the wood swallows
+// them. A harder hit is shorter, and so brighter.
 
 /** Radius of a billiard ball in metres, and the speed of sound in m/s. */
 const RADIUS = 0.0286;
@@ -35,14 +36,14 @@ export type Knock = (typeof KNOCKS)[number];
 
 export const RECIPES: Readonly<Record<Knock, Recipe>> = {
   /** A light ball on something solid all through: a hard start, and over at once. */
-  row: { seconds: 0.12, contact: 1.38, size: 1.64, thud: [0.77, 0.5, 2.75], press: 1.4, snap: 0.18 },
+  row: { seconds: 0.12, contact: 1.42, size: 1.54, thud: [0.94, 0.57, 3.03], press: 1.4, snap: 0.12 },
   /** A thick wooden beam: lower and duller than a figure. */
-  wall: { seconds: 0.14, contact: 1.07, size: 1.07, thud: [0.5, 0.52, 2.25], press: 1.4, snap: 0.1 },
+  wall: { seconds: 0.14, contact: 1.88, size: 1.34, thud: [0.86, 0.56, 2.23], press: 1.4, snap: 0.1 },
   /** The stone under the cloth, which takes the edge off. */
-  ground: { seconds: 0.12, contact: 1.69, size: 1.45, thud: [1.01, 0.5, 2.71], press: 1, snap: 0.1 },
+  ground: { seconds: 0.12, contact: 1.58, size: 1.41, thud: [1.09, 0.56, 2.85], press: 1, snap: 0.1 },
   /** It drops into the goal, and settles. */
   goal: {
-    seconds: 0.6, contact: 1.1, size: 1.64, thud: [0.62, 0.52, 2.05], press: 1.6, snap: 0,
+    seconds: 0.6, contact: 1.46, size: 1.27, thud: [0.6, 0.56, 1.9], press: 1.6, snap: 0,
     beats: [[0, 1], [130, 0.6], [220, 0.35], [280, 0.18]],
   },
 };
@@ -60,6 +61,11 @@ function random(seed: number): () => number {
     return (state / 2147483647) * 2 - 1;
   };
 }
+
+/**
+ * Wood swallows the tones above this, in Hz, at 1 m/s, and glass does not. A harder hit keeps a few more of them.
+ */
+const WOOD = 1500;
 
 /** Share of the way to go in each sample, to leave out what is above this tone. */
 const below = (hz: number, rate: number) => 1 - Math.exp((-2 * Math.PI * hz) / rate);
@@ -107,7 +113,7 @@ function solid([loud, swings, higher]: Recipe['thud'], next: () => number): numb
   return THUD.map((usual) => {
     const hz = usual * higher * (1 + 0.05 * next());
     // Turned around, because the click would cancel a part of it otherwise.
-    return [hz, -loud * (THUD[0] / usual) ** 0.12, (1000 * swings) / hz];
+    return [hz, -loud * (THUD[0] / usual) ** 0.4, (1000 * swings) / hz];
   });
 }
 
@@ -135,9 +141,16 @@ export function knock(recipe: Recipe, speed: number, take: number, rate: number)
       for (const [hz, loud, fade] of tones) samples[i] += loud * Math.sin((2 * Math.PI * hz * lived) / 1000) * Math.exp(-ms / fade) * through;
     }
   }
+  const soft = below(WOOD * speed ** snap, rate);
+  const wood = [0, 0];
+  for (let i = 0; i < samples.length; i++) {
+    let v = Math.tanh(samples[i] * press);
+    for (let k = 0; k < wood.length; k++) v = wood[k] += (v - wood[k]) * soft;
+    samples[i] = v;
+  }
   // It does not end with a jump.
   const end = 0.03 * rate;
-  return level(samples.map((v, i) => Math.tanh(v * press) * Math.min(1, (samples.length - 1 - i) / end)), 0.9);
+  return level(samples.map((v, i) => v * Math.min(1, (samples.length - 1 - i) / end)), 0.9);
 }
 
 /** Seconds of the roll below. Long, so that nobody hears it repeat. */
