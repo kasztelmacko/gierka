@@ -17,6 +17,8 @@ export class Announcer {
   /** Goals plus the pause of the last frame, to notice a ball that left play without a goal. */
   private lastGoals = 0;
   private wasPaused = false;
+  /** Whether the ball left play without a goal, a foul or a row that took too long. */
+  private out = false;
 
   constructor(private readonly speaker: Speaker, private readonly countdown: Countdown) {}
 
@@ -25,6 +27,7 @@ export class Announcer {
     this.lastGoals = 0;
     // The countdown at the start is not one after a goal.
     this.wasPaused = true;
+    this.out = false;
   }
 
   /** The effects are heard in the menus too. The match is that of the server, or null outside of one. */
@@ -37,15 +40,16 @@ export class Announcer {
     if (beat) this.speaker.countdown(beat);
   }
 
-  /** Tells why the ball is out of play without a goal. */
+  /** Notices why the ball is out of play without a goal, and explains the rules in a note. */
   noticeOut(match: ArrayLike<number>): void {
     const goals = match[S.score_team_1] + match[S.score_team_2];
     const paused = match[S.goalTimer] > 0;
-    if (paused && !this.wasPaused) {
+    if (!paused) this.out = false;
+    else if (!this.wasPaused) {
       const team = ballAfterFoul(match);
       if (team !== null) toast(`Full spin, no goal. Team ${team + 1} gets the ball`, false, FOUL_NOTE_MS);
       else if (isTimeUp(match)) toast(`${CONFIG.rowLimit.seconds} seconds at one row, new ball`);
-      else if (goals === this.lastGoals) toast('Out of play');
+      else this.out = goals === this.lastGoals;
     }
     this.lastGoals = goals;
     this.wasPaused = paused;
@@ -54,7 +58,7 @@ export class Announcer {
   /** Shows the big text over the table. True in the moment when it tells this team, or someone who watches, of a win. */
   showText(match: ArrayLike<number> | null, ticksLeft: number, team: Team | null): boolean {
     const { countdown } = this;
-    const why = match && (ballAfterFoul(match) !== null ? 'Foul' : isTimeUp(match) ? 'Too long' : null);
+    const why = match && (ballAfterFoul(match) !== null ? 'Foul' : isTimeUp(match) ? 'Too long' : this.out ? 'Out of play' : null);
     if (why && ticksLeft > 0 && countAt(ticksLeft) === 0) countdown.show(why);
     else if (!match || !isWon(match)) countdown.count(ticksLeft);
     else if (match[S.goalTimer] <= GOAL_PAUSE_TICKS - ROWS_STAY_TICKS) {
