@@ -1,13 +1,17 @@
 import { CONFIG } from '../../config.ts';
 import { BALL_R, FIELD_HALF_X, FIELD_HALF_Y, S, type Team, TICK_RATE, toMm } from '../../core/index.ts';
-import { type Knock, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from './ball-sounds.ts';
+import { echo, type Knock, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from './ball-sounds.ts';
 import type { Sound } from './ears.ts';
 
 const { quietest, loudest } = CONFIG.sound;
 /** How far to the side a sound at the end of the table comes from, where 1 is only one ear. */
 const WIDTH = 0.45;
-/** The roll swells and fades after the ball in about this time, in seconds, so that it never jumps. */
-const FOLLOW = 0.09;
+/** The roll swells after the ball in about this time, in seconds, and fades in the longer one, so that it never jumps. */
+const SWELL = 0.12;
+const FADE = 0.3;
+/** How loud the roll itself is, and how loud its echo. */
+const DRY = 0.7;
+const ECHO = 0.55;
 /** A ball this far above the pitch, in mm, does not roll. */
 const LIFTED = 1;
 /** From this speed on, in m/s, the roll is at its loudest. */
@@ -110,10 +114,11 @@ export class Speaker {
     const sample = Math.max(0, this.sampleEnd - now) / SAMPLE_SECONDS;
     const speed = sample > 0 ? SAMPLE_ROLL * sample : state ? rollingSpeed(state) : 0;
     const share = Math.min(1, speed / FAST_ROLL);
-    roll.gain.gain.setTargetAtTime(CONFIG.sound.roll * share ** 0.8, now, FOLLOW);
+    const loud = CONFIG.sound.roll * share ** 0.8;
+    roll.gain.gain.setTargetAtTime(loud, now, loud > roll.gain.gain.value ? SWELL : FADE);
     if (speed === 0) return;
-    roll.source.playbackRate.setTargetAtTime(0.75 + 0.75 * share, now, FOLLOW);
-    roll.pan.pan.setTargetAtTime(sample > 0 ? 0 : this.panOf(toMm(state![S.ballX])), now, FOLLOW);
+    roll.source.playbackRate.setTargetAtTime(0.75 + 0.6 * share, now, SWELL);
+    roll.pan.pan.setTargetAtTime(sample > 0 ? 0 : this.panOf(toMm(state![S.ballX])), now, SWELL);
   }
 }
 
@@ -144,7 +149,11 @@ function connect(volume: number): Output {
   const source = new AudioBufferSourceNode(context, { buffer: bufferOf(context, roll(rate)), loop: true });
   const gain = new GainNode(context, { gain: 0 });
   const pan = new StereoPannerNode(context);
-  source.connect(gain).connect(pan).connect(master);
+  source.connect(gain);
+  gain.connect(pan).connect(new GainNode(context, { gain: DRY })).connect(master);
+  const room = context.createBuffer(2, echo(rate, 0).length, rate);
+  for (const ear of [0, 1] as const) room.copyToChannel(echo(rate, ear), ear);
+  gain.connect(new ConvolverNode(context, { buffer: room })).connect(new GainNode(context, { gain: ECHO })).connect(master);
   source.start();
   return { context, master, knocks, roll: { gain, pan, source } };
 }

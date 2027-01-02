@@ -140,34 +140,59 @@ export function knock(recipe: Recipe, speed: number, take: number, rate: number)
   return level(samples.map((v, i) => Math.tanh(v * press) * Math.min(1, (samples.length - 1 - i) / end)), 0.9);
 }
 
-/** Seconds of the roll below. */
-const ROLL_SECONDS = 4;
+/** Seconds of the roll below. Long, so that nobody hears it repeat. */
+const ROLL_SECONDS = 8;
+/** The gusts in it: how often each comes back in that time, and how much it moves the tone and the loudness. */
+const GUSTS = [[2, 0.11], [5, 0.08], [9, 0.05]] as const;
 
 /**
- * The ball rolls with a soft rush, like wind: only low tones, without hiss and without grains. It can be repeated
+ * The ball rolls with a soft rush, like wind: only low tones in slow gusts, without hiss and without grains. It can be repeated
  * without a gap. Played quicker it is higher, for a quicker ball.
  */
 export function roll(rate: number): Float32Array<ArrayBuffer> {
   const length = ROLL_SECONDS * rate;
   const fade = Math.round(0.5 * rate);
   const next = random(1);
-  const [high, low, even, soft] = [below(300, rate), below(140, rate), below(12, rate), below(450, rate)];
+  const [low, even, soft] = [below(120, rate), below(14, rate), below(380, rate)];
   const raw = new Float32Array(length + fade);
   const [smooth, rest] = [[0, 0, 0, 0], [0, 0]];
   const calm = [0, 0];
   let strength = 0;
   // The first second only brings the filters to their usual strength.
   for (let i = -rate; i < raw.length; i++) {
+    let gust = 1;
+    for (const [times, much] of GUSTS) gust += much * Math.sin(2 * Math.PI * times * (i / length + times * 0.37));
+    const high = below(270 * gust, rate);
     let v = next();
     for (let k = 0; k < smooth.length; k++) v = smooth[k] += (v - smooth[k]) * high;
     for (let k = 0; k < rest.length; k++) v -= rest[k] += (v - rest[k]) * low;
     // Noise flutters. Most of that is evened out, so that it flows.
     strength += (v * v - strength) * even;
-    v /= (strength + 1e-12) ** 0.4;
+    v *= gust / (strength + 1e-12) ** 0.45;
     for (let k = 0; k < calm.length; k++) v = calm[k] += (v - calm[k]) * soft;
     if (i >= 0) raw[i] = v;
   }
   const samples = raw.slice(0, length);
   for (let i = 0; i < fade; i++) samples[i] = raw[i] * Math.sqrt(i / fade) + raw[length + i] * Math.sqrt(1 - i / fade);
+  return level(samples, 0.9);
+}
+
+/** Seconds of the echo, and the time in which it fades to a third. */
+const ECHO_SECONDS = 1.6;
+const ECHO_FADE = 0.3;
+/** It rises for this long, in seconds, so that nothing comes back as a second sound, which would be like in a tube. */
+const ECHO_RISE = 0.05;
+
+/** The echo of a large, soft room, for one ear. Each ear has its own, which makes it wide. */
+export function echo(rate: number, ear: 0 | 1): Float32Array<ArrayBuffer> {
+  const samples = new Float32Array(Math.ceil(ECHO_SECONDS * rate));
+  const next = random(2 + ear);
+  const soft = below(700, rate);
+  let v = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const s = i / rate;
+    v += (next() - v) * soft;
+    samples[i] = v * (1 - Math.exp(-s / ECHO_RISE)) * Math.exp(-s / ECHO_FADE) * (1 - s / ECHO_SECONDS);
+  }
   return level(samples, 0.9);
 }
