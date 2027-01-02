@@ -1,21 +1,19 @@
 import { CONFIG } from '../../config.ts';
-import { hits, S, type SimState, TICK_RATE, toMm } from '../../core/index.ts';
+import { lastHits, S, type SimState, TICK_RATE, toMm } from '../../core/index.ts';
+import type { Surface } from './ball-waves.ts';
 
-// Finds the sounds in the steps of the physics. A browser plays ahead of the server and goes over the same
-// steps again whenever the server corrects it, so each sound must be told from one that was already heard.
+// Finds the hits of the ball in the steps of the physics. A browser plays ahead of the server and goes over the same
+// steps again whenever the server corrects it, so each hit must be told from one that was already heard.
 
-/** The ball hits a figure or a bar, a wall, or the pitch. */
-export type Noise = 'row' | 'wall' | 'ground';
-
-export interface Sound {
-  readonly noise: Noise;
+export interface BallHit {
+  readonly surface: Surface;
   /** In m/s. */
   readonly speed: number;
   /** Where on the table, in mm from the middle. */
   readonly x: number;
 }
 
-/** The same sound this close to one that was heard is that one, which a correction has moved a little. */
+/** The same hit this close to one that was heard is that one, which a correction has moved a little. */
 const SAME_TICKS = 0.05 * TICK_RATE;
 /** Unless it is this many times as hard. */
 const HARDER = 1.6;
@@ -46,8 +44,8 @@ const velocity = (state: SimState) =>
 
 const metres = (perTick: number) => (perTick * TICK_RATE) / 1000;
 
-export class Ears {
-  private heard: { noise: Noise; tick: number; speed: number }[] = [];
+export class HitFinder {
+  private heard: { surface: Surface; tick: number; speed: number }[] = [];
   private newest = -Infinity;
   private tick = 0;
   private reached = 0;
@@ -56,7 +54,7 @@ export class Ears {
   /** The latest steps that belonged to a kick, each at its number in the ring. */
   private readonly kicked = new Float64Array(TICK_RATE).fill(-1);
 
-  constructor(private readonly play: (sound: Sound) => void) {}
+  constructor(private readonly found: (hit: BallHit) => void) {}
 
   /** To be called before each step of the match, also of one that is played again. */
   before(state: SimState): void {
@@ -84,11 +82,11 @@ export class Ears {
     this.followKick(state, tick, x);
     // A foot that holds the ball down presses it against the pitch or a wall, which is no hit as long as the ball stays.
     const change = Math.hypot(...velocity(state).map((v, i) => v - this.ball[i]));
-    for (const noise of ['wall', 'ground'] as const) this.hear(noise, tick, Math.min(metres(hits[noise]), change), x);
+    for (const surface of ['wall', 'ground'] as const) this.hear(surface, tick, Math.min(metres(lastHits[surface]), change), x);
   }
 
   private followKick(state: SimState, tick: number, x: number): void {
-    const pushed = metres(hits.row) >= KICK_STEP;
+    const pushed = metres(lastHits.row) >= KICK_STEP;
     if (pushed) {
       // After a correction this may be the middle of a kick that was heard.
       if (!this.kick) this.kick = { start: tick, x, from: this.ball, last: tick, heard: this.wasKicked(tick) };
@@ -111,14 +109,14 @@ export class Ears {
     return false;
   }
 
-  private hear(noise: Noise, tick: number, speed: number, x: number): void {
+  private hear(surface: Surface, tick: number, speed: number, x: number): void {
     if (speed < CONFIG.sound.quietest) return;
     const known = this.heard.some(
-      (other) => other.noise === noise && Math.abs(other.tick - tick) < SAME_TICKS && speed < other.speed * HARDER,
+      (other) => other.surface === surface && Math.abs(other.tick - tick) < SAME_TICKS && speed < other.speed * HARDER,
     );
     if (known) return;
     this.heard = this.heard.filter((other) => other.tick > this.newest - LATE_TICKS - SAME_TICKS);
-    this.heard.push({ noise, tick, speed });
-    this.play({ noise, speed, x });
+    this.heard.push({ surface, tick, speed });
+    this.found({ surface, speed, x });
   }
 }

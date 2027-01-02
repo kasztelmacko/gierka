@@ -1,4 +1,4 @@
-import { createState, FIELD_HALF_X, GOAL_PAUSE_TICKS, ROWS_STAY_TICKS, S, START_LAYOUT } from '../core/index.ts';
+import { createState, GOAL_PAUSE_TICKS, ROWS_STAY_TICKS, S, START_LAYOUT } from '../core/index.ts';
 import { colorOfBall, readLook, type TableLook } from '../net/look.ts';
 import { type Seat, WHOLE } from '../net/seats.ts';
 import { freePlace, isSolo, type RoomState } from '../net/state.ts';
@@ -19,8 +19,8 @@ import { TableScene } from './table/scene.ts';
 import { MENU } from '../net/palette.ts';
 import { loadSettings, saveSettings } from './settings/settings.ts';
 import { Stats } from './hud/stats.ts';
-import { Ears } from './sound/ears.ts';
-import { Count } from './sound/match-sounds.ts';
+import { HitFinder } from './sound/hit-finder.ts';
+import { CountdownCue, GoalCue } from './sound/match-cues.ts';
 import { Speaker } from './sound/speaker.ts';
 import { verdict } from './field/verdict.ts';
 
@@ -43,7 +43,7 @@ const table = createState(START_LAYOUT);
 // The ball lies on its spot.
 table[S.ballX] = table[S.ballY] = 0;
 /** The room, and its match if one is on. */
-const online: Online = new Online(queue, settings, controls, new Ears(speaker.play), {
+const online: Online = new Online(queue, settings, controls, new HitFinder(speaker.hit), {
   room: followRoom,
   tossed: (by) => toast(`${by} threw the ball in`),
   lost() {
@@ -257,23 +257,17 @@ window.addEventListener('blur', () => {
 /** The note about a foul stays until the ball is back. */
 const FOUL_NOTE_MS = 3000;
 
-/** The goals of both teams in the last frame, to notice a new one. Empty outside of a match. */
-let lastScore: number[] = [];
+const goalCue = new GoalCue();
+const countdownCue = new CountdownCue();
 
-/** The server decides about a goal, so that none is heard that did not count. */
-function soundGoal(settled: ArrayLike<number>): void {
-  const score = inMatch ? [settled[S.score_team_1], settled[S.score_team_2]] : [];
-  const scorer = score.findIndex((goals, team) => goals > lastScore[team]);
-  if (scorer !== -1) speaker.goal(scorer === 0 ? FIELD_HALF_X : -FIELD_HALF_X);
-  lastScore = score;
-}
-
-const count = new Count();
-
-/** The countdown to the next ball is heard in the menus too. After the last goal there is none. */
-function soundCount(ticksLeft: number): void {
-  const beat = count.follow(inMatch && !isWon(online.settled) ? countAt(ticksLeft) : null);
-  if (beat) speaker.count(beat);
+/** The effects are heard in the menus too. */
+function playEffects(settled: ArrayLike<number>, ticksLeft: number): void {
+  // The server decides about a goal, so that none is heard that did not count.
+  const scorer = goalCue.follow(inMatch ? [settled[S.score_team_1], settled[S.score_team_2]] : null);
+  if (scorer !== null) speaker.goal(scorer);
+  // After the last goal there is no countdown.
+  const beat = countdownCue.follow(inMatch && !isWon(settled) ? countAt(ticksLeft) : null);
+  if (beat) speaker.countdown(beat);
 }
 
 /** Goals plus the pause of the last frame, to notice a ball that left play without a goal. */
@@ -434,8 +428,8 @@ function frame(): void {
   const shown = inMatch && !(field && ended) ? online.state : table;
   scene.setHeld(watching() ? [] : controls.held(), shown, controls.strength);
   if (inMatch) announceOut(online.settled);
-  soundGoal(online.settled);
-  speaker.frame(inMatch && !room!.waiting && !ended ? online.state : null);
+  playEffects(online.settled, shown[S.goalTimer]);
+  speaker.followBall(inMatch && !room!.waiting && !ended ? online.state : null);
   const score = inMatch ? online.settled : table;
   scene.setScore(score[S.score_team_1], score[S.score_team_2]);
   scene.setField(field ? (inMatch ? ending : lobby).margins : null, inMatch);
@@ -446,7 +440,6 @@ function frame(): void {
   if (room && stats.shown) stats.render(room, online.id!, online.settled);
   if (ended) ending.update(room!, online.id!);
   announce(shown[S.goalTimer]);
-  soundCount(shown[S.goalTimer]);
   if (!playing || gpuNotice.open) for (const part of blocks) part.render();
   requestAnimationFrame(frame);
 }

@@ -1,17 +1,17 @@
-import { below, ending, level, random } from './samples.ts';
+import { fadeOut, lowpass, normalize, seededNoise } from './waveform.ts';
 
-// The sounds of the match around the ball: the countdown and the explosion after a goal. They are the same in every arena.
+// The sounds of the effects: the countdown and the explosion after a goal. They are the same in every arena.
 
 /** The note of 3, 2 and 1 in Hz, and the one an octave higher when the ball drops, each with the seconds it lasts. */
-export const COUNT = { number: [392, 0.35], start: [784, 0.8] } as const;
-export type Beat = keyof typeof COUNT;
+export const COUNTDOWN_NOTES = { number: [392, 0.35], start: [784, 0.8] } as const;
+export type CountdownBeat = keyof typeof COUNTDOWN_NOTES;
 
 /** What a wooden bar sounds with: how many times as high, how loud, and how much quicker it is gone. */
 const BAR = [[1, 1, 1], [2, 0.3, 2], [3.93, 0.14, 8]] as const;
 
 /** A struck wooden bar. It has a clear note, unlike the ball, so that nobody takes one for the other. */
-export function beat(of: Beat, rate: number): Float32Array<ArrayBuffer> {
-  const [hz, seconds] = COUNT[of];
+export function countdownWave(of: CountdownBeat, rate: number): Float32Array<ArrayBuffer> {
+  const [hz, seconds] = COUNTDOWN_NOTES[of];
   const samples = new Float32Array(Math.ceil(seconds * rate));
   for (let i = 0; i < samples.length; i++) {
     const s = i / rate;
@@ -22,24 +22,24 @@ export function beat(of: Beat, rate: number): Float32Array<ArrayBuffer> {
     }
     samples[i] *= Math.min(1, s / 0.0015);
   }
-  return ending(level(samples, 0.9), 0.05, rate);
+  return fadeOut(normalize(samples, 0.9), 0.05, rate);
 }
 
 const BLAST_SECONDS = 2;
 
 /** A comic explosion: a hard bang, a boom that falls, and a rumble that gets darker until it is gone. */
-export function explosion(rate: number): Float32Array<ArrayBuffer> {
+export function explosionWave(rate: number): Float32Array<ArrayBuffer> {
   const samples = new Float32Array(BLAST_SECONDS * rate);
-  const next = random(5);
-  const uneven = below(9, rate);
-  const soft = below(3000, rate);
+  const next = seededNoise(5);
+  const uneven = lowpass(9, rate);
+  const soft = lowpass(3000, rate);
   const cloud = [0, 0];
   let [crumble, turns, last] = [0, 0, 0];
   for (let i = 0; i < samples.length; i++) {
     const s = i / rate;
     const noise = next();
     // First all tones of the blast, soon only the low ones.
-    const dark = below(260 + 2600 * Math.exp(-s / 0.07) + 500 * Math.exp(-s / 0.35), rate);
+    const dark = lowpass(260 + 2600 * Math.exp(-s / 0.07) + 500 * Math.exp(-s / 0.35), rate);
     let blast = noise;
     for (let k = 0; k < cloud.length; k++) blast = cloud[k] += (blast - cloud[k]) * dark;
     // Noise loses strength with its high tones.
@@ -52,20 +52,5 @@ export function explosion(rate: number): Float32Array<ArrayBuffer> {
     last += (Math.tanh(2.4 * (rumble + boom)) * Math.min(1, s / 0.002) - last) * soft;
     samples[i] = last;
   }
-  return ending(level(samples, 0.9), 0.4, rate);
-}
-
-/** Tells when the countdown goes on, from the ticks that are left and the number that stands for them. */
-export class Count {
-  private last = 0;
-
-  /** To be called for each frame with the number that is shown, 0 for none, or null outside of a match. */
-  follow(number: number | null): Beat | null {
-    const { last } = this;
-    // A correction by the server can show a number again for a moment, which is not heard twice.
-    if (number !== null && number > last && last > 0) return null;
-    this.last = number ?? 0;
-    if (number === null || number === last) return null;
-    return number > 0 ? 'number' : last === 1 ? 'start' : null;
-  }
+  return fadeOut(normalize(samples, 0.9), 0.4, rate);
 }

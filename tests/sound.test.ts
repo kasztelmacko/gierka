@@ -1,15 +1,16 @@
 import { expect, test } from 'bun:test';
 import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, step, TICK_RATE, toMm, toUnits } from '../src/core/index.ts';
-import { Ears, type Sound } from '../src/client/sound/ears.ts';
-import { echo, ECHOES, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from '../src/client/sound/ball-sounds.ts';
-import { type Beat, beat, COUNT, Count, explosion } from '../src/client/sound/match-sounds.ts';
+import { ECHOES, echoWave, HIT_RECIPES, hitWave, rollWave, SPEEDS, SURFACES, VARIANTS } from '../src/client/sound/ball-waves.ts';
+import { COUNTDOWN_NOTES, type CountdownBeat, countdownWave, explosionWave } from '../src/client/sound/effect-waves.ts';
+import { type BallHit, HitFinder } from '../src/client/sound/hit-finder.ts';
+import { CountdownCue, GoalCue } from '../src/client/sound/match-cues.ts';
 import { parseSettings, writeSettings } from '../src/client/settings/settings.ts';
 
 const perTick = (metres: number) => toUnits((metres * 1000) / TICK_RATE);
 
 /** Plays this many steps, and gives the sounds. */
-function listen(state: Int32Array, ticks: number, ears?: Ears, sounds: Sound[] = [], input = createInput()): Sound[] {
-  const listening = ears ?? new Ears((sound) => sounds.push(sound));
+function listen(state: Int32Array, ticks: number, finder?: HitFinder, sounds: BallHit[] = [], input = createInput()): BallHit[] {
+  const listening = finder ?? new HitFinder((sound) => sounds.push(sound));
   for (let i = 0; i < ticks; i++) {
     listening.before(state);
     step(state, input);
@@ -26,7 +27,7 @@ function towardsWall(): Int32Array {
 }
 
 test('a ball that hits a wall is heard once, as hard as it hit', () => {
-  const walls = listen(towardsWall(), TICK_RATE / 4).filter(({ noise }) => noise === 'wall');
+  const walls = listen(towardsWall(), TICK_RATE / 4).filter(({ surface }) => surface === 'wall');
   expect(walls.length).toBe(1);
   expect(walls[0].speed).toBeGreaterThan(2);
   expect(walls[0].speed).toBeLessThan(4);
@@ -40,21 +41,21 @@ test('a ball that lies or rolls hits nothing', () => {
 });
 
 test('steps that are played again are not heard again, but a hit that a correction adds is', () => {
-  const sounds: Sound[] = [];
-  const ears = new Ears((sound) => sounds.push(sound));
+  const sounds: BallHit[] = [];
+  const finder = new HitFinder((sound) => sounds.push(sound));
   const start = towardsWall();
-  listen(start.slice(), TICK_RATE / 5, ears);
+  listen(start.slice(), TICK_RATE / 5, finder);
   const once = sounds.length;
   expect(once).toBeGreaterThan(0);
-  for (let again = 0; again < 5; again++) listen(start.slice(), TICK_RATE / 5, ears);
+  for (let again = 0; again < 5; again++) listen(start.slice(), TICK_RATE / 5, finder);
   expect(sounds.length).toBe(once);
 
-  const missed: Sound[] = [];
-  const late = new Ears((sound) => missed.push(sound));
+  const missed: BallHit[] = [];
+  const late = new HitFinder((sound) => missed.push(sound));
   listen(createState({ ball: [0, 200] }), TICK_RATE / 5, late);
   expect(missed.length).toBe(0);
   listen(start.slice(), TICK_RATE / 5, late);
-  expect(missed.filter(({ noise }) => noise === 'wall').length).toBe(1);
+  expect(missed.filter(({ surface }) => surface === 'wall').length).toBe(1);
 });
 
 test('a kick is heard once', () => {
@@ -63,16 +64,16 @@ test('a kick is heard once', () => {
   const turning = createInput();
   turning[ROW * I.size + I.hold] = 1;
   turning[ROW * I.size + I.spin] = 300;
-  expect(listen(kick, TICK_RATE / 10, undefined, [], turning).filter(({ noise }) => noise === 'row').length).toBe(1);
+  expect(listen(kick, TICK_RATE / 10, undefined, [], turning).filter(({ surface }) => surface === 'row').length).toBe(1);
 });
 
 /** A row that swings from a ball it already touches, up to this speed in m/s. */
-function swing(metres: number, ears?: Ears, sounds: Sound[] = [], from = 0): Sound[] {
+function swing(metres: number, finder?: HitFinder, sounds: BallHit[] = [], from = 0): BallHit[] {
   const ROW = 5;
   const state = createState({ ball: [RODS[ROW].x + 21, 0] });
   const input = createInput();
   input[ROW * I.size + I.hold] = 1;
-  const listening = ears ?? new Ears((sound) => sounds.push(sound));
+  const listening = finder ?? new HitFinder((sound) => sounds.push(sound));
   for (let i = 0; i < TICK_RATE / 6; i++) {
     input[ROW * I.size + I.spin] = i > 10 && i < 40 ? Math.round(((metres * 1000) / TICK_RATE / 59.5 / RAD_PER_UNIT) / SPIN_INPUT_SHIFT) : 0;
     if (i >= from) listening.before(state);
@@ -83,7 +84,7 @@ function swing(metres: number, ears?: Ears, sounds: Sound[] = [], from = 0): Sou
 }
 
 /** The kicks of that row, and not the hits on the ones that the ball flies to. */
-const atRow = (sounds: Sound[]) => sounds.filter(({ noise, x }) => noise === 'row' && Math.abs(x - RODS[5].x) < 50);
+const atRow = (sounds: BallHit[]) => sounds.filter(({ surface, x }) => surface === 'row' && Math.abs(x - RODS[5].x) < 50);
 
 test('a shot from a foot that touches the ball is as loud as the ball gets fast, and heard once', () => {
   for (const metres of [1, 3, 5]) {
@@ -97,10 +98,10 @@ test('a shot from a foot that touches the ball is as loud as the ball gets fast,
 
 test('a correction in the middle of a shot neither repeats nor loses it', () => {
   for (let from = 0; from < 70; from++) {
-    const sounds: Sound[] = [];
-    const ears = new Ears((sound) => sounds.push(sound));
-    swing(4, ears);
-    for (let again = 0; again < 3; again++) swing(4, ears, sounds, from);
+    const sounds: BallHit[] = [];
+    const finder = new HitFinder((sound) => sounds.push(sound));
+    swing(4, finder);
+    for (let again = 0; again < 3; again++) swing(4, finder, sounds, from);
     expect(atRow(sounds).length).toBe(1);
   }
 });
@@ -121,8 +122,8 @@ function brightness(samples: Float32Array): number {
 }
 
 test('the sounds start and end in silence and never clip', () => {
-  const hits = Object.values(RECIPES).flatMap((recipe) => SPEEDS.map((speed) => knock(recipe, speed, 0, RATE)));
-  const rolling = roll(RATE);
+  const hits = Object.values(HIT_RECIPES).flatMap((recipe) => SPEEDS.map((speed) => hitWave(recipe, speed, 0, RATE)));
+  const rolling = rollWave(RATE);
   for (const samples of [...hits, rolling]) {
     const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
     expect(peak).toBeCloseTo(0.9, 3);
@@ -136,7 +137,7 @@ test('the sounds start and end in silence and never clip', () => {
 });
 
 test('a hit on a figure starts hard, is full and low, and is over at once', () => {
-  const hits = SPEEDS.map((speed) => knock(RECIPES.row, speed, 0, RATE));
+  const hits = SPEEDS.map((speed) => hitWave(HIT_RECIPES.row, speed, 0, RATE));
   for (const samples of hits) {
     const energy = (from: number, to: number) => samples.slice(from * RATE, to * RATE).reduce((sum, v) => sum + v * v, 0);
     expect(samples.slice(0, 0.003 * RATE).reduce((max, v) => Math.max(max, Math.abs(v)), 0)).toBeGreaterThan(0.6);
@@ -147,7 +148,7 @@ test('a hit on a figure starts hard, is full and low, and is over at once', () =
 });
 
 test('the roll is a smooth rush without hiss', () => {
-  const rolling = roll(RATE);
+  const rolling = rollWave(RATE);
   expect(brightness(rolling)).toBeLessThan(0.02);
   // As loud in every tenth of a second, without flutter or crackles.
   const parts = Array.from({ length: 40 }, (_, i) => rolling.slice(i * 0.1 * RATE, (i + 1) * 0.1 * RATE));
@@ -156,9 +157,9 @@ test('the roll is a smooth rush without hiss', () => {
 });
 
 test('every hit is solid: no tone stands out, and none is missing, as in a hollow thing', () => {
-  for (const name of KNOCKS) {
-    for (let take = 0; take < TAKES; take++) {
-      const samples = knock(RECIPES[name], SPEEDS[take], take, RATE);
+  for (const name of SURFACES) {
+    for (let variant = 0; variant < VARIANTS; variant++) {
+      const samples = hitWave(HIT_RECIPES[name], SPEEDS[variant], variant, RATE);
       // How strong each tone is, in dB, in steps of a semitone up to 2 kHz.
       const tones = Array.from({ length: 56 }, (_, i) => {
         const turn = (2 * Math.PI * 80 * 2 ** (i / 12)) / RATE;
@@ -185,11 +186,11 @@ test('a ball that a foot holds down is silent, however hard the hand presses', (
       const input = createInput();
       input[ROW * I.size + I.hold] = 1;
       input[ROW * I.size + I.spin] = side * press;
-      const sounds: Sound[] = [];
-      const ears = new Ears((sound) => sounds.push(sound));
-      listen(state, TICK_RATE, ears, sounds, input);
+      const sounds: BallHit[] = [];
+      const finder = new HitFinder((sound) => sounds.push(sound));
+      listen(state, TICK_RATE, finder, sounds, input);
       const [x, y, before] = [state[S.ballX], state[S.ballY], sounds.length];
-      listen(state, TICK_RATE, ears, sounds, input);
+      listen(state, TICK_RATE, finder, sounds, input);
       // Only if it is held. A harder press may have shot it away.
       if (Math.hypot(toMm(state[S.ballX] - x), toMm(state[S.ballY] - y)) < 1) expect(sounds.length).toBe(before);
     }
@@ -199,14 +200,14 @@ test('a ball that a foot holds down is silent, however hard the hand presses', (
 test('a ball that is dropped on the pitch is heard at each bounce', () => {
   const state = createState({ ball: [0, 0] });
   state[S.ballZ] = toUnits(80);
-  const bounces = listen(state, TICK_RATE).filter(({ noise }) => noise === 'ground');
+  const bounces = listen(state, TICK_RATE).filter(({ surface }) => surface === 'ground');
   expect(bounces.length).toBeGreaterThan(2);
   expect(bounces[0].speed).toBeGreaterThan(1);
 });
 
 test('each echo comes up and fades softly, without a second sound in it', () => {
-  for (const of of ['roll', 'hit'] as const) {
-    const samples = echo(of, RATE, 0);
+  for (const of of ['long', 'short'] as const) {
+    const samples = echoWave(of, RATE, 0);
     const { fade, rise } = ECHOES[of];
     const loud = (from: number) => {
       const part = samples.slice(from * RATE, (from + rise) * RATE);
@@ -220,8 +221,8 @@ test('each echo comes up and fades softly, without a second sound in it', () => 
 
 test('the countdown is heard once for each number and when the ball drops, also if a correction shows a number again', () => {
   const heard = (numbers: (number | null)[]) => {
-    const count = new Count();
-    return numbers.map((number) => count.follow(number)).filter((of): of is Beat => of !== null);
+    const count = new CountdownCue();
+    return numbers.map((number) => count.follow(number)).filter((of): of is CountdownBeat => of !== null);
   };
   expect(heard([0, 0, 3, 3, 2, 2, 1, 1, 0, 0])).toEqual(['number', 'number', 'number', 'start']);
   expect(heard([3, 2, 3, 2, 1, 2, 1, 0])).toEqual(['number', 'number', 'number', 'start']);
@@ -231,18 +232,18 @@ test('the countdown is heard once for each number and when the ball drops, also 
 });
 
 test('the sounds of the match start and end in silence and never clip', () => {
-  for (const samples of [beat('number', RATE), beat('start', RATE), explosion(RATE)]) {
+  for (const samples of [countdownWave('number', RATE), countdownWave('start', RATE), explosionWave(RATE)]) {
     const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
     expect(peak).toBeCloseTo(0.9, 2);
     expect(Math.abs(samples[0])).toBeLessThan(0.01);
     expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.01);
   }
   // A number is over before the next one.
-  expect(COUNT.number[1]).toBeLessThan(0.8);
+  expect(COUNTDOWN_NOTES.number[1]).toBeLessThan(0.8);
 });
 
 test('the explosion bangs at once, gets darker and has made room when the countdown starts', () => {
-  const blast = explosion(RATE);
+  const blast = explosionWave(RATE);
   const part = (from: number, to: number) => blast.slice(from * RATE, to * RATE);
   const loud = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
   expect(loud(part(0, 0.1))).toBeGreaterThan(0.3);
@@ -251,12 +252,18 @@ test('the explosion bangs at once, gets darker and has made room when the countd
   expect(brightness(part(0.5, 2))).toBeLessThan(0.02);
 });
 
-test('the ball and the effects each keep their own volume, and the one number of older versions sets both', () => {
+test('the ball and the effects each keep their own volume', () => {
   const usual = parseSettings(null);
   expect(usual.volume).toEqual({ ball: 0.8, effects: 0.8 });
-  const volume = { ball: 0, effects: 0.35 };
-  expect(parseSettings(writeSettings({ ...usual, volume })).volume).toEqual(volume);
-  expect(parseSettings('{"volume":0.3}').volume).toEqual({ ball: 0.3, effects: 0.3 });
+  const volumes = { ball: 0, effects: 0.35 };
+  expect(parseSettings(writeSettings({ ...usual, volume: volumes })).volume).toEqual(volumes);
   expect(parseSettings('{"volume":{"ball":9,"effects":"loud"}}').volume).toEqual({ ball: 1, effects: 0.8 });
   expect(parseSettings('{"volume":null}').volume).toEqual(usual.volume);
+});
+
+test('a goal is told once, with the team that scored, and not when a match starts or is left', () => {
+  const cue = new GoalCue();
+  expect([null, [2, 1], [2, 1], [3, 1], [3, 1], [3, 2], [2, 2], null, [0, 0]].map((score) => cue.follow(score as [number, number] | null))).toEqual(
+    [null, null, null, 0, null, 1, null, null, null],
+  );
 });

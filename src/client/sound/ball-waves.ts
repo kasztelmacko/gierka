@@ -1,4 +1,4 @@
-import { below, ending, level, random } from './samples.ts';
+import { fadeOut, lowpass, normalize, seededNoise } from './waveform.ts';
 
 // The sounds of a light ball on solid wood. They are computed here, so there are no sound files to load.
 //
@@ -13,7 +13,7 @@ const SOUND = 343;
 /** How long two balls touch when they meet at 1 m/s, in ms. */
 const CONTACT = 0.3;
 
-interface Recipe {
+interface HitRecipe {
   readonly seconds: number;
   /** How many times as long as two balls the ball touches it. Longer is duller. */
   readonly contact: number;
@@ -31,10 +31,10 @@ interface Recipe {
 }
 
 /** What the ball hits: a figure or a bar, a wall, or the pitch. */
-export const KNOCKS = ['row', 'wall', 'ground'] as const;
-export type Knock = (typeof KNOCKS)[number];
+export const SURFACES = ['row', 'wall', 'ground'] as const;
+export type Surface = (typeof SURFACES)[number];
 
-export const RECIPES: Readonly<Record<Knock, Recipe>> = {
+export const HIT_RECIPES: Readonly<Record<Surface, HitRecipe>> = {
   /** A light ball on something solid all through: a hard start, and over at once. */
   row: { seconds: 0.12, contact: 1.42, size: 1.54, thud: [0.94, 0.57, 3.03], press: 1.4, snap: 0.12 },
   /** A thick wooden beam: lower and duller than a figure. */
@@ -45,8 +45,8 @@ export const RECIPES: Readonly<Record<Knock, Recipe>> = {
 
 /** The speeds in m/s that hits are made for. One in between takes the nearest. */
 export const SPEEDS = [0.3, 1, 3, 8] as const;
-/** Each of them is made this many times, a bit different, because no two hits are the same. */
-export const TAKES = 4;
+/** Each of them is made in this many variants, because no two hits are the same. */
+export const VARIANTS = 4;
 
 /**
  * Wood swallows the tones above this, in Hz, at 1 m/s, and glass does not. A harder hit keeps a few more of them.
@@ -79,18 +79,18 @@ function click(contactMs: number, radius: number, apart: number, rate: number): 
     samples[Math.floor(i / fine)] += one[i];
     samples[Math.floor((i + late) / fine)] -= one[i];
   }
-  return level(samples, 1);
+  return normalize(samples, 1);
 }
 
 /** The tones of a thud, in Hz. */
-const THUD = [110, 180, 300, 490, 800, 1300] as const;
+const THUD_TONES = [110, 180, 300, 490, 800, 1300] as const;
 
 /** Each tone is gone before the ear can find a note in it, and together they leave no gap, which would sound hollow. */
-function solid([loud, swings, higher]: Recipe['thud'], next: () => number): number[][] {
-  return THUD.map((usual) => {
+function thudTones([loud, swings, higher]: HitRecipe['thud'], next: () => number): number[][] {
+  return THUD_TONES.map((usual) => {
     const hz = usual * higher * (1 + 0.05 * next());
     // Turned around, because the click would cancel a part of it otherwise.
-    return [hz, -loud * (THUD[0] / usual) ** 0.4, (1000 * swings) / hz];
+    return [hz, -loud * (THUD_TONES[0] / usual) ** 0.4, (1000 * swings) / hz];
   });
 }
 
@@ -99,14 +99,14 @@ const POP = 1.5;
 const POP_MS = 3;
 
 /** The sound of one hit at this speed in m/s. */
-export function knock(recipe: Recipe, speed: number, take: number, rate: number): Float32Array<ArrayBuffer> {
+export function hitWave(recipe: HitRecipe, speed: number, variant: number, rate: number): Float32Array<ArrayBuffer> {
   const { seconds, contact, size, thud, press, snap } = recipe;
   const samples = new Float32Array(Math.ceil(seconds * rate));
-  const next = random(take + 1);
+  const next = seededNoise(variant + 1);
   const contactMs = CONTACT * contact * speed ** -0.2 * (1 + 0.08 * next());
   const jerk = click(contactMs, RADIUS * size, 0.75 + 0.25 * next(), rate);
   for (let i = 0; i < jerk.length; i++) samples[i] += jerk[i] * speed ** snap;
-  const tones = solid(thud, next);
+  const tones = thudTones(thud, next);
   for (let i = 0; i < samples.length; i++) {
     const ms = (i / rate) * 1000;
     // The time as a tone that falls has lived it.
@@ -115,14 +115,14 @@ export function knock(recipe: Recipe, speed: number, take: number, rate: number)
     const through = Math.min(1, ms / contactMs);
     for (const [hz, loud, fade] of tones) samples[i] += loud * Math.sin((2 * Math.PI * hz * lived) / 1000) * Math.exp(-ms / fade) * through;
   }
-  const soft = below(WOOD * speed ** snap, rate);
+  const soft = lowpass(WOOD * speed ** snap, rate);
   const wood = [0, 0];
   for (let i = 0; i < samples.length; i++) {
     let v = Math.tanh(samples[i] * press);
     for (let k = 0; k < wood.length; k++) v = wood[k] += (v - wood[k]) * soft;
     samples[i] = v;
   }
-  return level(ending(samples, 0.03, rate), 0.9);
+  return normalize(fadeOut(samples, 0.03, rate), 0.9);
 }
 
 /** Seconds of the roll below. Long, so that nobody hears it repeat. */
@@ -134,11 +134,11 @@ const GUSTS = [[2, 0.11], [5, 0.08], [9, 0.05]] as const;
  * The ball rolls with a soft rush, like wind: only low tones in slow gusts, without hiss and without grains. It can be repeated
  * without a gap. Played quicker it is higher, for a quicker ball.
  */
-export function roll(rate: number): Float32Array<ArrayBuffer> {
+export function rollWave(rate: number): Float32Array<ArrayBuffer> {
   const length = ROLL_SECONDS * rate;
   const fade = Math.round(0.5 * rate);
-  const next = random(1);
-  const [low, even, soft] = [below(120, rate), below(14, rate), below(380, rate)];
+  const next = seededNoise(1);
+  const [low, even, soft] = [lowpass(120, rate), lowpass(14, rate), lowpass(380, rate)];
   const raw = new Float32Array(length + fade);
   const [smooth, rest] = [[0, 0, 0, 0], [0, 0]];
   const calm = [0, 0];
@@ -147,7 +147,7 @@ export function roll(rate: number): Float32Array<ArrayBuffer> {
   for (let i = -rate; i < raw.length; i++) {
     let gust = 1;
     for (const [times, much] of GUSTS) gust += much * Math.sin(2 * Math.PI * times * (i / length + times * 0.37));
-    const high = below(270 * gust, rate);
+    const high = lowpass(270 * gust, rate);
     let v = next();
     for (let k = 0; k < smooth.length; k++) v = smooth[k] += (v - smooth[k]) * high;
     for (let k = 0; k < rest.length; k++) v -= rest[k] += (v - rest[k]) * low;
@@ -159,29 +159,29 @@ export function roll(rate: number): Float32Array<ArrayBuffer> {
   }
   const samples = raw.slice(0, length);
   for (let i = 0; i < fade; i++) samples[i] = raw[i] * Math.sqrt(i / fade) + raw[length + i] * Math.sqrt(1 - i / fade);
-  return level(samples, 0.9);
+  return normalize(samples, 0.9);
 }
 
 /**
- * The echo of the roll, and the shorter one of the hits, which come quickly one after another: the time in seconds in
- * which it fades to a third, and the time in which it rises, so that nothing comes back as a second sound, which would
- * be like in a tube.
+ * The long echo is for the roll and the explosion, and the short one for hits, which come quickly one after another.
+ * Each has the time in seconds in which it fades to a third, and the time in which it rises, so that nothing comes back
+ * as a second sound, which would be like in a tube.
  */
-export const ECHOES = { roll: { fade: 0.3, rise: 0.05 }, hit: { fade: 0.12, rise: 0.02 } } as const;
+export const ECHOES = { long: { fade: 0.3, rise: 0.05 }, short: { fade: 0.12, rise: 0.02 } } as const;
 export type Echo = keyof typeof ECHOES;
 
 /** The echo of a large, soft room, for one ear. Each ear has its own, which makes it wide. */
-export function echo(of: Echo, rate: number, ear: 0 | 1): Float32Array<ArrayBuffer> {
+export function echoWave(of: Echo, rate: number, ear: 0 | 1): Float32Array<ArrayBuffer> {
   const { fade, rise } = ECHOES[of];
   const seconds = 5.3 * fade;
   const samples = new Float32Array(Math.ceil(seconds * rate));
-  const next = random(2 + ear);
-  const soft = below(700, rate);
+  const next = seededNoise(2 + ear);
+  const soft = lowpass(700, rate);
   let v = 0;
   for (let i = 0; i < samples.length; i++) {
     const s = i / rate;
     v += (next() - v) * soft;
     samples[i] = v * (1 - Math.exp(-s / rise)) * Math.exp(-s / fade) * (1 - s / seconds);
   }
-  return level(samples, 0.9);
+  return normalize(samples, 0.9);
 }

@@ -347,13 +347,13 @@ export let touchedRows = 0;
  * How hard the ball hit each thing in the last step: the change of its speed, in mm/tick. What only holds or presses
  * the ball is no hit. It is there for the sounds, and the match does not depend on it either.
  */
-export const hits = { row: 0, wall: 0, ground: 0 };
+export const lastHits = { row: 0, wall: 0, ground: 0 };
 
 function noteHits(): void {
   for (let i = 0; i < touching; i++) {
     const { rod, nz, normal, press } = touches[i];
     const on = rod >= 0 ? 'row' : nz > 0.9 ? 'ground' : 'wall';
-    hits[on] = Math.max(hits[on], normal - press);
+    lastHits[on] = Math.max(lastHits[on], normal - press);
   }
 }
 
@@ -931,7 +931,7 @@ export function step(s: SimState, input: TickInput, arenaId: ArenaId = 'standard
   arena = ARENAS[arenaId];
   s[S.tick]++;
   touchedRows = 0;
-  hits.row = hits.wall = hits.ground = 0;
+  lastHits.row = lastHits.wall = lastHits.ground = 0;
   const gliding = glideTime(s);
   if (gliding !== null) returnRods(s, gliding);
   else moveRods(s, input);

@@ -149,9 +149,13 @@ of those that players can pick. The key list is in `src/client/settings/keybinds
 Balsamiq Sans, come from Google Fonts, so without a connection the menu falls back to a system font.
 
 The ball sounds like a light ball on solid wood: a hard, short knock on a figure, a duller one on a wall or the pitch, and
-a soft rush like wind, with an echo, that follows its speed as it rolls. Harder hits are louder and brighter. `src/client/sound` finds the hits in the steps of the
-physics (`ears.ts`) and makes the sounds without sound files (`ball-sounds.ts`). A goal explodes, the same in every
-arena, and the countdown has a note for each number and a higher one for the ball (`match-sounds.ts`). There is no music.
+a soft rush like wind, with an echo, that follows its speed as it rolls. Harder hits are louder and brighter. A goal explodes, the same in every
+arena, and the countdown has a note for each number and a higher one for the ball. There is no music.
+
+There are no sound files: `src/client/sound` computes all sounds after the first click or key, in a worker, so that the page does
+not stand still. `ball-waves.ts` and `effect-waves.ts` make them, `hit-finder.ts` finds the hits in the steps of the physics,
+`match-cues.ts` tells when there is a goal or a countdown, and `speaker.ts` plays it all. How loud each one is stands in
+`src/config.ts`.
 
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.
