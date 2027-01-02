@@ -89,8 +89,8 @@ export const CONFIG = {
   sound: {
     /** The ball hits a figure or a bar, a wall, or falls on the pitch. */
     row: 1,
-    wall: 0.7,
-    ground: 0.5,
+    wall: 0.9,
+    ground: 0.6,
     /** The ball falls into the goal. */
     goal: 1,
     /** The ball rolls, at its loudest. */

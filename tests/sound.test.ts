@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, step, TICK_RATE, toUnits } from '../src/core/index.ts';
 import { Ears, type Sound } from '../src/client/sound/ears.ts';
-import { knock, RECIPES, roll, SPEEDS, TAKES } from '../src/client/sound/ball-sounds.ts';
+import { knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from '../src/client/sound/ball-sounds.ts';
 
 const perTick = (metres: number) => toUnits((metres * 1000) / TICK_RATE);
 
@@ -153,10 +153,10 @@ test('the roll is a smooth rush without hiss', () => {
   expect(Math.max(...loud) / Math.min(...loud)).toBeLessThan(2.5);
 });
 
-test('a hit on a figure is solid: no tone stands out, and none is missing, as in a hollow thing', () => {
-  for (const speed of SPEEDS) {
+test('every hit is solid: no tone stands out, and none is missing, as in a hollow thing', () => {
+  for (const name of KNOCKS) {
     for (let take = 0; take < TAKES; take++) {
-      const samples = knock(RECIPES.row, speed, take, RATE);
+      const samples = knock({ ...RECIPES[name], beats: [[0, 1]] }, SPEEDS[take], take, RATE);
       // How strong each tone is, in dB, in steps of a semitone up to 2 kHz.
       const tones = Array.from({ length: 56 }, (_, i) => {
         const turn = (2 * Math.PI * 80 * 2 ** (i / 12)) / RATE;
