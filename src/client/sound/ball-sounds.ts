@@ -1,3 +1,5 @@
+import { below, ending, level, random } from './samples.ts';
+
 // The sounds of a light ball on solid wood. They are computed here, so there are no sound files to load.
 //
 // Each hit starts like two billiard balls that meet: they push each other away within a third of a millisecond, and
@@ -26,12 +28,10 @@ interface Recipe {
   readonly thud: readonly [loud: number, swings: number, higher: number];
   /** How hard it is pressed together, which makes it fuller. */
   readonly press: number;
-  /** Times in ms at which the ball hits, and how loud. */
-  readonly beats?: readonly (readonly [ms: number, loud: number])[];
 }
 
-/** What the ball hits: a figure or a bar, a wall, the pitch, or the inside of the goal. */
-export const KNOCKS = ['row', 'wall', 'ground', 'goal'] as const;
+/** What the ball hits: a figure or a bar, a wall, or the pitch. */
+export const KNOCKS = ['row', 'wall', 'ground'] as const;
 export type Knock = (typeof KNOCKS)[number];
 
 export const RECIPES: Readonly<Record<Knock, Recipe>> = {
@@ -41,11 +41,6 @@ export const RECIPES: Readonly<Record<Knock, Recipe>> = {
   wall: { seconds: 0.14, contact: 1.88, size: 1.34, thud: [0.86, 0.56, 2.23], press: 1.4, snap: 0.1 },
   /** The stone under the cloth, which takes the edge off. */
   ground: { seconds: 0.12, contact: 1.58, size: 1.41, thud: [1.09, 0.56, 2.85], press: 1, snap: 0.1 },
-  /** It drops into the goal, and settles. */
-  goal: {
-    seconds: 0.6, contact: 1.46, size: 1.27, thud: [0.6, 0.56, 1.9], press: 1.6, snap: 0,
-    beats: [[0, 1], [130, 0.6], [220, 0.35], [280, 0.18]],
-  },
 };
 
 /** The speeds in m/s that hits are made for. One in between takes the nearest. */
@@ -53,28 +48,10 @@ export const SPEEDS = [0.3, 1, 3, 8] as const;
 /** Each of them is made this many times, a bit different, because no two hits are the same. */
 export const TAKES = 4;
 
-/** Numbers from -1 to 1 that are the same each time. */
-function random(seed: number): () => number {
-  let state = seed * 7919 + 7;
-  return () => {
-    state = (state * 48271) % 2147483647;
-    return (state / 2147483647) * 2 - 1;
-  };
-}
-
 /**
  * Wood swallows the tones above this, in Hz, at 1 m/s, and glass does not. A harder hit keeps a few more of them.
  */
 const WOOD = 1500;
-
-/** Share of the way to go in each sample, to leave out what is above this tone. */
-const below = (hz: number, rate: number) => 1 - Math.exp((-2 * Math.PI * hz) / rate);
-
-/** Makes the loudest sample this loud. */
-function level(samples: Float32Array<ArrayBuffer>, peak: number): Float32Array<ArrayBuffer> {
-  const most = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
-  return samples.map((v) => (v * peak) / most);
-}
 
 /**
  * What the air does when two balls push each other away: each is a sphere that jumps to another speed, in opposite
@@ -123,23 +100,20 @@ const POP_MS = 3;
 
 /** The sound of one hit at this speed in m/s. */
 export function knock(recipe: Recipe, speed: number, take: number, rate: number): Float32Array<ArrayBuffer> {
-  const { seconds, contact, size, thud, press, snap, beats = [[0, 1]] } = recipe;
+  const { seconds, contact, size, thud, press, snap } = recipe;
   const samples = new Float32Array(Math.ceil(seconds * rate));
   const next = random(take + 1);
-  for (const [start, strength] of beats) {
-    const at = Math.round((start / 1000) * rate);
-    const contactMs = CONTACT * contact * speed ** -0.2 * (1 + 0.08 * next());
-    const jerk = click(contactMs, RADIUS * size, 0.75 + 0.25 * next(), rate);
-    for (let i = 0; i < jerk.length && at + i < samples.length; i++) samples[at + i] += jerk[i] * strength * speed ** snap;
-    const tones = solid(thud, next);
-    for (let i = at; i < samples.length; i++) {
-      const ms = ((i - at) / rate) * 1000;
-      // The time as a tone that falls has lived it.
-      const lived = ms + (POP - 1) * POP_MS * (1 - Math.exp(-ms / POP_MS));
-      // The push gets through to the table as quickly as the balls touch.
-      const through = strength * Math.min(1, ms / contactMs);
-      for (const [hz, loud, fade] of tones) samples[i] += loud * Math.sin((2 * Math.PI * hz * lived) / 1000) * Math.exp(-ms / fade) * through;
-    }
+  const contactMs = CONTACT * contact * speed ** -0.2 * (1 + 0.08 * next());
+  const jerk = click(contactMs, RADIUS * size, 0.75 + 0.25 * next(), rate);
+  for (let i = 0; i < jerk.length; i++) samples[i] += jerk[i] * speed ** snap;
+  const tones = solid(thud, next);
+  for (let i = 0; i < samples.length; i++) {
+    const ms = (i / rate) * 1000;
+    // The time as a tone that falls has lived it.
+    const lived = ms + (POP - 1) * POP_MS * (1 - Math.exp(-ms / POP_MS));
+    // The push gets through to the table as quickly as the balls touch.
+    const through = Math.min(1, ms / contactMs);
+    for (const [hz, loud, fade] of tones) samples[i] += loud * Math.sin((2 * Math.PI * hz * lived) / 1000) * Math.exp(-ms / fade) * through;
   }
   const soft = below(WOOD * speed ** snap, rate);
   const wood = [0, 0];
@@ -148,9 +122,7 @@ export function knock(recipe: Recipe, speed: number, take: number, rate: number)
     for (let k = 0; k < wood.length; k++) v = wood[k] += (v - wood[k]) * soft;
     samples[i] = v;
   }
-  // It does not end with a jump.
-  const end = 0.03 * rate;
-  return level(samples.map((v, i) => v * Math.min(1, (samples.length - 1 - i) / end)), 0.9);
+  return level(ending(samples, 0.03, rate), 0.9);
 }
 
 /** Seconds of the roll below. Long, so that nobody hears it repeat. */

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, step, TICK_RATE, toMm, toUnits } from '../src/core/index.ts';
 import { Ears, type Sound } from '../src/client/sound/ears.ts';
 import { echo, ECHOES, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from '../src/client/sound/ball-sounds.ts';
+import { type Beat, beat, COUNT, Count, explosion } from '../src/client/sound/match-sounds.ts';
 
 const perTick = (metres: number) => toUnits((metres * 1000) / TICK_RATE);
 
@@ -156,7 +157,7 @@ test('the roll is a smooth rush without hiss', () => {
 test('every hit is solid: no tone stands out, and none is missing, as in a hollow thing', () => {
   for (const name of KNOCKS) {
     for (let take = 0; take < TAKES; take++) {
-      const samples = knock({ ...RECIPES[name], beats: [[0, 1]] }, SPEEDS[take], take, RATE);
+      const samples = knock(RECIPES[name], SPEEDS[take], take, RATE);
       // How strong each tone is, in dB, in steps of a semitone up to 2 kHz.
       const tones = Array.from({ length: 56 }, (_, i) => {
         const turn = (2 * Math.PI * 80 * 2 ** (i / 12)) / RATE;
@@ -214,4 +215,37 @@ test('each echo comes up and fades softly, without a second sound in it', () => 
     expect(loud(0)).toBeLessThan(loud(2 * rise));
     expect(loud(5 * fade)).toBeLessThan(loud(2 * rise) / 50);
   }
+});
+
+test('the countdown is heard once for each number and when the ball drops, also if a correction shows a number again', () => {
+  const heard = (numbers: (number | null)[]) => {
+    const count = new Count();
+    return numbers.map((number) => count.follow(number)).filter((of): of is Beat => of !== null);
+  };
+  expect(heard([0, 0, 3, 3, 2, 2, 1, 1, 0, 0])).toEqual(['number', 'number', 'number', 'start']);
+  expect(heard([3, 2, 3, 2, 1, 2, 1, 0])).toEqual(['number', 'number', 'number', 'start']);
+  expect(heard([0, 3, 2, 1, 0, 0, 3, 2, 1, 0]).length).toBe(8);
+  // Leaving a match in the middle of it is no start.
+  expect(heard([3, 2, 1, null, 0])).toEqual(['number', 'number', 'number']);
+});
+
+test('the sounds of the match start and end in silence and never clip', () => {
+  for (const samples of [beat('number', RATE), beat('start', RATE), explosion(RATE)]) {
+    const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    expect(peak).toBeCloseTo(0.9, 2);
+    expect(Math.abs(samples[0])).toBeLessThan(0.01);
+    expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.01);
+  }
+  // A number is over before the next one.
+  expect(COUNT.number[1]).toBeLessThan(0.8);
+});
+
+test('the explosion bangs at once, gets darker and has made room when the countdown starts', () => {
+  const blast = explosion(RATE);
+  const part = (from: number, to: number) => blast.slice(from * RATE, to * RATE);
+  const loud = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+  expect(loud(part(0, 0.1))).toBeGreaterThan(0.3);
+  expect(loud(part(0.6, 0.8))).toBeLessThan(loud(part(0, 0.1)) / 2);
+  expect(brightness(part(0, 0.1))).toBeGreaterThan(2 * brightness(part(0.5, 0.8)));
+  expect(brightness(part(0.5, 2))).toBeLessThan(0.02);
 });

@@ -2,6 +2,7 @@ import { CONFIG } from '../../config.ts';
 import { BALL_R, FIELD_HALF_X, FIELD_HALF_Y, S, type Team, TICK_RATE, toMm } from '../../core/index.ts';
 import { type Echo, echo, type Knock, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from './ball-sounds.ts';
 import type { Sound } from './ears.ts';
+import { type Beat, beat, explosion } from './match-sounds.ts';
 
 const { quietest, loudest } = CONFIG.sound;
 /** How far to the side a sound at the end of the table comes from, where 1 is only one ear. */
@@ -15,10 +16,8 @@ const DRY = 0.7;
 const LIFTED = 1;
 /** From this speed on, in m/s, the roll is at its loudest. */
 const FAST_ROLL = 4;
-/** A ball drops into the goal at about this speed, in m/s. */
-const DROP = 1;
-/** To hear in the settings what the ball is like. */
-export const SAMPLES = ['soft hit', 'hard hit', 'wall', 'rolling', 'goal'] as const;
+/** To hear in the settings what the game sounds like. */
+export const SAMPLES = ['soft hit', 'hard hit', 'wall', 'rolling', 'countdown', 'goal'] as const;
 export type Sample = (typeof SAMPLES)[number];
 /** The ball of the sample rolls out from this speed, in m/s, in this many seconds. */
 const SAMPLE_ROLL = 2.5;
@@ -27,14 +26,17 @@ const SAMPLE_SECONDS = 2.5;
 interface Output {
   readonly context: AudioContext;
   readonly master: GainNode;
-  /** What goes in here comes back as the echo of a hit. */
+  /** What goes in here comes back as the echo of a hit, or as the longer one of the roll. */
   readonly hitEcho: AudioNode;
+  readonly longEcho: AudioNode;
   /** All takes of each hit, one list for each of the speeds. */
   readonly knocks: Readonly<Record<Knock, AudioBuffer[][]>>;
+  readonly beats: Readonly<Record<Beat, AudioBuffer>>;
+  readonly blast: AudioBuffer;
   readonly roll: { gain: GainNode; pan: StereoPannerNode; source: AudioBufferSourceNode };
 }
 
-/** Plays the sounds of the ball. Browsers allow it only after the first click or key. */
+/** Plays the sounds of the game. Browsers allow it only after the first click or key. */
 export class Speaker {
   private output: Output | null = null;
   private volume = 0;
@@ -74,6 +76,11 @@ export class Speaker {
     else if (sample === 'hard hit') this.play({ noise: 'row', speed: 5, x: 0 });
     else if (sample === 'wall') this.play({ noise: 'wall', speed: 2.5, x: 0 });
     else if (sample === 'goal') this.goal(0);
+    else if (sample === 'countdown') {
+      const { countFrom, countStep } = CONFIG.match;
+      for (let i = 0; i < countFrom; i++) this.count('number', i * countStep);
+      this.count('start', countFrom * countStep);
+    }
     else if (this.output) this.sampleEnd = this.output.context.currentTime + SAMPLE_SECONDS;
   }
 
@@ -83,25 +90,37 @@ export class Speaker {
     this.knock(noise, speed, 0.1 + 0.9 * Math.sqrt(hard), x);
   };
 
-  /** The ball fell into the goal on this side of the table. */
+  /** The ball fell into the goal on this side of the table, which explodes. */
   goal(x: number): void {
-    this.knock('goal', DROP, 1, x);
+    const { output } = this;
+    if (output) this.start(output.blast, 1, CONFIG.sound.goal, x, output.longEcho);
+  }
+
+  /** A number of the countdown, or the ball that drops after it, in this many seconds. */
+  count(beat: Beat, wait = 0): void {
+    const { output } = this;
+    if (output) this.start(output.beats[beat], 1, CONFIG.sound.countdown, 0, output.hitEcho, wait);
   }
 
   private knock(name: Knock, speed: number, loud: number, x: number): void {
     const { output } = this;
-    if (!output || output.context.state === 'closed' || document.hidden || this.volume === 0) return;
-    const { context, master, hitEcho, knocks } = output;
+    if (!output) return;
+    const { hitEcho, knocks } = output;
     const off = SPEEDS.map((other) => Math.abs(Math.log(speed / other)));
     const takes = knocks[name][off.indexOf(Math.min(...off))];
-    const source = new AudioBufferSourceNode(context, {
-      buffer: takes[Math.floor(Math.random() * takes.length)],
-      playbackRate: 0.97 + Math.random() * 0.06,
-    });
-    const gain = new GainNode(context, { gain: loud * CONFIG.sound[name] });
+    const buffer = takes[Math.floor(Math.random() * takes.length)];
+    this.start(buffer, 0.97 + Math.random() * 0.06, loud * CONFIG.sound[name], x, hitEcho);
+  }
+
+  /** Plays a sound at this place of the table, in mm from the middle, and sends it into the echo. */
+  private start(buffer: AudioBuffer, playbackRate: number, loud: number, x: number, echo: AudioNode, wait = 0): void {
+    if (document.hidden || this.volume === 0) return;
+    const { context, master } = this.output!;
+    const source = new AudioBufferSourceNode(context, { buffer, playbackRate });
+    const gain = new GainNode(context, { gain: loud });
     source.connect(gain).connect(new StereoPannerNode(context, { pan: this.panOf(x) })).connect(master);
-    gain.connect(hitEcho);
-    source.start();
+    gain.connect(echo);
+    source.start(context.currentTime + wait);
   }
 
   private panOf(x: number): number {
@@ -161,7 +180,10 @@ function connect(volume: number): Output {
     node.connect(new GainNode(context, { gain: loud })).connect(master);
     return node;
   };
-  gain.connect(echoOf('roll', CONFIG.sound.rollEcho));
+  const longEcho = echoOf('roll', CONFIG.sound.rollEcho);
+  gain.connect(longEcho);
   source.start();
-  return { context, master, hitEcho: echoOf('hit', CONFIG.sound.hitEcho), knocks, roll: { gain, pan, source } };
+  const beats = { number: bufferOf(context, beat('number', rate)), start: bufferOf(context, beat('start', rate)) };
+  const blast = bufferOf(context, explosion(rate));
+  return { context, master, hitEcho: echoOf('hit', CONFIG.sound.hitEcho), longEcho, knocks, beats, blast, roll: { gain, pan, source } };
 }

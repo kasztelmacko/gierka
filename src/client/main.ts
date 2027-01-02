@@ -20,6 +20,7 @@ import { MENU } from '../net/palette.ts';
 import { loadSettings, saveSettings } from './settings/settings.ts';
 import { Stats } from './hud/stats.ts';
 import { Ears } from './sound/ears.ts';
+import { Count } from './sound/match-sounds.ts';
 import { Speaker } from './sound/speaker.ts';
 import { verdict } from './field/verdict.ts';
 
@@ -267,6 +268,14 @@ function soundGoal(settled: ArrayLike<number>): void {
   lastScore = score;
 }
 
+const count = new Count();
+
+/** The countdown to the next ball is heard in the menus too. After the last goal there is none. */
+function soundCount(ticksLeft: number): void {
+  const beat = count.follow(inMatch && !isWon(online.settled) ? countAt(ticksLeft) : null);
+  if (beat) speaker.count(beat);
+}
+
 /** Goals plus the pause of the last frame, to notice a ball that left play without a goal. */
 let lastGoals = 0;
 let wasPaused = false;
@@ -437,6 +446,7 @@ function frame(): void {
   if (room && stats.shown) stats.render(room, online.id!, online.settled);
   if (ended) ending.update(room!, online.id!);
   announce(shown[S.goalTimer]);
+  soundCount(shown[S.goalTimer]);
   if (!playing || gpuNotice.open) for (const part of blocks) part.render();
   requestAnimationFrame(frame);
 }

@@ -148,9 +148,10 @@ of those that players can pick. The key list is in `src/client/settings/keybinds
 `MENU` in `palette.ts` has the colours of the menu and of the cards on the pitch. The fonts, Bangers and
 Balsamiq Sans, come from Google Fonts, so without a connection the menu falls back to a system font.
 
-The ball sounds like a light ball on solid wood: a hard, short knock on a figure, a duller one on a wall or the pitch, a drop into the goal, and
+The ball sounds like a light ball on solid wood: a hard, short knock on a figure, a duller one on a wall or the pitch, and
 a soft rush like wind, with an echo, that follows its speed as it rolls. Harder hits are louder and brighter. `src/client/sound` finds the hits in the steps of the
-physics (`ears.ts`) and makes the sounds without sound files (`ball-sounds.ts`). There is no music.
+physics (`ears.ts`) and makes the sounds without sound files (`ball-sounds.ts`). A goal explodes, the same in every
+arena, and the countdown has a note for each number and a higher one for the ball (`match-sounds.ts`). There is no music.
 
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.
@@ -215,7 +216,7 @@ new game to try a change. The parts marked PHYSICS change the locked runs of the
 | `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and on the server |
 | `src/net` | What the server and the browsers share: rooms, seats, messages, colours and the running of a match |
 | `src/client` | The page: `main.ts` ties it together and `online.ts` plays a match over the network. `style.css` holds the basics, and each folder has the styles of its own part |
-| `src/client/sound` | The sounds of the ball |
+| `src/client/sound` | The sounds of the match |
 | `src/client/table` | The table, the ball and the arenas in three.js |
 | `src/client/field` | The lobby and the screen after a match, with the players as cards on the pitch |
 | `src/client/settings` | Keys, presets, row colours and the other settings |
