@@ -131,6 +131,10 @@ export const CONFIG = {
     lines: 0.17,
     dust: 0.3,
     star: 0.32,
+    /** A shot that leaves a figure at least this fast, in m/s, gets a POW!, and from the other speed on a BOOM!, for so many seconds. */
+    powFrom: 7,
+    boomFrom: 8.5,
+    word: 0.5,
   },
 
   /** PHYSICS. The weight of the rows. */

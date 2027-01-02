@@ -9,6 +9,8 @@ export interface BallHit {
   readonly surface: Surface;
   /** In m/s. */
   readonly speed: number;
+  /** How fast the ball is after it, in m/s. */
+  readonly after: number;
   /** Where the ball was, in mm from the middle of the pitch. */
   readonly at: Place;
   /** Which way the ball was pushed, along and across the pitch. Shorter than 1 if it was pushed up or down as well. */
@@ -95,7 +97,7 @@ export class HitFinder {
     // A foot that holds the ball down presses it against the pitch or a wall, which is no hit as long as the ball stays.
     const change = changeFrom(this.ball, state);
     const most = Math.hypot(...change);
-    for (const surface of ['wall', 'post', 'ground'] as const) this.hear(surface, tick, Math.min(metres(lastHits[surface]), most), at, change);
+    for (const surface of ['wall', 'post', 'ground'] as const) this.hear(surface, tick, Math.min(metres(lastHits[surface]), most), at, change, state);
   }
 
   private followKick(state: SimState, tick: number, at: Place): void {
@@ -112,7 +114,7 @@ export class HitFinder {
     if (!kick.heard && (over || tick - kick.start >= KICK_TICKS)) {
       kick.heard = true;
       const change = changeFrom(kick.from, state);
-      this.hear('row', kick.start, Math.hypot(...change), kick.at, change);
+      this.hear('row', kick.start, Math.hypot(...change), kick.at, change, state);
     }
     if (over) this.kick = null;
   }
@@ -122,7 +124,7 @@ export class HitFinder {
     return false;
   }
 
-  private hear(surface: Surface, tick: number, speed: number, at: Place, change: Place): void {
+  private hear(surface: Surface, tick: number, speed: number, at: Place, change: Place, state: SimState): void {
     if (speed < CONFIG.sound.quietest) return;
     const known = this.heard.some(
       (other) => other.surface === surface && Math.abs(other.tick - tick) < SAME_TICKS && speed < other.speed * HARDER,
@@ -131,6 +133,6 @@ export class HitFinder {
     this.heard = this.heard.filter((other) => other.tick > this.newest - LATE_TICKS - SAME_TICKS);
     this.heard.push({ surface, tick, speed });
     const size = Math.hypot(...change) || 1;
-    this.found({ surface, speed, at, push: [change[0] / size, change[1] / size] });
+    this.found({ surface, speed, after: Math.hypot(...velocity(state)), at, push: [change[0] / size, change[1] / size] });
   }
 }

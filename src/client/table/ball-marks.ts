@@ -203,7 +203,7 @@ export class BallMarks {
   }
 
   preview(): void {
-    this.hit({ surface: 'row', speed: 4, at: [0, 0, BALL_R], push: [1, 0] });
+    this.hit({ surface: 'row', speed: 4, after: 4, at: [0, 0, BALL_R], push: [1, 0] });
   }
 
   private add({ kind, x, y, z, angle, long, wide, way, life }: Mark): void {

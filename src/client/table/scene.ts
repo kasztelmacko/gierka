@@ -15,6 +15,7 @@ import { GOAL_SECONDS } from './comic/scenery.ts';
 import { Rows } from './rows.ts';
 import { ScoreBoard } from './score-board.ts';
 import { colored } from './shapes.ts';
+import { ShotWord } from './shot-word.ts';
 import { type Margins, TableCamera } from './table-camera.ts';
 
 // The scene is in millimetres. Simulation (x, y, z up) maps to three.js (x, z, y),
@@ -36,6 +37,7 @@ export class TableScene {
   private readonly ballOutline: THREE.Mesh;
   private readonly score = new ScoreBoard(this.scene);
   private readonly marks = new BallMarks();
+  private readonly word = new ShotWord();
   /** Simulated time last drawn, in ticks. */
   private lastTime = 0;
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1.9);
@@ -67,7 +69,7 @@ export class TableScene {
     this.ballOutline.layers.set(MARKS);
     this.ball.layers.set(MOVING);
     this.ball.add(this.ballOutline);
-    this.scene.add(this.ball, this.marks.mesh);
+    this.scene.add(this.ball, this.marks.mesh, this.word.mesh);
 
     this.comic = new ComicPrinter(this.renderer, new Map([[this.ballMaterial, PLAY + 1.7], ...this.rows.inkNumbers()]));
     this.arenaView = this.enter('standard');
@@ -213,11 +215,12 @@ export class TableScene {
 
   /** How strong the marks that the ball leaves are, from 0 for none to 1. */
   setMarks(strength: number): void {
-    this.marks.strength = strength;
+    this.marks.strength = this.word.strength = strength;
   }
 
   showHit(hit: BallHit): void {
     this.marks.hit(hit);
+    this.word.hit(hit);
   }
 
   /** What the marks look like: a hit on the ball that lies on its spot. */
@@ -233,6 +236,7 @@ export class TableScene {
     this.rows.place(state);
     this.placeBall(state);
     this.marks.follow(this.ball.visible && this.view.atTable ? state : null);
+    this.word.follow(this.view.lens, this.view.atTable);
     this.celebrate();
     const now = performance.now();
     this.rows.drop(this.view.sinceField(now), this.view.onField, this.view.atTable);

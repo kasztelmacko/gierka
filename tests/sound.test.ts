@@ -118,6 +118,8 @@ test('a shot from a foot that touches the ball is as loud as the ball gets fast,
   for (const metres of [1, 3, 5]) {
     const kicks = atRow(swing(metres));
     expect(kicks.length).toBe(1);
+    // A word is shown for the fastest shots, by the speed that the ball has after them.
+    expect(kicks[0].after).toBeCloseTo(kicks[0].speed, 1);
     // The hardest ones are heard before the foot is at full speed, so that the sound is not late.
     expect(kicks[0].speed).toBeGreaterThan(Math.min(metres * 0.7, 2.5));
     expect(kicks[0].speed).toBeLessThan(metres * 1.5);
