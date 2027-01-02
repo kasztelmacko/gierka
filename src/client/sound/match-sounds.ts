@@ -2,26 +2,39 @@ import { below, ending, level, random } from './samples.ts';
 
 // The sounds of the match around the ball: the countdown and the explosion after a goal. They are the same in every arena.
 
-/** The note of 3, 2 and 1 in Hz, and the one an octave higher when the ball drops, each with the seconds it lasts. */
-export const COUNT = { number: [262, 0.4], start: [523, 0.85] } as const;
+interface Thump {
+  readonly seconds: number;
+  /** The boom falls from this tone to that one, in Hz, in about this many seconds. It never rests on a note, which would sound like a tube. */
+  readonly fall: readonly [from: number, to: number, seconds: number];
+  /** The time in which the boom fades to a third, in seconds. */
+  readonly fade: number;
+  /** The bang at the start: how loud, its highest tone in Hz, and the seconds in which it fades to a third. */
+  readonly bang: readonly [loud: number, hz: number, fade: number];
+}
+
+/** A heavy thump for 3, 2 and 1, and a bigger, brighter one when the ball drops. */
+export const COUNT = {
+  number: { seconds: 0.35, fall: [300, 75, 0.035], fade: 0.06, bang: [1, 900, 0.022] },
+  start: { seconds: 0.6, fall: [520, 90, 0.05], fade: 0.11, bang: [1.3, 2000, 0.04] },
+} as const satisfies Record<string, Thump>;
 export type Beat = keyof typeof COUNT;
 
-/** What a heavy wooden bar sounds with: how many times as high, how loud, and how much quicker it is gone. */
-const BAR = [[0.5, 0.6, 1.5], [1, 1, 1], [2, 0.3, 2], [3.93, 0.14, 8]] as const;
-
-/** A struck wooden bar. It has a clear note, unlike the ball, so that nobody takes one for the other. */
 export function beat(of: Beat, rate: number): Float32Array<ArrayBuffer> {
-  const [hz, seconds] = COUNT[of];
+  const { seconds, fall, fade, bang } = COUNT[of];
   const samples = new Float32Array(Math.ceil(seconds * rate));
+  const next = random(11);
+  const dark = below(bang[1], rate);
+  const cloud = [0, 0];
+  let turns = 0;
   for (let i = 0; i < samples.length; i++) {
     const s = i / rate;
-    // It starts a bit higher, like a pop in a comic.
-    const turns = hz * (s + 0.25 * 0.008 * (1 - Math.exp(-s / 0.008)));
-    for (const [higher, loud, quicker] of BAR) {
-      samples[i] += loud * Math.sin(2 * Math.PI * higher * turns) * Math.exp((-s * quicker * 4.5) / seconds);
-    }
-    // Pressed together, which makes it fuller.
-    samples[i] = Math.tanh(1.5 * samples[i]) * Math.min(1, s / 0.0015);
+    let burst = next();
+    for (let k = 0; k < cloud.length; k++) burst = cloud[k] += (burst - cloud[k]) * dark;
+    // Noise loses strength with its high tones.
+    burst *= (bang[0] * Math.exp(-s / bang[2])) / Math.sqrt(dark);
+    turns += (fall[1] + (fall[0] - fall[1]) * Math.exp(-s / fall[2])) / rate;
+    const boom = Math.sin(2 * Math.PI * turns) * Math.exp(-s / fade);
+    samples[i] = Math.tanh(1.8 * (burst + boom)) * Math.min(1, s / 0.0015);
   }
   return ending(level(samples, 0.9), 0.05, rate);
 }

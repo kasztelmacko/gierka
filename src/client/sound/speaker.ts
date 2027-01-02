@@ -99,7 +99,7 @@ export class Speaker {
   /** A number of the countdown, or the ball that drops after it, in this many seconds. */
   count(beat: Beat, wait = 0): void {
     const { output } = this;
-    if (output) this.start(output.beats[beat], 1, CONFIG.sound.countdown, 0, output.hitEcho, wait);
+    if (output) this.start(output.beats[beat], 1, CONFIG.sound.countdown, 0, null, wait);
   }
 
   private knock(name: Knock, speed: number, loud: number, x: number): void {
@@ -112,14 +112,14 @@ export class Speaker {
     this.start(buffer, 0.97 + Math.random() * 0.06, loud * CONFIG.sound[name], x, hitEcho);
   }
 
-  /** Plays a sound at this place of the table, in mm from the middle, and sends it into the echo. */
-  private start(buffer: AudioBuffer, playbackRate: number, loud: number, x: number, echo: AudioNode, wait = 0): void {
+  /** Plays a sound at this place of the table, in mm from the middle, and sends it into an echo, if it has one. */
+  private start(buffer: AudioBuffer, playbackRate: number, loud: number, x: number, echo: AudioNode | null, wait = 0): void {
     if (document.hidden || this.volume === 0) return;
     const { context, master } = this.output!;
     const source = new AudioBufferSourceNode(context, { buffer, playbackRate });
     const gain = new GainNode(context, { gain: loud });
     source.connect(gain).connect(new StereoPannerNode(context, { pan: this.panOf(x) })).connect(master);
-    gain.connect(echo);
+    if (echo) gain.connect(echo);
     source.start(context.currentTime + wait);
   }
 

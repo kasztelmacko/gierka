@@ -151,7 +151,7 @@ Balsamiq Sans, come from Google Fonts, so without a connection the menu falls ba
 The ball sounds like a light ball on solid wood: a hard, short knock on a figure, a duller one on a wall or the pitch, and
 a soft rush like wind, with an echo, that follows its speed as it rolls. Harder hits are louder and brighter. `src/client/sound` finds the hits in the steps of the
 physics (`ears.ts`) and makes the sounds without sound files (`ball-sounds.ts`). A goal explodes, the same in every
-arena, and the countdown has a note for each number and a higher one for the ball (`match-sounds.ts`). There is no music.
+arena, and the countdown has a heavy thump for each number and a bigger one for the ball (`match-sounds.ts`). There is no music.
 
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.

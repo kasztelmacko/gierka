@@ -237,7 +237,7 @@ test('the sounds of the match start and end in silence and never clip', () => {
     expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.01);
   }
   // A number is over before the next one.
-  expect(COUNT.number[1]).toBeLessThan(0.8);
+  expect(COUNT.number.seconds).toBeLessThan(0.8);
 });
 
 test('the explosion bangs at once, gets darker and has made room when the countdown starts', () => {
