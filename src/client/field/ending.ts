@@ -7,7 +7,8 @@ import { calm } from '../table/motion.ts';
 import { inkOn, MENU } from '../../net/palette.ts';
 import { positionOf, POSITIONS } from '../ui/players.ts';
 import { type Result, ResultCards } from './result-cards.ts';
-import type { Margins, TableScene } from '../table/scene.ts';
+import type { TableScene } from '../table/scene.ts';
+import type { Margins } from '../table/table-camera.ts';
 import { bestOf, verdict, winnerOf } from './verdict.ts';
 
 const CUBES = 70;

@@ -1,9 +1,9 @@
-import { createState, GOAL_PAUSE_TICKS, ROWS_STAY_TICKS, S, START_LAYOUT } from '../core/index.ts';
+import { createState, S, START_LAYOUT } from '../core/index.ts';
 import { colorOfBall, readLook, type TableLook } from '../net/look.ts';
 import { type Seat, WHOLE } from '../net/seats.ts';
 import { freePlace, isSolo, type RoomState } from '../net/state.ts';
-import { ballAfterFoul, isOver, isWon } from '../net/world.ts';
-import { countAt, Countdown } from './hud/countdown.ts';
+import { isOver } from '../net/world.ts';
+import { Countdown } from './hud/countdown.ts';
 import { byId } from './ui/dom.ts';
 import { Ending, rainCubes } from './field/ending.ts';
 import { GpuNotice } from './ui/gpu-notice.ts';
@@ -20,9 +20,10 @@ import { MENU } from '../net/palette.ts';
 import { loadSettings, saveSettings } from './settings/settings.ts';
 import { Stats } from './hud/stats.ts';
 import { HitFinder } from './sound/hit-finder.ts';
-import { CountdownCue, GoalCue } from './sound/match-cues.ts';
 import { Speaker } from './sound/speaker.ts';
-import { verdict } from './field/verdict.ts';
+import { Announcer } from './hud/announcer.ts';
+import { captureMouse } from './input/mouse-capture.ts';
+import { hideToast, toast } from './ui/toast.ts';
 
 // The stylesheet takes its colours from here.
 for (const name of ['light', 'second', 'dark', 'text', 'ink', 'leave', 'stick'] as const) {
@@ -59,7 +60,7 @@ const online: Online = new Online(queue, settings, controls, new HitFinder(speak
   },
 });
 const meter = new Meter(byId('meter'));
-const countdown = new Countdown(byId('countdown'));
+const announcer = new Announcer(speaker, new Countdown(byId('countdown')));
 const stats = new Stats();
 /** The room this player is in, in its lobby or its match. */
 let room: RoomState | null = null;
@@ -106,29 +107,7 @@ function refreshExits(): void {
   settingsScreen.leadTo({ start: 'the start menu', lobby: 'the lobby', play: 'the game', end: 'the final table' }[behind]);
 }
 
-let toastTimer = 0;
-/** Shows a line for a moment, or until the next one. */
-function toast(text: string, stay = false, ms = 1400): void {
-  byId('toast').textContent = text;
-  byId('toast').classList.add('show');
-  clearTimeout(toastTimer);
-  if (!stay) toastTimer = window.setTimeout(hideToast, ms);
-}
-
-function hideToast(): void {
-  byId('toast').classList.remove('show');
-}
-
 const mouseCaptured = () => document.pointerLockElement === canvas;
-
-async function captureMouse(): Promise<void> {
-  try {
-    await canvas.requestPointerLock({ unadjustedMovement: true });
-  } catch (error) {
-    if ((error as DOMException).name !== 'NotSupportedError') throw error;
-    await canvas.requestPointerLock();
-  }
-}
 
 /**
  * Firefox takes the mouse away when Esc is let go. If the press that closes the settings had
@@ -141,7 +120,7 @@ let escapeDown = false;
  * consent. The game runs anyway, and the next click or key asks again.
  */
 function tryCapture(): void {
-  if (!escapeDown && !gpuNotice.open && !mouseCaptured()) captureMouse().catch(() => {});
+  if (!escapeDown && !gpuNotice.open && !mouseCaptured()) captureMouse(canvas).catch(() => {});
 }
 
 function show(next: Screen): void {
@@ -254,38 +233,6 @@ window.addEventListener('blur', () => {
   if (playing) openMenu('settings');
 });
 
-/** The note about a foul stays until the ball is back. */
-const FOUL_NOTE_MS = 3000;
-
-const goalCue = new GoalCue();
-const countdownCue = new CountdownCue();
-
-/** The effects are heard in the menus too. */
-function playEffects(settled: ArrayLike<number>, ticksLeft: number): void {
-  // The server decides about a goal, so that none is heard that did not count.
-  const scorer = goalCue.follow(inMatch ? [settled[S.score_team_1], settled[S.score_team_2]] : null);
-  if (scorer !== null) speaker.goal(scorer);
-  // After the last goal there is no countdown.
-  const beat = countdownCue.follow(inMatch && !isWon(settled) ? countAt(ticksLeft) : null);
-  if (beat) speaker.countdown(beat);
-}
-
-/** Goals plus the pause of the last frame, to notice a ball that left play without a goal. */
-let lastGoals = 0;
-let wasPaused = false;
-
-function announceOut(settled: ArrayLike<number>): void {
-  const goals = settled[S.score_team_1] + settled[S.score_team_2];
-  const paused = settled[S.goalTimer] > 0;
-  if (paused && !wasPaused) {
-    const team = ballAfterFoul(settled);
-    if (team !== null) toast(`Full spin, no goal. Team ${team + 1} gets the ball`, false, FOUL_NOTE_MS);
-    else if (goals === lastGoals) toast('Out of play');
-  }
-  lastGoals = goals;
-  wasPaused = paused;
-}
-
 const watching = () => inMatch && online.seat === null;
 
 /** Whose rows this player has and sees the table from. Watchers stand with team 1. */
@@ -318,17 +265,6 @@ function followEnd(): void {
   ended = over;
 }
 
-/** The big text over the table. */
-function announce(ticksLeft: number): void {
-  if (!playing) countdown.show('');
-  else if (inMatch && ballAfterFoul(online.settled) !== null && ticksLeft > 0 && countAt(ticksLeft) === 0) countdown.show('Foul');
-  else if (!inMatch || !isWon(online.settled)) countdown.count(ticksLeft);
-  else if (online.settled[S.goalTimer] <= GOAL_PAUSE_TICKS - ROWS_STAY_TICKS) {
-    const text = verdict(online.settled, online.seat?.team ?? null);
-    if (countdown.show(text) && text !== 'Defeat') rainCubes(room!, online.settled);
-  }
-}
-
 /** Goes to the lobby, the match or the start menu, as the room says. */
 function followRoom(next: RoomState | null): void {
   const { code, id } = online;
@@ -342,9 +278,7 @@ function followRoom(next: RoomState | null): void {
     // Someone whose link leads right into a match has not read it yet.
     if (!arrived) gpuNotice.close();
     inMatch = true;
-    lastGoals = 0;
-    // The countdown at the start is not one after a goal.
-    wasPaused = true;
+    announcer.begin();
     if (playing) online.start();
     else play();
     askForMouse();
@@ -427,10 +361,11 @@ function frame(): void {
   const field = onField();
   const shown = inMatch && !(field && ended) ? online.state : table;
   scene.setHeld(watching() ? [] : controls.held(), shown, controls.strength);
-  if (inMatch) announceOut(online.settled);
-  playEffects(online.settled, shown[S.goalTimer]);
+  const match = inMatch ? online.settled : null;
+  if (match) announcer.noticeOut(match);
+  announcer.playEffects(match, shown[S.goalTimer]);
   speaker.followBall(inMatch && !room!.waiting && !ended ? online.state : null);
-  const score = inMatch ? online.settled : table;
+  const score = match ?? table;
   scene.setScore(score[S.score_team_1], score[S.score_team_2]);
   scene.setField(field ? (inMatch ? ending : lobby).margins : null, inMatch);
   lobby.frame(now, field && !inMatch);
@@ -439,7 +374,8 @@ function frame(): void {
   scene.render(shown);
   if (room && stats.shown) stats.render(room, online.id!, online.settled);
   if (ended) ending.update(room!, online.id!);
-  announce(shown[S.goalTimer]);
+  if (!playing) announcer.hideText();
+  else if (announcer.showText(match, shown[S.goalTimer], online.seat?.team ?? null)) rainCubes(room!, online.settled);
   if (!playing || gpuNotice.open) for (const part of blocks) part.render();
   requestAnimationFrame(frame);
 }

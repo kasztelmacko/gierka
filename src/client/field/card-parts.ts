@@ -4,7 +4,7 @@ import { teamAt } from '../../net/seats.ts';
 import { contrast, inkOn, MENU, mix } from '../../net/palette.ts';
 import { TITLE_FONT } from '../ui/fonts.ts';
 import { trimOf } from '../table/figure.ts';
-import { FIELD_EYE } from '../table/scene.ts';
+import { FIELD_EYE } from '../table/table-camera.ts';
 
 // What the cards that stand on the pitch are made of, in the lobby and after a match.
 

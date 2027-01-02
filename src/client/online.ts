@@ -1,7 +1,7 @@
 import type { InputHandle, Predict, Room } from '@colyseus/sdk';
 import {
-  type ArenaId, createInput, createState, I, POS_ONE, R, RAD_PER_UNIT, ROD_COUNT, rodBase, S, type SimState, SPIN_INPUT_SHIFT,
-  GOAL_PAUSE_TICKS, START_LAYOUT, TEAM_RODS, TICK_RATE, type TickInput, toMm,
+  type ArenaId, createInput, createState, I, R, rodBase, S, type SimState, SPIN_INPUT_SHIFT, GOAL_PAUSE_TICKS,
+  START_LAYOUT, TEAM_RODS, TICK_RATE, type TickInput,
 } from '../core/index.ts';
 import { clearRows, type HandsInput, packStep, unpackStep } from '../net/hands.ts';
 import { readLook, type TableLook } from '../net/look.ts';
@@ -13,6 +13,8 @@ import type { RodControls } from './input/rod-controls.ts';
 import type { HitFinder } from './sound/hit-finder.ts';
 import { mmPerCount } from './input/sensitivity.ts';
 import type { Settings } from './settings/settings.ts';
+import { type Pose, poseOf, showPose } from './pose.ts';
+import { forgetPass, readPass, savePass } from './room-pass.ts';
 
 const STEP_MS = 1000 / TICK_RATE;
 /** What was guessed wrong glides to its right place in about this time. */
@@ -25,8 +27,6 @@ const PING_EVERY_MS = 1000;
 const PING_LOST_MS = 5000;
 /** Rooms are at /?room=CODE. */
 const ROOM_PARAM = 'room';
-/** The pass back into the room after the page was loaded again. */
-const PASS_KEY = 'room-pass';
 
 /** Trying again lasts about as long as the server keeps the seat. */
 const RECONNECT = { minUptime: 0, maxDelay: 1500, maxRetries: 22 };
@@ -51,7 +51,6 @@ function arenaIn(look: string): ArenaId {
 }
 
 type TableRoom = Room<unknown, RoomState>;
-type Pose = Record<string, number>;
 
 /** What is needed for playing, from the moment the player is in the room. */
 interface Visit {
@@ -245,7 +244,7 @@ export class Online {
     this.pingedAt = -Infinity;
     this.pinging = false;
     if (!visit) return;
-    sessionStorage.removeItem(PASS_KEY);
+    forgetPass();
     void visit.room.leave();
   }
 
@@ -335,31 +334,8 @@ export class Online {
     state.set(world.state);
     // Only the turning of the ball needs it, and it has to run evenly.
     state[S.tick] = this.clock / STEP_MS;
-    state[S.ballX] = pose.x * POS_ONE;
-    state[S.ballY] = pose.y * POS_ONE;
-    state[S.ballZ] = pose.z * POS_ONE;
-    for (let rod = 0; rod < ROD_COUNT; rod++) {
-      state[rodBase(rod) + R.y] = pose[SLIDES[rod]] * POS_ONE;
-      state[rodBase(rod) + R.angle] = Math.atan2(pose[SINES[rod]], pose[COSINES[rod]]) / RAD_PER_UNIT;
-    }
+    showPose(pose, state);
   }
-}
-
-const RODS = Array.from({ length: ROD_COUNT }, (_, rod) => rod);
-const SLIDES = RODS.map((rod) => `slide${rod}`);
-const SINES = RODS.map((rod) => `sine${rod}`);
-const COSINES = RODS.map((rod) => `cosine${rod}`);
-
-/** Everything that moves, as numbers that Colyseus can blend. An angle would jump at a full turn. */
-function poseOf(state: SimState): Pose {
-  const pose: Pose = { x: toMm(state[S.ballX]), y: toMm(state[S.ballY]), z: toMm(state[S.ballZ]) };
-  for (let rod = 0; rod < ROD_COUNT; rod++) {
-    const angle = state[rodBase(rod) + R.angle] * RAD_PER_UNIT;
-    pose[SLIDES[rod]] = toMm(state[rodBase(rod) + R.y]);
-    pose[SINES[rod]] = Math.sin(angle);
-    pose[COSINES[rod]] = Math.cos(angle);
-  }
-  return pose;
 }
 
 /** Turns the own rows of a state to where the hand is after this step. */
@@ -381,12 +357,4 @@ function later(action: () => void): () => void {
       action();
     });
   };
-}
-
-const savePass = ({ roomId, reconnectionToken }: Room) =>
-  sessionStorage.setItem(PASS_KEY, JSON.stringify([roomId, reconnectionToken]));
-
-function readPass(code: string): string | null {
-  const [room, pass] = JSON.parse(sessionStorage.getItem(PASS_KEY) ?? '[]') as string[];
-  return room === code ? pass : null;
 }

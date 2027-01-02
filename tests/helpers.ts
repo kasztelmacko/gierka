@@ -12,6 +12,7 @@ import {
   rodBase,
   type Layout,
   type SimState,
+  SLIDE_INPUT_ONE,
   S,
   type Team,
   TEAM_RODS,
@@ -33,6 +34,19 @@ export const degToAngle = (deg: number) => Math.floor((deg * TURN) / 360);
 
 /** Seeded, so that fuzz runs are repeatable. */
 export const random = numbersFrom;
+
+const between = (next: () => number, limit: number) => Math.round((next() * 2 - 1) * limit);
+
+/** Input for one step that moves all eight rows. */
+export function anyInput(next: () => number, slide = SLIDE_INPUT_ONE, turn = 32767) {
+  const input = createInput();
+  for (let i = 0; i < INPUT_SIZE; i += I.size) {
+    input[i + I.slide] = between(next, slide);
+    input[i + I.spin] = between(next, turn);
+    input[i + I.hold] = next() < 0.5 ? 1 : 0;
+  }
+  return input;
+}
 
 /** Rod input that changes every few ticks: slides, swings, violent flicks and pauses. */
 export function wildInputs(seed: number): () => TickInput {

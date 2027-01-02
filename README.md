@@ -217,11 +217,11 @@ new game to try a change. The parts marked PHYSICS change the locked runs of the
 
 | Folder | What it holds |
 | --- | --- |
-| `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and on the server |
+| `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and on the server. `step.ts` plays one tick, with the rows (`rods.ts`), the ball (`ball.ts`), what it touches (`gaps.ts`), bounce and friction (`impulses.ts`) and a ball that is trapped (`trapped.ts`) |
 | `src/net` | What the server and the browsers share: rooms, seats, messages, colours and the running of a match |
 | `src/client` | The page: `main.ts` ties it together and `online.ts` plays a match over the network. `style.css` holds the basics, and each folder has the styles of its own part |
 | `src/client/sound` | The sounds of the match |
-| `src/client/table` | The table, the ball and the arenas in three.js |
+| `src/client/table` | The table, the ball and the arenas in three.js. `scene.ts` puts together the camera, the rows, the score and the arena, and `comic/printer.ts` draws them |
 | `src/client/field` | The lobby and the screen after a match, with the players as cards on the pitch |
 | `src/client/settings` | Keys, presets, row colours and the other settings |
 | `src/client/input` | From the mouse and the keyboard to the rows |

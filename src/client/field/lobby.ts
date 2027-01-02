@@ -6,7 +6,8 @@ import { LookPicker } from './look-picker.ts';
 import { Online } from '../online.ts';
 import { type Card, PlayerCards } from './player-cards.ts';
 import { positionOf } from '../ui/players.ts';
-import type { Margins, TableScene } from '../table/scene.ts';
+import type { TableScene } from '../table/scene.ts';
+import type { Margins } from '../table/table-camera.ts';
 
 const write = (id: string, text: string) => (byId(id).querySelector('span')!.textContent = text);
 
