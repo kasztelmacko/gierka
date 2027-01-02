@@ -1,11 +1,12 @@
 import type { RodControls } from '../input/rod-controls.ts';
+import { SAMPLES, type Speaker } from '../sound/speaker.ts';
 import type { TableScene } from '../table/scene.ts';
-import { byId } from '../ui/dom.ts';
+import { block, byId, element } from '../ui/dom.ts';
 import { KeyPicker } from './key-picker.ts';
 import { readHeight, SHORTEST, TALLEST } from './player-height.ts';
 import { PresetPicker } from './preset-picker.ts';
 import { RowColorPicker } from './row-colors.ts';
-import { readSensitivity, saveSettings, type Settings } from './settings.ts';
+import { readShare, saveSettings, type Settings } from './settings.ts';
 
 const tabsBeside = (tab: HTMLButtonElement) => [
   ...tab.closest('[role=tablist]')!.querySelectorAll<HTMLButtonElement>('[role=tab]'),
@@ -14,6 +15,7 @@ const tabsBeside = (tab: HTMLButtonElement) => [
 /** The tabs of the settings. Every change is saved, and counts at once. */
 export class SettingsScreen {
   private readonly sensitivity = byId<HTMLInputElement>('sensitivity');
+  private readonly volume = byId<HTMLInputElement>('volume');
   private readonly height = byId<HTMLInputElement>('height');
   private readonly rowColors: RowColorPicker;
   private readonly keys: KeyPicker;
@@ -25,19 +27,34 @@ export class SettingsScreen {
     private readonly settings: Settings,
     private readonly controls: RodControls,
     private readonly scene: TableScene,
+    private readonly speaker: Speaker,
   ) {
     this.height.min = String(SHORTEST);
     this.height.max = String(TALLEST);
     this.sensitivity.addEventListener('input', () => {
-      settings.mouseSensitivity = readSensitivity(this.sensitivity.valueAsNumber);
+      settings.mouseSensitivity = readShare(this.sensitivity.valueAsNumber);
       saveSettings(settings);
       this.showSensitivity();
     });
+    this.volume.addEventListener('input', () => {
+      settings.volume = readShare(this.volume.valueAsNumber);
+      saveSettings(settings);
+      this.showVolume();
+    });
+    // A kick to hear how loud it is now.
+    this.volume.addEventListener('change', () => speaker.play({ noise: 'row', speed: 3, x: 0 }));
     this.height.addEventListener('input', () => {
       settings.playerHeight = readHeight(this.height.valueAsNumber);
       saveSettings(settings);
       this.showHeight();
     });
+    for (const sample of SAMPLES) {
+      const button = block('button', 'dark') as HTMLButtonElement;
+      button.type = 'button';
+      button.append(element('span', '', sample));
+      button.addEventListener('click', () => speaker.sample(sample));
+      byId('samples').append(button);
+    }
     this.rowColors = new RowColorPicker(byId('row-colors'), (colors) => {
       settings.rowColors = colors;
       saveSettings(settings);
@@ -69,6 +86,7 @@ export class SettingsScreen {
   /** Shows all settings, and passes them on to the table and the controls. */
   refresh(): void {
     this.showSensitivity();
+    this.showVolume();
     this.showHeight();
     this.showKeys();
     this.showRowColors();
@@ -121,6 +139,15 @@ export class SettingsScreen {
     const knob = byId('sensitivity-value');
     knob.textContent = mouseSensitivity.toFixed(2);
     knob.style.setProperty('--at', String(mouseSensitivity));
+  }
+
+  private showVolume(): void {
+    const { volume } = this.settings;
+    this.volume.value = String(volume);
+    const knob = byId('volume-value');
+    knob.textContent = volume === 0 ? 'off' : volume.toFixed(2);
+    knob.style.setProperty('--at', String(volume));
+    this.speaker.setVolume(volume);
   }
 
   private showHeight(): void {

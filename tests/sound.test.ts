@@ -1,0 +1,144 @@
+import { expect, test } from 'bun:test';
+import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, step, TICK_RATE, toUnits } from '../src/core/index.ts';
+import { Ears, type Sound } from '../src/client/sound/ears.ts';
+import { knock, RECIPES, roll, SPEEDS } from '../src/client/sound/ball-sounds.ts';
+
+const perTick = (metres: number) => toUnits((metres * 1000) / TICK_RATE);
+
+/** Plays this many steps, and gives the sounds. */
+function listen(state: Int32Array, ticks: number, ears?: Ears, sounds: Sound[] = [], input = createInput()): Sound[] {
+  const listening = ears ?? new Ears((sound) => sounds.push(sound));
+  for (let i = 0; i < ticks; i++) {
+    listening.before(state);
+    step(state, input);
+    listening.after(state);
+  }
+  return sounds;
+}
+
+/** A ball that rolls along the halfway line to the side wall at 2 m/s. */
+function towardsWall(): Int32Array {
+  const state = createState({ ball: [0, 200] });
+  state[S.ballVY] = perTick(2);
+  return state;
+}
+
+test('a ball that hits a wall is heard once, as hard as it hit', () => {
+  const walls = listen(towardsWall(), TICK_RATE / 4).filter(({ noise }) => noise === 'wall');
+  expect(walls.length).toBe(1);
+  expect(walls[0].speed).toBeGreaterThan(2);
+  expect(walls[0].speed).toBeLessThan(4);
+});
+
+test('a ball that lies or rolls hits nothing', () => {
+  expect(listen(createState({ ball: [0, 0] }), TICK_RATE)).toEqual([]);
+  const rolling = createState({ ball: [0, -200] });
+  rolling[S.ballVY] = perTick(0.5);
+  expect(listen(rolling, TICK_RATE / 2)).toEqual([]);
+});
+
+test('steps that are played again are not heard again, but a hit that a correction adds is', () => {
+  const sounds: Sound[] = [];
+  const ears = new Ears((sound) => sounds.push(sound));
+  const start = towardsWall();
+  listen(start.slice(), TICK_RATE / 5, ears);
+  const once = sounds.length;
+  expect(once).toBeGreaterThan(0);
+  for (let again = 0; again < 5; again++) listen(start.slice(), TICK_RATE / 5, ears);
+  expect(sounds.length).toBe(once);
+
+  const missed: Sound[] = [];
+  const late = new Ears((sound) => missed.push(sound));
+  listen(createState({ ball: [0, 200] }), TICK_RATE / 5, late);
+  expect(missed.length).toBe(0);
+  listen(start.slice(), TICK_RATE / 5, late);
+  expect(missed.filter(({ noise }) => noise === 'wall').length).toBe(1);
+});
+
+test('a kick is heard once', () => {
+  const ROW = 3;
+  const kick = createState({ ball: [RODS[ROW].x + 27, 0] });
+  const turning = createInput();
+  turning[ROW * I.size + I.hold] = 1;
+  turning[ROW * I.size + I.spin] = 300;
+  expect(listen(kick, TICK_RATE / 10, undefined, [], turning).filter(({ noise }) => noise === 'row').length).toBe(1);
+});
+
+/** A row that swings from a ball it already touches, up to this speed in m/s. */
+function swing(metres: number, ears?: Ears, sounds: Sound[] = [], from = 0): Sound[] {
+  const ROW = 5;
+  const state = createState({ ball: [RODS[ROW].x + 21, 0] });
+  const input = createInput();
+  input[ROW * I.size + I.hold] = 1;
+  const listening = ears ?? new Ears((sound) => sounds.push(sound));
+  for (let i = 0; i < TICK_RATE / 6; i++) {
+    input[ROW * I.size + I.spin] = i > 10 && i < 40 ? Math.round(((metres * 1000) / TICK_RATE / 59.5 / RAD_PER_UNIT) / SPIN_INPUT_SHIFT) : 0;
+    if (i >= from) listening.before(state);
+    step(state, input);
+    if (i >= from) listening.after(state);
+  }
+  return sounds;
+}
+
+/** The kicks of that row, and not the hits on the ones that the ball flies to. */
+const atRow = (sounds: Sound[]) => sounds.filter(({ noise, x }) => noise === 'row' && Math.abs(x - RODS[5].x) < 50);
+
+test('a shot from a foot that touches the ball is as loud as the ball gets fast, and heard once', () => {
+  for (const metres of [1, 3, 5]) {
+    const kicks = atRow(swing(metres));
+    expect(kicks.length).toBe(1);
+    // The hardest ones are heard before the foot is at full speed, so that the sound is not late.
+    expect(kicks[0].speed).toBeGreaterThan(Math.min(metres * 0.7, 2.5));
+    expect(kicks[0].speed).toBeLessThan(metres * 1.5);
+  }
+});
+
+test('a correction in the middle of a shot neither repeats nor loses it', () => {
+  for (let from = 0; from < 70; from++) {
+    const sounds: Sound[] = [];
+    const ears = new Ears((sound) => sounds.push(sound));
+    swing(4, ears);
+    for (let again = 0; again < 3; again++) swing(4, ears, sounds, from);
+    expect(atRow(sounds).length).toBe(1);
+  }
+});
+
+const RATE = 48000;
+
+/** Share of the strength that lies above 2 kHz. */
+function brightness(samples: Float32Array): number {
+  const share = 1 - Math.exp((-2 * Math.PI * 2000) / RATE);
+  let low = 0;
+  let [above, all] = [0, 0];
+  for (const v of samples) {
+    low += (v - low) * share;
+    above += (v - low) ** 2;
+    all += v ** 2;
+  }
+  return above / all;
+}
+
+test('the sounds start and end in silence and never clip', () => {
+  const hits = Object.values(RECIPES).flatMap((recipe) => SPEEDS.map((speed) => knock(recipe, speed, 0, RATE)));
+  const rolling = roll(RATE);
+  for (const samples of [...hits, rolling]) {
+    const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    expect(peak).toBeCloseTo(0.9, 3);
+  }
+  for (const samples of hits) {
+    expect(Math.abs(samples[0])).toBeLessThan(0.05);
+    expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.01);
+  }
+  // The roll goes on from its end to its start.
+  expect(Math.abs(rolling[0] - rolling[rolling.length - 1])).toBeLessThan(0.3);
+});
+
+test('two balls click within a few milliseconds, brighter when they meet harder, and a wall is duller', () => {
+  const clicks = SPEEDS.map((speed) => knock(RECIPES.row, speed, 0, RATE));
+  for (const samples of clicks) {
+    const energy = (from: number, to: number) => samples.slice(from, to).reduce((sum, v) => sum + v * v, 0);
+    expect(energy(0, 0.005 * RATE) / energy(0, samples.length)).toBeGreaterThan(0.7);
+  }
+  expect(brightness(clicks.at(-1)!)).toBeGreaterThan(brightness(clicks[0]));
+  expect(brightness(knock(RECIPES.wall, 3, 0, RATE))).toBeLessThan(brightness(clicks[2]) / 2);
+});

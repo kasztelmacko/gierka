@@ -153,3 +153,12 @@ kbd[data-block],
 #esc-note {
   text-align: center;
 }
+
+#samples {
+  display: flex;
+  gap: calc(var(--block) * 0.3);
+}
+
+#samples button {
+  flex: 1;
+}

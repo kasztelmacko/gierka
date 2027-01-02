@@ -10,6 +10,7 @@ import { type Member, ROOM_NAME, type RoomState, sizesOf } from '../net/state.ts
 import { isOpening, STEPS, World } from '../net/world.ts';
 import type { InputQueue } from './input/queue.ts';
 import type { RodControls } from './input/rod-controls.ts';
+import type { Ears } from './sound/ears.ts';
 import { mmPerCount } from './input/sensitivity.ts';
 import type { Settings } from './settings/settings.ts';
 
@@ -87,6 +88,7 @@ export class Online {
     private readonly queue: InputQueue,
     private readonly settings: Settings,
     private readonly controls: RodControls,
+    private readonly ears: Ears,
     private readonly listener: Listener,
   ) {}
 
@@ -229,7 +231,9 @@ export class Online {
         clearRows(input, seat);
         unpackStep(message, step, seat, input);
       }
+      this.ears.before(world.state);
       world.step(input);
+      this.ears.after(world.state);
     }
   }
 

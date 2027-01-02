@@ -94,6 +94,8 @@
             <button type="button" role="tab" id="tab-mouse" aria-controls="panel-mouse" aria-selected="false" tabindex="-1" data-block="dark"><span>mouse</span></button>
             <i data-block="stick"></i>
             <button type="button" role="tab" id="tab-view" aria-controls="panel-view" aria-selected="false" tabindex="-1" data-block="dark"><span>view</span></button>
+            <i data-block="stick"></i>
+            <button type="button" role="tab" id="tab-sound" aria-controls="panel-sound" aria-selected="false" tabindex="-1" data-block="dark"><span>sound</span></button>
           </div>
 
           <div class="scroller">
@@ -141,6 +143,22 @@
                 <h2>your row colors</h2>
                 <div id="row-colors"></div>
                 <p>Primary is the row your mouse moves, secondary the row your keyboard moves. Only you see these colors.</p>
+              </div>
+
+              <div class="panel" role="tabpanel" id="panel-sound" aria-labelledby="tab-sound" hidden>
+                <h2>volume</h2>
+                <div class="slider">
+                  <b data-block="light">Off</b>
+                  <div class="track">
+                    <i data-block="stick"></i>
+                    <input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Volume" />
+                    <output id="volume-value" data-block="second"></output>
+                  </div>
+                  <b data-block="light">Loud</b>
+                </div>
+                <h2>listen</h2>
+                <div id="samples"></div>
+                <p>The sounds of the ball in a match.</p>
               </div>
             </div>
           </div>

@@ -132,7 +132,7 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The page opens with a start menu: create a game or open the settings.
-The settings have three tabs: the keybinds (split into row movement, presets and other), the mouse sensitivity from 0 to 1, and the view. The view has the height of
+The settings have four tabs: the keybinds (split into row movement, presets and other), the mouse sensitivity from 0 to 1, the view, and the sound, with its volume and a button to listen to each. The view has the height of
 the player, from 150 to 210 cm, which raises or lowers the camera (`src/client/settings/player-height.ts`), and the colours of
 the two rows in hand (`src/client/settings/row-colors.ts`), which are none of the team colours. The team colours, the
 ball and the arena are picked in the lobby of a game, and the next game you create looks the same. A
@@ -147,6 +147,10 @@ of those that players can pick. The key list is in `src/client/settings/keybinds
 `src/client/ui/menu-blocks.ts` draws an inked 3D block behind each menu element, and
 `MENU` in `palette.ts` has the colours of the menu and of the cards on the pitch. The fonts, Bangers and
 Balsamiq Sans, come from Google Fonts, so without a connection the menu falls back to a system font.
+
+The ball sounds like a billiard ball: a click on a figure, a knock on a wall or the pitch, a drop into the goal, and
+a roll that follows its speed. Harder hits are louder and brighter. `src/client/sound` finds the hits in the steps of the
+physics (`ears.ts`) and makes the sounds without sound files (`ball-sounds.ts`). There is no music.
 
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.
@@ -211,6 +215,7 @@ new game to try a change. The parts marked PHYSICS change the locked runs of the
 | `src/core` | The simulation: no DOM, no three.js, no clock. Runs unchanged in the browser and on the server |
 | `src/net` | What the server and the browsers share: rooms, seats, messages, colours and the running of a match |
 | `src/client` | The page: `main.ts` ties it together and `online.ts` plays a match over the network. `style.css` holds the basics, and each folder has the styles of its own part |
+| `src/client/sound` | The sounds of the ball |
 | `src/client/table` | The table, the ball and the arenas in three.js |
 | `src/client/field` | The lobby and the screen after a match, with the players as cards on the pitch |
 | `src/client/settings` | Keys, presets, row colours and the other settings |

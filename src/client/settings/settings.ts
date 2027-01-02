@@ -12,6 +12,8 @@ export interface Settings extends TableLook {
   name: string;
   /** From 0, slow and precise, to 1, fast. */
   mouseSensitivity: number;
+  /** Of the sounds of the ball, from 0 for silence to 1. */
+  volume: number;
   /** How tall the player at the table is, in cm. Sets the height of the camera. */
   playerHeight: number;
   /** For the two rows in this player's hands. Nobody else sees them. */
@@ -27,8 +29,8 @@ const KEY = 'pilkarzyk-settings';
 /** Saved with the colours, to notice that the palette has changed since. */
 const PALETTE_NOW = COLOR_LIST.map(({ hex }) => hex).join(' ');
 
-/** Within 0 to 1, in the slider's steps of 0.01. */
-export function readSensitivity(value: number): number {
+/** Within 0 to 1, in the steps of 0.01 that the sliders for the mouse and the volume have. */
+export function readShare(value: number): number {
   return Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
 }
 
@@ -43,11 +45,12 @@ export function parseSettings(text: string | null): Settings {
   } catch {
     // Broken text; the defaults stay.
   }
-  const { name, mouseSensitivity, playerHeight, rowColors, keys, keysVersion, presets, ball, arena, spinFoul, palette } = saved;
+  const { name, mouseSensitivity, volume, playerHeight, rowColors, keys, keysVersion, presets, ball, arena, spinFoul, palette } = saved;
   return {
     ...readLook(palette === PALETTE_NOW ? saved : { ball, arena, spinFoul }),
     name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '',
-    mouseSensitivity: Number.isFinite(mouseSensitivity) ? readSensitivity(mouseSensitivity as number) : 0.5,
+    mouseSensitivity: Number.isFinite(mouseSensitivity) ? readShare(mouseSensitivity as number) : 0.5,
+    volume: Number.isFinite(volume) ? readShare(volume as number) : 0.8,
     playerHeight: Number.isFinite(playerHeight) ? readHeight(playerHeight as number) : USUAL_HEIGHT,
     rowColors: readRowColors(rowColors),
     keys: readKeys(keysVersion === KEYS_VERSION ? keys : moveOldKeys(keys)),
