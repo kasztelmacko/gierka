@@ -1,5 +1,5 @@
 import { ball } from './ball.ts';
-import { BALL_INERTIA, BALL_R, BOUNCE_LOSS, FIELD_HALF_X, FOOT_BOUNCE, FOOT_BOUNCE_FRONT, GOAL_HALF_Y, ROD_COUNT } from './constants.ts';
+import { BALL_INERTIA, BALL_R, BAR_BOTTOM, BAR_THICKNESS, BOUNCE_LOSS, FIELD_HALF_X, FOOT_BOUNCE, FOOT_BOUNCE_FRONT, GOAL_HALF_Y, ROD_COUNT } from './constants.ts';
 import { contact, place } from './gaps.ts';
 import { sqrt } from './math.ts';
 import { heldRod, moveA, moveY, ROD_INERTIA, ROD_MASS, setMotion } from './rods.ts';
@@ -220,14 +220,17 @@ export function findImpulses(t: number): void {
  */
 export const lastHits = { row: 0, wall: 0, post: 0, ground: 0 };
 
-/** How thick the posts of a goal are for the sound, in mm. */
-const POST = 10;
+/**
+ * How far from the edge of a goal the ball still sounds like it hit the post, in mm, in each direction. It is much more than
+ * the posts that are seen, which the ball hardly ever meets.
+ */
+const POST = 40;
 
-/** Whether the ball touches a post or the crossbar there, and not the wall beside it or the pitch below. */
+/** Whether the ball touches a post or the crossbar there, and not the wall further away or the pitch below. */
 function onPost({ gap, nx, ny, nz }: Touch): boolean {
   const reach = BALL_R + gap;
   const [x, y, z] = [Math.abs(ball.x - nx * reach), Math.abs(ball.y - ny * reach), ball.z - nz * reach];
-  return Math.abs(x - FIELD_HALF_X) < POST && y < GOAL_HALF_Y + POST && z > 1;
+  return Math.abs(x - FIELD_HALF_X) < POST && y < GOAL_HALF_Y + POST && z > 1 && z < BAR_BOTTOM + BAR_THICKNESS + POST;
 }
 
 export function noteHits(): void {

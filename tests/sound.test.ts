@@ -33,7 +33,7 @@ test('a ball that hits a wall is heard once, as hard as it hit', () => {
   expect(walls[0].speed).toBeLessThan(4);
 });
 
-test('a post and the crossbar are heard as such, and the wall beside them is not', () => {
+test('a post and the crossbar are heard as such, and the wall further away is not', () => {
   /** A ball that flies at the goal line from this far across and this high, in mm. */
   const shot = (y: number, z: number) => {
     const state = createState({ ball: [540, y] });
@@ -43,8 +43,8 @@ test('a post and the crossbar are heard as such, and the wall beside them is not
   };
   for (const side of [1, -1]) {
     expect(shot(side * 95, 18)[0]).toBe('post');
-    expect(shot(side * 106, 18)[0]).toBe('post');
-    expect(shot(side * 125, 18)[0]).toBe('wall');
+    expect(shot(side * 135, 18)[0]).toBe('post');
+    expect(shot(side * 150, 18)[0]).toBe('wall');
   }
   expect(shot(0, 90)[0]).toBe('post');
   // Into the goal, past the posts.
