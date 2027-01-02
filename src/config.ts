@@ -88,7 +88,7 @@ export const CONFIG = {
   /** How loud each sound is, from 0 to 1. The player sets the volume of them all in the settings. */
   sound: {
     /** The ball hits a figure or a bar, a wall, or falls on the pitch. */
-    row: 0.9,
+    row: 0.8,
     wall: 0.7,
     ground: 0.5,
     /** The ball falls into the goal. */

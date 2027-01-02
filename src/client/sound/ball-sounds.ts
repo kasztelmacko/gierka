@@ -17,6 +17,14 @@ interface Recipe {
   readonly seconds: number;
   /** How many times as long as two balls the ball touches it. Longer is duller. */
   readonly contact: number;
+  /** How many times as large as a billiard ball it sounds. Larger is lower. */
+  readonly size?: number;
+  /** How much the click grows beside the body with the speed: 0 is not at all. It makes hard hits snap. */
+  readonly snap?: number;
+  /** The body starts this many times higher, and falls to its place in about this many ms, which gives it a punch. */
+  readonly punch?: readonly [times: number, ms: number];
+  /** Above 0 it is pressed together, which makes it fuller. */
+  readonly press?: number;
   /** The wood or stone that is hit. */
   readonly body: readonly Tone[];
   /** How loud the room answers. */
@@ -30,8 +38,11 @@ export const KNOCKS = ['row', 'wall', 'ground', 'goal'] as const;
 export type Knock = (typeof KNOCKS)[number];
 
 export const RECIPES: Readonly<Record<Knock, Recipe>> = {
-  /** As if it were another billiard ball. */
-  row: { seconds: 0.3, contact: 1, body: [[170, 0.16, 16], [420, 0.1, 8]], room: 0.05 },
+  /** A big, heavy ball on something solid: low and full, with a hard start, and over at once. */
+  row: {
+    seconds: 0.16, contact: 1.5, size: 1.6, punch: [1.5, 4], press: 1.4, snap: 0.25,
+    body: [[115, 0.45, 20], [215, 0.6, 14], [390, 0.5, 8], [680, 0.35, 5]], room: 0.012,
+  },
   /** The wooden edge of the table. */
   wall: { seconds: 0.35, contact: 3, body: [[145, 0.5, 30], [290, 0.45, 18], [560, 0.3, 10], [980, 0.15, 5]], room: 0.045 },
   /** The stone under the cloth. */
@@ -70,13 +81,13 @@ function level(samples: Float32Array<ArrayBuffer>, peak: number): Float32Array<A
  * What the air does when two balls push each other away: each is a sphere that jumps to another speed, in opposite
  * directions, and the far one is heard a moment later. `apart` is that moment, as a share of the longest there is.
  */
-function click(contactMs: number, apart: number, rate: number): Float32Array<ArrayBuffer> {
+function click(contactMs: number, radius: number, apart: number, rate: number): Float32Array<ArrayBuffer> {
   // Finer than the samples, because all of it lasts only some ten of them.
   const fine = 8;
   const dt = 1 / (rate * fine);
   const contact = contactMs / 1000;
-  const fade = SOUND / RADIUS;
-  const late = Math.round(((apart * 2 * RADIUS) / SOUND) / dt);
+  const fade = SOUND / radius;
+  const late = Math.round(((apart * 2 * radius) / SOUND) / dt);
   const push = Math.ceil(contact / dt);
   const ring = Math.ceil(6 / fade / dt);
   const one = new Float32Array(push + ring);
@@ -96,17 +107,18 @@ function click(contactMs: number, apart: number, rate: number): Float32Array<Arr
 }
 
 /** The sound of one hit at this speed in m/s. */
-export function knock({ seconds, contact, body, room, beats = [[0, 1]] }: Recipe, speed: number, take: number, rate: number): Float32Array<ArrayBuffer> {
+export function knock(recipe: Recipe, speed: number, take: number, rate: number): Float32Array<ArrayBuffer> {
+  const { seconds, contact, size = 1, punch: [higher, fallMs] = [1, 1], press = 0, snap = 0, body, room, beats = [[0, 1]] } = recipe;
   const samples = new Float32Array(Math.ceil(seconds * rate));
   const next = random(take + 1);
   const dull = below(3200, rate);
   for (const [start, strength] of beats) {
     const at = Math.round((start / 1000) * rate);
     const contactMs = CONTACT * contact * speed ** -0.2 * (1 + 0.08 * next());
-    const jerk = click(contactMs, 0.75 + 0.25 * next(), rate);
+    const jerk = click(contactMs, RADIUS * size, 0.75 + 0.25 * next(), rate);
     const add = (ms: number, loud: number) => {
       const from = at + Math.round((ms / 1000) * rate);
-      for (let i = 0; i < jerk.length && from + i < samples.length; i++) samples[from + i] += jerk[i] * loud * strength;
+      for (let i = 0; i < jerk.length && from + i < samples.length; i++) samples[from + i] += jerk[i] * loud * strength * speed ** snap;
     };
     add(0, 1);
     // The table throws it back at once, the walls of the room later.
@@ -117,11 +129,14 @@ export function knock({ seconds, contact, body, room, beats = [[0, 1]] }: Recipe
       const ms = ((i - at) / rate) * 1000;
       echo += (next() - echo) * dull;
       let v = echo * room * Math.min(1, ms / 6) * Math.exp(-ms / 55);
+      // The time as a tone that falls has lived it.
+      const lived = ms + (higher - 1) * fallMs * (1 - Math.exp(-ms / fallMs));
       // The push gets through to the table as quickly as the balls touch.
-      for (const [hz, loud, fade] of tones) v += loud * Math.sin((2 * Math.PI * hz * ms) / 1000) * Math.exp(-ms / fade) * Math.min(1, ms / contactMs);
+      for (const [hz, loud, fade] of tones) v += loud * Math.sin((2 * Math.PI * hz * lived) / 1000) * Math.exp(-ms / fade) * Math.min(1, ms / contactMs);
       samples[i] += v * strength;
     }
   }
+  if (press > 0) for (let i = 0; i < samples.length; i++) samples[i] = Math.tanh(samples[i] * press);
   // It does not end with a jump.
   const end = 0.03 * rate;
   return level(samples.map((v, i) => v * Math.min(1, (samples.length - 1 - i) / end)), 0.9);

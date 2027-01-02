@@ -133,14 +133,15 @@ test('the sounds start and end in silence and never clip', () => {
   expect(Math.abs(rolling[0] - rolling[rolling.length - 1])).toBeLessThan(0.3);
 });
 
-test('two balls click within a few milliseconds, brighter when they meet harder, and a wall is duller', () => {
-  const clicks = SPEEDS.map((speed) => knock(RECIPES.row, speed, 0, RATE));
-  for (const samples of clicks) {
-    const energy = (from: number, to: number) => samples.slice(from, to).reduce((sum, v) => sum + v * v, 0);
-    expect(energy(0, 0.005 * RATE) / energy(0, samples.length)).toBeGreaterThan(0.7);
+test('a hit on a figure starts hard, is full and low, and is over at once', () => {
+  const hits = SPEEDS.map((speed) => knock(RECIPES.row, speed, 0, RATE));
+  for (const samples of hits) {
+    const energy = (from: number, to: number) => samples.slice(from * RATE, to * RATE).reduce((sum, v) => sum + v * v, 0);
+    expect(samples.slice(0, 0.003 * RATE).reduce((max, v) => Math.max(max, Math.abs(v)), 0)).toBeGreaterThan(0.6);
+    expect(energy(0, 0.04) / energy(0, 1)).toBeGreaterThan(0.97);
+    expect(brightness(samples)).toBeLessThan(0.15);
   }
-  expect(brightness(clicks.at(-1)!)).toBeGreaterThan(brightness(clicks[0]));
-  expect(brightness(knock(RECIPES.wall, 3, 0, RATE))).toBeLessThan(brightness(clicks[2]) / 2);
+  expect(brightness(hits.at(-1)!)).toBeGreaterThan(brightness(hits[0]));
 });
 
 test('the roll is a smooth rush without hiss', () => {
