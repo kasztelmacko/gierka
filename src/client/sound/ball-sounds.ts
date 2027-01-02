@@ -34,15 +34,15 @@ export const KNOCKS = ['row', 'wall', 'ground', 'goal'] as const;
 export type Knock = (typeof KNOCKS)[number];
 
 export const RECIPES: Readonly<Record<Knock, Recipe>> = {
-  /** A big, heavy ball on something solid all through: a hard start, and over at once. */
-  row: { seconds: 0.12, contact: 1.5, size: 1.6, thud: [0.7, 0.7, 1], press: 1.4, snap: 0.18 },
+  /** A light ball on something solid all through: a hard start, and over at once. */
+  row: { seconds: 0.12, contact: 1.3, size: 1.6, thud: [0.54, 0.52, 1.66], press: 1.4, snap: 0.18 },
   /** A thick wooden beam: lower and duller than a figure. */
-  wall: { seconds: 0.14, contact: 2, size: 2, thud: [0.8, 0.7, 0.9], press: 1.4, snap: 0.1 },
+  wall: { seconds: 0.14, contact: 1.2, size: 1.7, thud: [0.46, 0.51, 1.27], press: 1.4, snap: 0.1 },
   /** The stone under the cloth, which takes the edge off. */
-  ground: { seconds: 0.12, contact: 1.9, size: 1.6, thud: [0.9, 0.65, 1.15], press: 1, snap: 0.1 },
+  ground: { seconds: 0.12, contact: 1.2, size: 1.8, thud: [0.67, 0.5, 1.7], press: 1, snap: 0.1 },
   /** It drops into the goal, and settles. */
   goal: {
-    seconds: 0.6, contact: 1.8, size: 2, thud: [0.8, 0.7, 0.8], press: 1.6, snap: 0,
+    seconds: 0.6, contact: 0.9, size: 1.3, thud: [0.46, 0.51, 1.13], press: 1.6, snap: 0,
     beats: [[0, 1], [130, 0.6], [220, 0.35], [280, 0.18]],
   },
 };
@@ -111,6 +111,10 @@ function solid([loud, swings, higher]: Recipe['thud'], next: () => number): numb
   });
 }
 
+/** The thud starts this many times higher, and falls to its place in about this many ms, which makes it pop like in a comic. */
+const POP = 1.5;
+const POP_MS = 3;
+
 /** The sound of one hit at this speed in m/s. */
 export function knock(recipe: Recipe, speed: number, take: number, rate: number): Float32Array<ArrayBuffer> {
   const { seconds, contact, size, thud, press, snap, beats = [[0, 1]] } = recipe;
@@ -124,9 +128,11 @@ export function knock(recipe: Recipe, speed: number, take: number, rate: number)
     const tones = solid(thud, next);
     for (let i = at; i < samples.length; i++) {
       const ms = ((i - at) / rate) * 1000;
+      // The time as a tone that falls has lived it.
+      const lived = ms + (POP - 1) * POP_MS * (1 - Math.exp(-ms / POP_MS));
       // The push gets through to the table as quickly as the balls touch.
       const through = strength * Math.min(1, ms / contactMs);
-      for (const [hz, loud, fade] of tones) samples[i] += loud * Math.sin((2 * Math.PI * hz * ms) / 1000) * Math.exp(-ms / fade) * through;
+      for (const [hz, loud, fade] of tones) samples[i] += loud * Math.sin((2 * Math.PI * hz * lived) / 1000) * Math.exp(-ms / fade) * through;
     }
   }
   // It does not end with a jump.
