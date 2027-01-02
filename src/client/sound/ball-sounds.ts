@@ -35,14 +35,14 @@ export type Knock = (typeof KNOCKS)[number];
 
 export const RECIPES: Readonly<Record<Knock, Recipe>> = {
   /** A light ball on something solid all through: a hard start, and over at once. */
-  row: { seconds: 0.12, contact: 1.3, size: 1.6, thud: [0.54, 0.52, 1.66], press: 1.4, snap: 0.18 },
+  row: { seconds: 0.12, contact: 1.38, size: 1.64, thud: [0.77, 0.5, 2.75], press: 1.4, snap: 0.18 },
   /** A thick wooden beam: lower and duller than a figure. */
-  wall: { seconds: 0.14, contact: 1.2, size: 1.7, thud: [0.46, 0.51, 1.27], press: 1.4, snap: 0.1 },
+  wall: { seconds: 0.14, contact: 1.07, size: 1.07, thud: [0.5, 0.52, 2.25], press: 1.4, snap: 0.1 },
   /** The stone under the cloth, which takes the edge off. */
-  ground: { seconds: 0.12, contact: 1.2, size: 1.8, thud: [0.67, 0.5, 1.7], press: 1, snap: 0.1 },
+  ground: { seconds: 0.12, contact: 1.69, size: 1.45, thud: [1.01, 0.5, 2.71], press: 1, snap: 0.1 },
   /** It drops into the goal, and settles. */
   goal: {
-    seconds: 0.6, contact: 0.9, size: 1.3, thud: [0.46, 0.51, 1.13], press: 1.6, snap: 0,
+    seconds: 0.6, contact: 1.1, size: 1.64, thud: [0.62, 0.52, 2.05], press: 1.6, snap: 0,
     beats: [[0, 1], [130, 0.6], [220, 0.35], [280, 0.18]],
   },
 };
