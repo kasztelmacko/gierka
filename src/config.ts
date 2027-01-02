@@ -17,7 +17,7 @@ export const CONFIG = {
     /** The countdown starts at this number, and each number stays this long. */
     countFrom: 3,
     countStep: 0.8,
-    /** After a goal the rows stay where they are for a moment, then glide back to the middle for this long. */
+    /** After a goal, or after the ball left play, the rows stay where they are for a moment, then glide back to the middle for this long. */
     rowsStay: 0.4,
     rowsGlide: 0.8,
     /** A ball that lies still this long where no figure reaches it is out of play. */

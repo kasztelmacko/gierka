@@ -119,7 +119,7 @@ test('after a goal the ball is thrown into the middle, but a match that is won s
   expect(game.state[S.score_team_1]).toBe(MAX_SCORE);
 });
 
-test('after a goal all rows glide back to the middle, upright, before the toss, but not after the ball left play', () => {
+test('after a goal, or when the ball left play, all rows glide back to the middle, upright, before the toss', () => {
   const gliding = (s: SimState) => {
     const passed = GOAL_PAUSE_TICKS - s[S.goalTimer] - ROWS_STAY_TICKS;
     return passed >= 0 && passed < ROWS_GLIDE_TICKS;
@@ -156,17 +156,16 @@ test('after a goal all rows glide back to the middle, upright, before the toss, 
     expect(s[S.stranded]).toBe(0);
     return { s, slid, turned, waited, upright };
   };
-  const goal = played({ ball: [570, 0] }, 6);
-  expect(goal.s[S.score_team_1]).toBe(1);
-  expect(goal.upright).toBe(true);
-  // No jumps, and in place well before the ball.
-  expect(goal.slid).toBeLessThan(0.3);
-  expect(goal.turned).toBeLessThan(0.005);
-  expect(goal.waited).toBeGreaterThan(1.5 * TICK_RATE);
-  // Halfway between two rows no foot reaches the ball.
-  const out = played({ ball: [150, 0] }, 0);
-  expect(out.s[S.score_team_1]).toBe(0);
-  expect(out.s[rodBase(4) + R.y]).toBe(toUnits(50));
+  // Into the goal, and halfway between two rows, where no foot reaches the ball.
+  for (const [x, vx, score] of [[570, 6, 1], [150, 0, 0]] as const) {
+    const { s, slid, turned, waited, upright } = played({ ball: [x, 0] }, vx);
+    expect(s[S.score_team_1]).toBe(score);
+    expect(upright).toBe(true);
+    // No jumps, and in place well before the ball.
+    expect(slid).toBeLessThan(0.3);
+    expect(turned).toBeLessThan(0.005);
+    expect(waited).toBeGreaterThan(1.5 * TICK_RATE);
+  }
 });
 
 test('a countdown of 3, 2, 1 ends when the new ball drops', () => {

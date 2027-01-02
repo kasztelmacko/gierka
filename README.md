@@ -122,8 +122,8 @@ in a direction that is free of figures at that moment, but players can still get
 
 During the countdown to the first toss there is no ball on the table.
 
-After a goal, or when the ball has left play, a countdown of 3, 2, 1 comes before the toss. After
-a goal all rows first glide back to the middle, upright, and then listen to the players again.
+After a goal, or when the ball has left play, a countdown of 3, 2, 1 comes before the toss.
+All rows first glide back to the middle, upright, and then listen to the players again.
 
 The curve of the toss is in `src/config.ts`. The simulation itself draws nothing: it gets one
 random number, so the same number gives the same toss.

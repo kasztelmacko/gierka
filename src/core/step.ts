@@ -133,8 +133,8 @@ function updateGoal(s: SimState): void {
   }
   const x = toMm(s[S.ballX]);
   if (isOutside(arena, x, toMm(s[S.ballY])) || s[S.stranded] >= STRANDED_TICKS) {
-    // Out of play: no goal, the ball just comes back to its spot.
-    s[S.stranded] = 0;
+    // Out of play: no goal, the ball just comes back to its spot, and the rows to the middle.
+    s[S.stranded] = 1;
     s[S.goalTimer] = GOAL_PAUSE_TICKS;
     return;
   }

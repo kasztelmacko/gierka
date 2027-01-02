@@ -8,7 +8,7 @@ import { I, type TickInput } from './input.ts';
 import { clamp, round } from './math.ts';
 import { R, rodBase, S, type SimState, toMm, toUnits } from './state.ts';
 
-// How the rows move: after the hand that holds them, by themselves, and back to the middle after a goal.
+// How the rows move: after the hand that holds them, by themselves, and back to the middle when the ball is gone.
 
 /** How far a hand winds up a row against a trapped ball: a turn, and a slide in position units. */
 const PRESS_UNITS = PRESS_TRAVEL / LEG_LENGTH / RAD_PER_UNIT;
@@ -133,18 +133,19 @@ function slideRod(s: SimState, rod: number, asked: number): void {
   moveY[rod] = clamp(poseY[rod] + vy, -travel, travel) - poseY[rod];
 }
 
-/** Share of the time that has passed while the rows go back after a goal, or null if they do not. */
+/** Share of the time that has passed while the rows go back after a goal or after the ball left play, or null if they do not. */
 export function glideTime(s: SimState): number | null {
-  const afterGoal = s[S.goalTimer] > 0 && s[S.stranded] !== 0;
+  // Not before the first toss of a match, when they stand there already.
+  const ballGone = s[S.goalTimer] > 0 && s[S.stranded] !== 0;
   const time = (GOAL_PAUSE_TICKS - s[S.goalTimer] - ROWS_STAY_TICKS) / ROWS_GLIDE_TICKS;
-  return afterGoal && time >= 0 && time < 1 ? time : null;
+  return ballGone && time >= 0 && time < 1 ? time : null;
 }
 
 /** Share of the way back to the middle that is left after this share of the time. Starts and ends gently. */
 const wayLeft = (time: number) => 1 - time * time * (3 - 2 * time);
 
 /**
- * After a goal the rows glide back to the middle, upright, whatever the hands do. This is one tick
+ * Then the rows glide back to the middle, upright, whatever the hands do. This is one tick
  * of it, which starts after this share of the time.
  */
 export function returnRods(s: SimState, time: number): void {

@@ -7,7 +7,7 @@ import { PI } from './math.ts';
 const { match, row, ball, bounce, trap } = CONFIG;
 
 /** Bump whenever a change alters simulation results. */
-export const PHYSICS_VERSION = 46;
+export const PHYSICS_VERSION = 47;
 
 /**
  * Ticks per second. Within a tick a rod turns at an even rate while the arc of the leg speeds
@@ -241,7 +241,7 @@ export const GOAL_PAUSE_TICKS = match.pause * TICK_RATE;
 /** The pause ends with a countdown from this number, each for this long. */
 export const COUNT_FROM = match.countFrom;
 export const COUNT_TICKS = match.countStep * TICK_RATE;
-/** This long after a goal the rows start to glide back to the middle, and they take this long. */
+/** This long after a goal, or after the ball left play, the rows start to glide back to the middle, and they take this long. */
 export const ROWS_STAY_TICKS = match.rowsStay * TICK_RATE;
 export const ROWS_GLIDE_TICKS = match.rowsGlide * TICK_RATE;
 
