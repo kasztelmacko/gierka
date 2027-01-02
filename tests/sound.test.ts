@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, step, TICK_RATE, toMm, toUnits } from '../src/core/index.ts';
 import { Ears, type Sound } from '../src/client/sound/ears.ts';
-import { echo, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from '../src/client/sound/ball-sounds.ts';
+import { echo, ECHOES, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from '../src/client/sound/ball-sounds.ts';
 
 const perTick = (metres: number) => toUnits((metres * 1000) / TICK_RATE);
 
@@ -202,15 +202,16 @@ test('a ball that is dropped on the pitch is heard at each bounce', () => {
   expect(bounces[0].speed).toBeGreaterThan(1);
 });
 
-test('the echo of the roll comes up and fades softly, without a second sound in it', () => {
-  for (const ear of [0, 1] as const) {
-    const samples = echo(RATE, ear);
+test('each echo comes up and fades softly, without a second sound in it', () => {
+  for (const of of ['roll', 'hit'] as const) {
+    const samples = echo(of, RATE, 0);
+    const { fade, rise } = ECHOES[of];
     const loud = (from: number) => {
-      const part = samples.slice(from * RATE, (from + 0.05) * RATE);
+      const part = samples.slice(from * RATE, (from + rise) * RATE);
       return Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length);
     };
     expect(Math.abs(samples[0])).toBeLessThan(0.01);
-    expect(loud(0)).toBeLessThan(loud(0.1));
-    expect(loud(1.5)).toBeLessThan(loud(0.1) / 50);
+    expect(loud(0)).toBeLessThan(loud(2 * rise));
+    expect(loud(5 * fade)).toBeLessThan(loud(2 * rise) / 50);
   }
 });

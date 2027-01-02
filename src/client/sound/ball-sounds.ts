@@ -177,22 +177,26 @@ export function roll(rate: number): Float32Array<ArrayBuffer> {
   return level(samples, 0.9);
 }
 
-/** Seconds of the echo, and the time in which it fades to a third. */
-const ECHO_SECONDS = 1.6;
-const ECHO_FADE = 0.3;
-/** It rises for this long, in seconds, so that nothing comes back as a second sound, which would be like in a tube. */
-const ECHO_RISE = 0.05;
+/**
+ * The echo of the roll, and the shorter one of the hits, which come quickly one after another: the time in seconds in
+ * which it fades to a third, and the time in which it rises, so that nothing comes back as a second sound, which would
+ * be like in a tube.
+ */
+export const ECHOES = { roll: { fade: 0.3, rise: 0.05 }, hit: { fade: 0.12, rise: 0.02 } } as const;
+export type Echo = keyof typeof ECHOES;
 
 /** The echo of a large, soft room, for one ear. Each ear has its own, which makes it wide. */
-export function echo(rate: number, ear: 0 | 1): Float32Array<ArrayBuffer> {
-  const samples = new Float32Array(Math.ceil(ECHO_SECONDS * rate));
+export function echo(of: Echo, rate: number, ear: 0 | 1): Float32Array<ArrayBuffer> {
+  const { fade, rise } = ECHOES[of];
+  const seconds = 5.3 * fade;
+  const samples = new Float32Array(Math.ceil(seconds * rate));
   const next = random(2 + ear);
   const soft = below(700, rate);
   let v = 0;
   for (let i = 0; i < samples.length; i++) {
     const s = i / rate;
     v += (next() - v) * soft;
-    samples[i] = v * (1 - Math.exp(-s / ECHO_RISE)) * Math.exp(-s / ECHO_FADE) * (1 - s / ECHO_SECONDS);
+    samples[i] = v * (1 - Math.exp(-s / rise)) * Math.exp(-s / fade) * (1 - s / seconds);
   }
   return level(samples, 0.9);
 }

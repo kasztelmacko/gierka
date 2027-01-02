@@ -1,6 +1,6 @@
 import { CONFIG } from '../../config.ts';
 import { BALL_R, FIELD_HALF_X, FIELD_HALF_Y, S, type Team, TICK_RATE, toMm } from '../../core/index.ts';
-import { echo, type Knock, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from './ball-sounds.ts';
+import { type Echo, echo, type Knock, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from './ball-sounds.ts';
 import type { Sound } from './ears.ts';
 
 const { quietest, loudest } = CONFIG.sound;
@@ -9,9 +9,8 @@ const WIDTH = 0.45;
 /** The roll swells after the ball in about this time, in seconds, and fades in the longer one, so that it never jumps. */
 const SWELL = 0.12;
 const FADE = 0.3;
-/** How loud the roll itself is, and how loud its echo. */
+/** How loud the roll is beside its echo. */
 const DRY = 0.7;
-const ECHO = 0.55;
 /** A ball this far above the pitch, in mm, does not roll. */
 const LIFTED = 1;
 /** From this speed on, in m/s, the roll is at its loudest. */
@@ -28,6 +27,8 @@ const SAMPLE_SECONDS = 2.5;
 interface Output {
   readonly context: AudioContext;
   readonly master: GainNode;
+  /** What goes in here comes back as the echo of a hit. */
+  readonly hitEcho: AudioNode;
   /** All takes of each hit, one list for each of the speeds. */
   readonly knocks: Readonly<Record<Knock, AudioBuffer[][]>>;
   readonly roll: { gain: GainNode; pan: StereoPannerNode; source: AudioBufferSourceNode };
@@ -90,7 +91,7 @@ export class Speaker {
   private knock(name: Knock, speed: number, loud: number, x: number): void {
     const { output } = this;
     if (!output || output.context.state === 'closed' || document.hidden || this.volume === 0) return;
-    const { context, master, knocks } = output;
+    const { context, master, hitEcho, knocks } = output;
     const off = SPEEDS.map((other) => Math.abs(Math.log(speed / other)));
     const takes = knocks[name][off.indexOf(Math.min(...off))];
     const source = new AudioBufferSourceNode(context, {
@@ -99,6 +100,7 @@ export class Speaker {
     });
     const gain = new GainNode(context, { gain: loud * CONFIG.sound[name] });
     source.connect(gain).connect(new StereoPannerNode(context, { pan: this.panOf(x) })).connect(master);
+    gain.connect(hitEcho);
     source.start();
   }
 
@@ -151,9 +153,15 @@ function connect(volume: number): Output {
   const pan = new StereoPannerNode(context);
   source.connect(gain);
   gain.connect(pan).connect(new GainNode(context, { gain: DRY })).connect(master);
-  const room = context.createBuffer(2, echo(rate, 0).length, rate);
-  for (const ear of [0, 1] as const) room.copyToChannel(echo(rate, ear), ear);
-  gain.connect(new ConvolverNode(context, { buffer: room })).connect(new GainNode(context, { gain: ECHO })).connect(master);
+  const echoOf = (of: Echo, loud: number) => {
+    const ears = [echo(of, rate, 0), echo(of, rate, 1)];
+    const buffer = context.createBuffer(2, ears[0].length, rate);
+    ears.forEach((samples, ear) => buffer.copyToChannel(samples, ear));
+    const node = new ConvolverNode(context, { buffer });
+    node.connect(new GainNode(context, { gain: loud })).connect(master);
+    return node;
+  };
+  gain.connect(echoOf('roll', CONFIG.sound.rollEcho));
   source.start();
-  return { context, master, knocks, roll: { gain, pan, source } };
+  return { context, master, hitEcho: echoOf('hit', CONFIG.sound.hitEcho), knocks, roll: { gain, pan, source } };
 }

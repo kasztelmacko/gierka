@@ -95,6 +95,9 @@ export const CONFIG = {
     goal: 1,
     /** The ball rolls, at its loudest. */
     roll: 0.3,
+    /** How strong the echo of the rolling ball is, and that of every hit. 0 is none. */
+    rollEcho: 0.3,
+    hitEcho: 0.9,
     /** Hits slower than this, in m/s, make no sound, and from the other speed on they are as loud as can be. */
     quietest: 0.12,
     loudest: 5,
