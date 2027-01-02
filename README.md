@@ -148,7 +148,7 @@ of those that players can pick. The key list is in `src/client/settings/keybinds
 `MENU` in `palette.ts` has the colours of the menu and of the cards on the pitch. The fonts, Bangers and
 Balsamiq Sans, come from Google Fonts, so without a connection the menu falls back to a system font.
 
-The ball sounds like a light ball on solid wood: a hard, short knock on a figure, a duller one on a wall or the pitch, and
+The ball sounds like a light ball on solid wood: a hard, short knock on a figure, a duller one on a wall or the pitch, a short clank on a post or the crossbar, and
 a soft rush like wind, with an echo, that follows its speed as it rolls. Harder hits are louder and brighter. After a goal the ball swishes into a net and drops, the same in every
 arena, and the countdown has a note for each number and a higher one for the ball. There is no music.
 

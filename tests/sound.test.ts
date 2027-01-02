@@ -33,6 +33,34 @@ test('a ball that hits a wall is heard once, as hard as it hit', () => {
   expect(walls[0].speed).toBeLessThan(4);
 });
 
+test('a post and the crossbar are heard as such, and the wall beside them is not', () => {
+  /** A ball that flies at the goal line from this far across and this high, in mm. */
+  const shot = (y: number, z: number) => {
+    const state = createState({ ball: [540, y] });
+    state[S.ballZ] = toUnits(z);
+    state[S.ballVX] = perTick(4);
+    return listen(state, TICK_RATE / 20).filter(({ surface }) => surface === 'post' || surface === 'wall').map(({ surface }) => surface);
+  };
+  for (const side of [1, -1]) {
+    expect(shot(side * 95, 18)[0]).toBe('post');
+    expect(shot(side * 106, 18)[0]).toBe('post');
+    expect(shot(side * 125, 18)[0]).toBe('wall');
+  }
+  expect(shot(0, 90)[0]).toBe('post');
+  // Into the goal, past the posts.
+  expect(shot(0, 18)).not.toContain('post');
+});
+
+test('a post rings for a moment, unlike wood, and is soon still', () => {
+  for (const speed of SPEEDS) {
+    const energy = (samples: Float32Array, from: number) => samples.slice(from * RATE).reduce((sum, v) => sum + v * v, 0);
+    const post = hitWave(HIT_RECIPES.post, speed, 0, RATE);
+    expect(energy(post, 0.05)).toBeGreaterThan(20 * energy(hitWave(HIT_RECIPES.row, speed, 0, RATE), 0.05));
+    expect(energy(post, 0.05) / energy(post, 0)).toBeGreaterThan(0.05);
+    expect(energy(post, 0.2) / energy(post, 0)).toBeLessThan(0.01);
+  }
+});
+
 test('a ball that lies or rolls hits nothing', () => {
   expect(listen(createState({ ball: [0, 0] }), TICK_RATE)).toEqual([]);
   const rolling = createState({ ball: [0, -200] });
@@ -157,7 +185,7 @@ test('the roll is a smooth rush without hiss', () => {
 });
 
 test('every hit is solid: no tone stands out, and none is missing, as in a hollow thing', () => {
-  for (const name of SURFACES) {
+  for (const name of SURFACES.filter((surface) => surface !== 'post')) {
     for (let variant = 0; variant < VARIANTS; variant++) {
       const samples = hitWave(HIT_RECIPES[name], SPEEDS[variant], variant, RATE);
       // How strong each tone is, in dB, in steps of a semitone up to 2 kHz.

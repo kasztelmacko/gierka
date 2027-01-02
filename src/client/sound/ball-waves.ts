@@ -4,7 +4,7 @@ import { fadeOut, lowpass, normalize, seededNoise } from './waveform.ts';
 //
 // Each hit starts like two billiard balls that meet: they push each other away within a third of a millisecond, and
 // that jerk is the click. Below it lies a short thud, which gives it weight. Notes that stand out, gaps between them
-// and quick echoes all sound like an empty tube, so there are none. High tones sound like glass, so the wood swallows
+// and quick echoes all sound like an empty tube, so there are none. Only the steel of a goal rings. High tones sound like glass, so the wood swallows
 // them. A harder hit is shorter, and so brighter.
 
 /** Radius of a billiard ball in metres, and the speed of sound in m/s. */
@@ -28,17 +28,29 @@ interface HitRecipe {
   readonly thud: readonly [loud: number, swings: number, higher: number];
   /** How hard it is pressed together, which makes it fuller. */
   readonly press: number;
+  /** What it rings with after the knock. Only metal does. */
+  readonly ring?: readonly (readonly [hz: number, loud: number, fadeMs: number])[];
 }
 
-/** What the ball hits: a figure or a bar, a wall, or the pitch. */
-export const SURFACES = ['row', 'wall', 'ground'] as const;
+/** What the ball hits: a figure or a bar, a wall, a post or the crossbar of a goal, or the pitch. */
+export const SURFACES = ['row', 'wall', 'post', 'ground'] as const;
 export type Surface = (typeof SURFACES)[number];
+
+/**
+ * A thick steel bar, struck. Its tones do not belong to one note, and they are close together and soon gone, so that it
+ * clanks. A few clear notes would be a tube, and only high ones would be glass.
+ */
+const STEEL = [
+  [430, 0.3, 60], [760, 0.4, 75], [1187, 0.5, 75], [1640, 0.38, 60], [2322, 0.3, 45], [3000, 0.16, 30], [3840, 0.1, 20],
+] as const;
 
 export const HIT_RECIPES: Readonly<Record<Surface, HitRecipe>> = {
   /** A light ball on something solid all through: a hard start, and over at once. */
   row: { seconds: 0.12, contact: 1.42, size: 1.54, thud: [0.94, 0.57, 3.03], press: 1.4, snap: 0.12 },
   /** A thick wooden beam: lower and duller than a figure. */
   wall: { seconds: 0.14, contact: 1.88, size: 1.34, thud: [0.86, 0.56, 2.23], press: 1.4, snap: 0.1 },
+  /** As hard a knock as on a figure, and the steel rings for a moment. */
+  post: { seconds: 0.35, contact: 1.42, size: 1.54, thud: [0.94, 0.57, 3.03], press: 1.4, snap: 0.12, ring: STEEL },
   /** The stone under the cloth, which takes the edge off. */
   ground: { seconds: 0.12, contact: 1.58, size: 1.41, thud: [1.09, 0.56, 2.85], press: 1, snap: 0.1 },
 };
@@ -98,9 +110,12 @@ function thudTones([loud, swings, higher]: HitRecipe['thud'], next: () => number
 const POP = 1.5;
 const POP_MS = 3;
 
+/** How loud the ring is beside the knock. */
+const RING = 0.4;
+
 /** The sound of one hit at this speed in m/s. */
 export function hitWave(recipe: HitRecipe, speed: number, variant: number, rate: number): Float32Array<ArrayBuffer> {
-  const { seconds, contact, size, thud, press, snap } = recipe;
+  const { seconds, contact, size, thud, press, snap, ring } = recipe;
   const samples = new Float32Array(Math.ceil(seconds * rate));
   const next = seededNoise(variant + 1);
   const contactMs = CONTACT * contact * speed ** -0.2 * (1 + 0.08 * next());
@@ -121,6 +136,15 @@ export function hitWave(recipe: HitRecipe, speed: number, variant: number, rate:
     let v = Math.tanh(samples[i] * press);
     for (let k = 0; k < wood.length; k++) v = wood[k] += (v - wood[k]) * soft;
     samples[i] = v;
+  }
+  for (const [usual, loud, fade] of ring ?? []) {
+    const hz = usual * (1 + 0.01 * next());
+    for (let i = 0; i < samples.length; i++) {
+      const s = i / rate;
+      // Steel has each tone twice, nearly the same, which makes it shimmer. A harder hit brings out the high ones.
+      const both = Math.sin(2 * Math.PI * hz * s) + 0.6 * Math.sin(2 * Math.PI * hz * 1.012 * s);
+      samples[i] += RING * loud * (usual / 1000) ** (0.3 * Math.log10(speed)) * both * Math.exp((-s * 1000) / fade) * Math.min(1, (s * 1000) / contactMs);
+    }
   }
   return normalize(fadeOut(samples, 0.03, rate), 0.9);
 }

@@ -183,7 +183,7 @@ function connect(context: AudioContext, sounds: SoundSet) {
     context,
     output,
     echoes,
-    hits: { row: hitsOn(sounds.hits.row), wall: hitsOn(sounds.hits.wall), ground: hitsOn(sounds.hits.ground) },
+    hits: { row: hitsOn(sounds.hits.row), wall: hitsOn(sounds.hits.wall), post: hitsOn(sounds.hits.post), ground: hitsOn(sounds.hits.ground) },
     countdown: { number: bufferOf(sounds.countdown.number), start: bufferOf(sounds.countdown.start) },
     net: bufferOf(sounds.net),
     roll: { source, gain, pan },

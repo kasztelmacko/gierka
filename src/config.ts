@@ -87,9 +87,10 @@ export const CONFIG = {
 
   /** How loud each sound is, from 0 to 1. The player sets the volume of the ball and of the effects in the settings. */
   sound: {
-    /** The ball hits a figure or a bar, a wall, or falls on the pitch. */
+    /** The ball hits a figure or a bar, a wall, a post or the crossbar of a goal, or falls on the pitch. */
     row: 1,
     wall: 0.9,
+    post: 1,
     ground: 0.6,
     /** The net after a goal, and the countdown to the next ball. */
     goal: 1,

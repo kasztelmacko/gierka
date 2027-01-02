@@ -82,7 +82,7 @@ export class HitFinder {
     this.followKick(state, tick, x);
     // A foot that holds the ball down presses it against the pitch or a wall, which is no hit as long as the ball stays.
     const change = Math.hypot(...velocity(state).map((v, i) => v - this.ball[i]));
-    for (const surface of ['wall', 'ground'] as const) this.hear(surface, tick, Math.min(metres(lastHits[surface]), change), x);
+    for (const surface of ['wall', 'post', 'ground'] as const) this.hear(surface, tick, Math.min(metres(lastHits[surface]), change), x);
   }
 
   private followKick(state: SimState, tick: number, x: number): void {

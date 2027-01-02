@@ -1,5 +1,5 @@
 import { ball } from './ball.ts';
-import { BALL_INERTIA, BALL_R, BOUNCE_LOSS, FOOT_BOUNCE, FOOT_BOUNCE_FRONT, ROD_COUNT } from './constants.ts';
+import { BALL_INERTIA, BALL_R, BOUNCE_LOSS, FIELD_HALF_X, FOOT_BOUNCE, FOOT_BOUNCE_FRONT, GOAL_HALF_Y, ROD_COUNT } from './constants.ts';
 import { contact, place } from './gaps.ts';
 import { sqrt } from './math.ts';
 import { heldRod, moveA, moveY, ROD_INERTIA, ROD_MASS, setMotion } from './rods.ts';
@@ -218,12 +218,22 @@ export function findImpulses(t: number): void {
  * How hard the ball hit each thing in the last step: the change of its speed, in mm/tick. What only holds or presses
  * the ball is no hit. It is there for the sounds, and the match does not depend on it either.
  */
-export const lastHits = { row: 0, wall: 0, ground: 0 };
+export const lastHits = { row: 0, wall: 0, post: 0, ground: 0 };
+
+/** How thick the posts of a goal are for the sound, in mm. */
+const POST = 10;
+
+/** Whether the ball touches a post or the crossbar there, and not the wall beside it or the pitch below. */
+function onPost({ gap, nx, ny, nz }: Touch): boolean {
+  const reach = BALL_R + gap;
+  const [x, y, z] = [Math.abs(ball.x - nx * reach), Math.abs(ball.y - ny * reach), ball.z - nz * reach];
+  return Math.abs(x - FIELD_HALF_X) < POST && y < GOAL_HALF_Y + POST && z > 1;
+}
 
 export function noteHits(): void {
   for (let i = 0; i < touching; i++) {
     const { rod, nz, normal, press } = touches[i];
-    const on = rod >= 0 ? 'row' : nz > 0.9 ? 'ground' : 'wall';
+    const on = rod >= 0 ? 'row' : onPost(touches[i]) ? 'post' : nz > 0.9 ? 'ground' : 'wall';
     lastHits[on] = Math.max(lastHits[on], normal - press);
   }
 }

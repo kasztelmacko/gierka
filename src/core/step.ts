@@ -150,7 +150,7 @@ export function step(s: SimState, input: TickInput, arenaId: ArenaId = 'standard
   useArena(arenaId);
   s[S.tick]++;
   touchedRows = 0;
-  lastHits.row = lastHits.wall = lastHits.ground = 0;
+  lastHits.row = lastHits.wall = lastHits.post = lastHits.ground = 0;
   const gliding = glideTime(s);
   if (gliding !== null) returnRods(s, gliding);
   else moveRods(s, input);
