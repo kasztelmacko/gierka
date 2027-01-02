@@ -400,13 +400,25 @@ describe('secondary rod', () => {
         tick(up(code));
         run(10);
         const angle = rod(MIDFIELD, R.angle);
-        expect(way * lean(angle)).toBeGreaterThan(60);
-        expect(way * lean(angle)).toBeLessThan(80);
+        expect(way * lean(angle)).toBeGreaterThan(20);
+        expect(way * lean(angle)).toBeLessThan(40);
         run(ARRIVED);
         expect(rod(MIDFIELD, R.angle)).toBe(angle);
         expect(rod(ATTACK, R.angle)).toBe(0);
       }
     }
+  });
+
+  test('the shortest tap tilts the rod only a little, right after a pick too', () => {
+    const { tick, run, rod } = setUp(0, 300);
+    tick(down('KeyQ'));
+    tick(down('KeyA'));
+    // 50 ms.
+    run(23);
+    tick(up('KeyA'));
+    run(50);
+    expect(lean(rod(DEFENCE, R.angle))).toBeLessThan(-5);
+    expect(lean(rod(DEFENCE, R.angle))).toBeGreaterThan(-15);
   });
 
   test('with Shift a tap tilts by a few degrees and holding goes on smoothly, and the leg stays there', () => {
@@ -482,7 +494,7 @@ describe('secondary rod', () => {
         run(TICK_RATE / 2);
         expect(speed()).toBeCloseTo(0.15, 1);
         tick(up('ShiftLeft'));
-        run(TICK_RATE / 40);
+        run(TICK_RATE / 10);
         expect(speed()).toBeCloseTo(1, 1);
         tick(down('ShiftLeft'));
         run(5);
@@ -491,7 +503,7 @@ describe('secondary rod', () => {
         run(TICK_RATE / 2);
         expect(speed()).toBeCloseTo(0.15, 1);
         tick(up('ShiftLeft'));
-        run(TICK_RATE / 40);
+        run(TICK_RATE / 10);
         expect(speed()).toBeCloseTo(1, 1);
       }
     }
@@ -504,7 +516,7 @@ describe('secondary rod', () => {
           const { tick, run, rod } = setUp(team, 300);
           const way = right * (team === 0 ? 1 : -1);
           tick(down(code));
-          run(20);
+          run(40);
           let last = way * lean(rod(MIDFIELD, R.angle));
           let turned = 0;
           for (let i = 0; i < 2.5 * TICK_RATE + extra; i++) {
@@ -556,7 +568,7 @@ describe('secondary rod', () => {
 
   test('two flicks a second never get weaker', () => {
     const turns = taps(setUp(0, 300), 30, 36, TICK_RATE / 2 - 36);
-    for (const turn of turns) expect(Math.abs(turn - turns[0])).toBeLessThan(2);
+    for (const turn of turns) expect(Math.abs(turn - turns[0])).toBeLessThan(3);
   });
 
   test('quick A and D to and fro never tire the hand, nor make the flicks weaker', () => {
@@ -704,7 +716,7 @@ describe('secondary rod', () => {
   test('the mouse takes over a flicked rod, and the rod it leaves does not move', () => {
     const { tick, run, rod } = setUp(0, 300);
     tick(down('KeyA'));
-    run(36);
+    run(54);
     tick(down('Digit3'));
     run(20);
     const angle = rod(MIDFIELD, R.angle);

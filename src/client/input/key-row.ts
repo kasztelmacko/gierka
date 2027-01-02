@@ -31,6 +31,8 @@ export class KeySlide {
 
 /** Speed of the foot in a flick, and so of the ball it hits. */
 const FLICK_SPEED = speedPerTick(keyboard.flick);
+const FLICK_START = keyboard.flickStart / keyboard.flick;
+const FLICK_RAMP_TICKS = keyboard.flickRamp * TICK_RATE;
 /** Even the shortest tap counts as much as this, so many tiny ones are no way around it. */
 const TAP_TICKS = tiredHand.shortestTap * TICK_RATE;
 /** With Shift it starts very slowly, so that a tap turns the leg by a few degrees, and gets quicker too. */
@@ -68,7 +70,8 @@ export class KeyTurn {
 
   /** Foot travel of a flick in this tick, which costs strength once the row spins. */
   private flick(direction: 1 | -1): number {
-    const speed = this.hand.speed(FLICK_SPEED);
+    const ramp = Math.min(1, this.flicked / FLICK_RAMP_TICKS);
+    const speed = this.hand.speed(FLICK_SPEED) * (FLICK_START + (1 - FLICK_START) * ramp * ramp);
     // A tired hand pays as much for the time as a rested one. A tap is paid for at once, and holding the key on from then on.
     let cost = 0;
     if (this.flicked === 0) cost = TAP_TICKS;

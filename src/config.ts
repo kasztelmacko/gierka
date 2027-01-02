@@ -54,8 +54,13 @@ export const CONFIG = {
 
   /** The secondary row, which the keys move. */
   keyboard: {
-    /** `A` and `D`: speed of the foot, and so of the shot. */
+    /**
+     * `A` and `D`: speed of the foot, and so of the shot, speed at first, and how long it takes to get to full speed.
+     * It gets quicker mostly at the end, so that a short tap only tilts the row and a normal one shoots at full speed.
+     */
     flick: 1,
+    flickStart: 0.1,
+    flickRamp: 0.07,
     /** `W` and `S`: speed at first, speed in the end, and how long it takes to get there. The row glides after it like after the mouse. */
     slideStart: 0.3,
     slideFull: 1.2,

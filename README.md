@@ -64,8 +64,8 @@ rods. The rules are in `src/client/settings/presets.ts`.
 
 The secondary rod slides from 0.3 m/s up to 1.2 m/s after 0.3 s, and glides after the keys as after the mouse. With Shift it stays at
 0.1 m/s. `A` and `D` turn the leg for as long as they are held, all the way around if need
-be, and it stays where the key is let go. The foot moves at 1 m/s, so that is also the
-speed of a shot, and a short tap is a flick. With Shift it tilts slowly instead, by a few
+be, and it stays where the key is let go. The foot reaches 1 m/s after 0.07 s, so that is also the
+speed of a shot, and a shorter tap only tilts the leg a little. With Shift it tilts slowly instead, by a few
 degrees for a tap and quicker the longer the key is held, from 0.02 to 0.15 m/s. Shift can
 be pressed or let go while the key is held.
 
