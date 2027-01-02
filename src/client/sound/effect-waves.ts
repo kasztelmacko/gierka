@@ -25,38 +25,52 @@ export function countdownWave(of: CountdownBeat, rate: number): Float32Array<Arr
   return fadeOut(normalize(samples, 0.9), 0.05, rate);
 }
 
-const NET_SECONDS = 0.95;
-/** The net catches the ball, and then swings back and forth: when, how loud, and how quickly each swing comes and goes, in seconds. */
-const NET_SWINGS = [[0, 1, 0.014, 0.1], [0.23, 0.3, 0.045, 0.08], [0.45, 0.11, 0.05, 0.07]] as const;
-/** About this many cords rub on each other in a second when the net moves the most. */
-const CORDS = 1400;
+const NET_SECONDS = 1.5;
+/** The cords slide on each other this long, in seconds, about equally loud. A sound that fades from its start is an explosion. */
+const NET_STRETCHES = 0.14;
+/** About this many cords rub on each other in a second. */
+const CORDS = 900;
+/** The ball drops from the net to the ground and bounces once: when, and how loud. */
+const NET_DROPS = [[0.64, 1], [1.08, 0.2]] as const;
 
-/** The ball flies into the net of a real football goal: a soft thump as it is caught, and the swish of the cords. */
+/** How much the net moves, this many seconds after the ball flew in. */
+function netMoves(s: number): number {
+  const snap = 0.9 * Math.exp(-s / 0.004);
+  const stretch = (0.7 + (0.3 * s) / NET_STRETCHES) / (1 + Math.exp((s - NET_STRETCHES) / 0.008));
+  const settle = 0.3 * (1 - Math.exp(-s / 0.1)) * Math.exp(-Math.max(0, s - 0.24) / 0.09);
+  return Math.min(1, s / 0.001) * (snap + stretch + settle);
+}
+
+/**
+ * The ball flies into the net of a real football goal, built after a recording of one: the cords snap tight, swish while the
+ * net stretches, and settle. Then the ball drops to the ground. The net itself has no low tones, which would be a bang.
+ */
 export function netWave(rate: number): Float32Array<ArrayBuffer> {
   const samples = new Float32Array(Math.ceil(NET_SECONDS * rate));
   const next = seededNoise(5);
-  const low = lowpass(420, rate);
-  const rubbed = Math.exp(-1 / (0.0025 * rate));
+  const [low, middle, high] = [lowpass(520, rate), lowpass(1500, rate), lowpass(5200, rate)];
+  const rubbed = Math.exp(-1 / (0.0016 * rate));
   const [smooth, rest] = [[0, 0, 0], [0, 0]];
-  let [rub, turns] = [0, 0];
+  let rub = 0;
   for (let i = 0; i < samples.length; i++) {
     const s = i / rate;
-    let moving = 0;
-    for (const [at, loud, rise, fade] of NET_SWINGS) {
-      if (s > at) moving += loud * (1 - Math.exp(-(s - at) / rise)) * Math.exp(-(s - at) / fade);
-    }
     // Many small rubs and not one even noise, which would be a hiss.
     rub *= rubbed;
-    if ((next() + 1) / 2 < (CORDS * Math.sqrt(moving)) / rate) rub += (next() + 1) / 2;
-    // The quicker the cords move, the brighter they are. High tones are left out, because they hiss.
-    const high = lowpass(900 + 2300 * moving, rate);
-    let swish = next() * (0.25 + rub) * moving;
-    for (let k = 0; k < smooth.length; k++) swish = smooth[k] += (swish - smooth[k]) * high;
+    if ((next() + 1) / 2 < CORDS / rate) rub += (next() + 1) / 2;
+    let swish = next() * (0.3 + rub) * netMoves(s);
+    for (let k = 0; k < smooth.length; k++) swish = smooth[k] += (swish - smooth[k]) * (k === 0 ? middle : high);
     for (let k = 0; k < rest.length; k++) swish -= rest[k] += (swish - rest[k]) * low;
-    // It falls and is gone before the ear finds a note in it.
-    turns += (75 + 90 * Math.exp(-s / 0.02)) / rate;
-    const thump = Math.sin(2 * Math.PI * turns) * Math.exp(-s / 0.035) * Math.min(1, s / 0.004);
-    samples[i] = Math.tanh(3.5 * swish + 0.55 * thump);
+    samples[i] = Math.tanh(3.2 * swish);
+  }
+  for (const [at, loud] of NET_DROPS) {
+    for (let i = Math.round(at * rate); i < samples.length; i++) {
+      const s = i / rate - at;
+      // It falls and is gone before the ear finds a note in it.
+      const turns = 105 * s + 200 * 0.006 * (1 - Math.exp(-s / 0.006));
+      // The second tone is for small speakers, which do not play the first.
+      const thud = Math.sin(2 * Math.PI * turns) * Math.exp(-s / 0.011) + 0.35 * Math.sin(5 * Math.PI * turns) * Math.exp(-s / 0.005);
+      samples[i] += loud * thud * Math.min(1, s / 0.001);
+    }
   }
   return fadeOut(normalize(samples, 0.9), 0.15, rate);
 }

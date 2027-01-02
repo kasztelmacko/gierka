@@ -242,19 +242,21 @@ test('the sounds of the match start and end in silence and never clip', () => {
   expect(COUNTDOWN_NOTES.number[1]).toBeLessThan(0.8);
 });
 
-test('the net catches the ball at once, swishes without hiss and is still when the countdown starts', () => {
+test('the net swishes evenly without a bang, and then the ball drops to the ground', () => {
   const net = netWave(RATE);
-  const loud = (from: number, to: number) => {
-    const part = net.slice(from * RATE, to * RATE);
+  const loud = (from: number, to: number, samples = net) => {
+    const part = samples.slice(from * RATE, to * RATE);
     return Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length);
   };
-  expect(loud(0, 0.1)).toBeGreaterThan(0.1);
-  // It swings back once, more softly.
-  expect(loud(0.27, 0.35)).toBeLessThan(loud(0, 0.1) / 2);
-  expect(loud(0.8, 0.95)).toBeLessThan(loud(0, 0.1) / 30);
-  const swish = brightness(net.slice(0.05 * RATE, 0.2 * RATE));
-  expect(swish).toBeGreaterThan(0.1);
-  expect(swish).toBeLessThan(0.5);
+  // A bang is loudest at its start and fades from there.
+  expect(loud(0.09, 0.13)).toBeGreaterThan(0.8 * loud(0, 0.04));
+  expect(loud(0.2, 0.3)).toBeLessThan(loud(0.04, 0.13) / 2);
+  // Nothing low is in the swish, only in the drop.
+  let v = 0;
+  const low = net.map((sample) => (v += (sample - v) * (1 - Math.exp((-2 * Math.PI * 150) / RATE))));
+  expect(loud(0, 0.3, low)).toBeLessThan(loud(0, 0.3) / 5);
+  expect(loud(0.64, 0.68, low)).toBeGreaterThan(5 * loud(0, 0.3, low));
+  expect(loud(1.35, 1.5)).toBeLessThan(0.002);
 });
 
 test('the ball and the effects each keep their own volume', () => {

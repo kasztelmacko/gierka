@@ -23,7 +23,8 @@ const FAST_ROLL = 4;
 interface Playing {
   readonly group: SoundGroup;
   readonly loudness: number;
-  readonly echo: Echo;
+  /** None if it is left out. */
+  readonly echo?: Echo;
   /** Where on the table, in mm from the middle. */
   readonly x?: number;
   /** How many times as quick, and so as high. */
@@ -83,10 +84,10 @@ export class Speaker {
     });
   };
 
-  /** The ball hits the net of the goal that this team scored in. */
+  /** The ball hits the net of the goal that this team scored in. It has no echo, which would make it boom. */
   goal(scorer: Team): void {
     const x = attackSign(scorer) * FIELD_HALF_X;
-    if (this.mixer) this.play(this.mixer.net, { group: 'effects', loudness: LOUDNESS.goal, echo: 'long', x });
+    if (this.mixer) this.play(this.mixer.net, { group: 'effects', loudness: LOUDNESS.goal, x });
   }
 
   /** A number of the countdown, or the ball that drops after it. */
@@ -125,7 +126,7 @@ export class Speaker {
     const source = new AudioBufferSourceNode(context, { buffer, playbackRate: quicker });
     const gain = new GainNode(context, { gain: loudness * this.gainOf(group) });
     source.connect(gain).connect(new StereoPannerNode(context, { pan: this.panOf(x) })).connect(output);
-    gain.connect(echoes[echo]);
+    if (echo) gain.connect(echoes[echo]);
     source.start();
   }
 
