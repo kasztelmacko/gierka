@@ -82,7 +82,9 @@ export class Ears {
     if (tick < this.newest - LATE_TICKS) return;
     const x = toMm(state[S.ballX]);
     this.followKick(state, tick, x);
-    for (const noise of ['wall', 'ground'] as const) this.hear(noise, tick, metres(hits[noise]), x);
+    // A foot that holds the ball down presses it against the pitch or a wall, which is no hit as long as the ball stays.
+    const change = Math.hypot(...velocity(state).map((v, i) => v - this.ball[i]));
+    for (const noise of ['wall', 'ground'] as const) this.hear(noise, tick, Math.min(metres(hits[noise]), change), x);
   }
 
   private followKick(state: SimState, tick: number, x: number): void {

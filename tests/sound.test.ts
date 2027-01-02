@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, step, TICK_RATE, toUnits } from '../src/core/index.ts';
+import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, step, TICK_RATE, toMm, toUnits } from '../src/core/index.ts';
 import { Ears, type Sound } from '../src/client/sound/ears.ts';
 import { knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from '../src/client/sound/ball-sounds.ts';
 
@@ -173,4 +173,31 @@ test('every hit is solid: no tone stands out, and none is missing, as in a hollo
       }
     }
   }
+});
+
+test('a ball that a foot holds down is silent, however hard the hand presses', () => {
+  const ROW = 5;
+  for (const press of [20, 60, 114, 300]) {
+    for (const side of [1, -1]) {
+      const state = createState({ ball: [RODS[ROW].x - side * 44, 0] });
+      const input = createInput();
+      input[ROW * I.size + I.hold] = 1;
+      input[ROW * I.size + I.spin] = side * press;
+      const sounds: Sound[] = [];
+      const ears = new Ears((sound) => sounds.push(sound));
+      listen(state, TICK_RATE, ears, sounds, input);
+      const [x, y, before] = [state[S.ballX], state[S.ballY], sounds.length];
+      listen(state, TICK_RATE, ears, sounds, input);
+      // Only if it is held. A harder press may have shot it away.
+      if (Math.hypot(toMm(state[S.ballX] - x), toMm(state[S.ballY] - y)) < 1) expect(sounds.length).toBe(before);
+    }
+  }
+});
+
+test('a ball that is dropped on the pitch is heard at each bounce', () => {
+  const state = createState({ ball: [0, 0] });
+  state[S.ballZ] = toUnits(80);
+  const bounces = listen(state, TICK_RATE).filter(({ noise }) => noise === 'ground');
+  expect(bounces.length).toBeGreaterThan(2);
+  expect(bounces[0].speed).toBeGreaterThan(1);
 });
