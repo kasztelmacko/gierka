@@ -6,17 +6,14 @@ import type { Sound } from './ears.ts';
 const { quietest, loudest } = CONFIG.sound;
 /** How far to the side a sound at the end of the table comes from, where 1 is only one ear. */
 const WIDTH = 0.45;
-/** The roll follows the ball in about this time, in seconds. */
-const FOLLOW = 0.03;
+/** The roll swells and fades after the ball in about this time, in seconds, so that it never jumps. */
+const FOLLOW = 0.09;
 /** A ball this far above the pitch, in mm, does not roll. */
 const LIFTED = 1;
 /** From this speed on, in m/s, the roll is at its loudest. */
 const FAST_ROLL = 4;
 /** A ball drops into the goal at about this speed, in m/s. */
 const DROP = 1;
-/** The table under a rolling ball: the tones it hums with, in Hz, how sharply, and how loud. It lets little through. */
-const TABLE = [[140, 1.2, 4], [340, 1.4, 2.8], [950, 0.8, 0.9]] as const;
-
 /** To hear in the settings what the ball is like. */
 export const SAMPLES = ['soft hit', 'hard hit', 'wall', 'rolling', 'goal'] as const;
 export type Sample = (typeof SAMPLES)[number];
@@ -29,7 +26,7 @@ interface Output {
   readonly master: GainNode;
   /** All takes of each hit, one list for each of the speeds. */
   readonly knocks: Readonly<Record<Knock, AudioBuffer[][]>>;
-  readonly roll: { gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode; source: AudioBufferSourceNode };
+  readonly roll: { gain: GainNode; pan: StereoPannerNode; source: AudioBufferSourceNode };
 }
 
 /** Plays the sounds of the ball. Browsers allow it only after the first click or key. */
@@ -115,8 +112,7 @@ export class Speaker {
     const share = Math.min(1, speed / FAST_ROLL);
     roll.gain.gain.setTargetAtTime(CONFIG.sound.roll * share ** 0.8, now, FOLLOW);
     if (speed === 0) return;
-    roll.filter.frequency.setTargetAtTime(500 + 2500 * share, now, FOLLOW);
-    roll.source.playbackRate.setTargetAtTime(Math.min(FAST_ROLL, Math.max(0.1, speed)), now, FOLLOW);
+    roll.source.playbackRate.setTargetAtTime(0.75 + 0.75 * share, now, FOLLOW);
     roll.pan.pan.setTargetAtTime(sample > 0 ? 0 : this.panOf(toMm(state![S.ballX])), now, FOLLOW);
   }
 }
@@ -146,13 +142,9 @@ function connect(volume: number): Output {
   const knocks = Object.fromEntries(KNOCKS.map((name) => [name, SPEEDS.map((speed) => takes(name, speed))])) as Output['knocks'];
 
   const source = new AudioBufferSourceNode(context, { buffer: bufferOf(context, roll(rate)), loop: true });
-  const filter = new BiquadFilterNode(context, { type: 'lowpass', frequency: 500 });
   const gain = new GainNode(context, { gain: 0 });
   const pan = new StereoPannerNode(context);
-  for (const [frequency, Q, loud] of TABLE) {
-    source.connect(new BiquadFilterNode(context, { type: 'bandpass', frequency, Q })).connect(new GainNode(context, { gain: loud })).connect(filter);
-  }
-  filter.connect(gain).connect(pan).connect(master);
+  source.connect(gain).connect(pan).connect(master);
   source.start();
-  return { context, master, knocks, roll: { gain, filter, pan, source } };
+  return { context, master, knocks, roll: { gain, pan, source } };
 }

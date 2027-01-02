@@ -94,7 +94,7 @@ export const CONFIG = {
     /** The ball falls into the goal. */
     goal: 1,
     /** The ball rolls, at its loudest. */
-    roll: 0.4,
+    roll: 0.3,
     /** Hits slower than this, in m/s, make no sound, and from the other speed on they are as loud as can be. */
     quietest: 0.12,
     loudest: 5,

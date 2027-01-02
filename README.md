@@ -149,7 +149,7 @@ of those that players can pick. The key list is in `src/client/settings/keybinds
 Balsamiq Sans, come from Google Fonts, so without a connection the menu falls back to a system font.
 
 The ball sounds like a billiard ball: a click on a figure, a knock on a wall or the pitch, a drop into the goal, and
-a roll that follows its speed. Harder hits are louder and brighter. `src/client/sound` finds the hits in the steps of the
+a soft rush like wind that follows its speed as it rolls. Harder hits are louder and brighter. `src/client/sound` finds the hits in the steps of the
 physics (`ears.ts`) and makes the sounds without sound files (`ball-sounds.ts`). There is no music.
 
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the

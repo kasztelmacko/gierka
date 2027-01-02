@@ -1,5 +1,3 @@
-import { BALL_R } from '../../core/index.ts';
-
 // The sounds of a billiard ball, made from how one makes them, so there are no sound files to load.
 //
 // Two billiard balls that meet hardly ring. They push each other away within a third of a millisecond, and that
@@ -129,29 +127,32 @@ export function knock({ seconds, contact, body, room, beats = [[0, 1]] }: Recipe
   return level(samples.map((v, i) => v * Math.min(1, (samples.length - 1 - i) / end)), 0.9);
 }
 
-/** Seconds of the roll below, in which the ball turns this many times. */
-const ROLL_SECONDS = 2;
-const ROLL_TURNS = Math.round((ROLL_SECONDS * 1000) / (2 * Math.PI * BALL_R));
+/** Seconds of the roll below. */
+const ROLL_SECONDS = 4;
 
 /**
- * What a ball feels of the ground while it rolls at 1 m/s. Played quicker it is a quicker ball. It can be repeated
- * without a gap, and the table it is heard through is in `speaker.ts`.
+ * The ball rolls with a soft rush, like wind: only low tones, without hiss and without grains. It can be repeated
+ * without a gap. Played quicker it is higher, for a quicker ball.
  */
 export function roll(rate: number): Float32Array<ArrayBuffer> {
   const length = ROLL_SECONDS * rate;
-  const fade = Math.round(0.2 * rate);
+  const fade = Math.round(0.5 * rate);
   const next = random(1);
-  const [fine, slow] = [below(2500, rate), below(5, rate)];
+  const [high, low, even, soft] = [below(300, rate), below(140, rate), below(12, rate), below(450, rate)];
   const raw = new Float32Array(length + fade);
-  let grain = 0;
-  let drift = 0;
-  for (let i = 0; i < raw.length; i++) {
-    const noise = next();
-    grain += (noise - grain) * fine;
-    drift += (noise - drift) * slow;
-    // No ball is quite round, and no cloth quite even.
-    const turn = Math.sin((2 * Math.PI * ROLL_TURNS * i) / length);
-    raw[i] = grain * (1 + 0.22 * turn + 12 * drift);
+  const [smooth, rest] = [[0, 0, 0, 0], [0, 0]];
+  const calm = [0, 0];
+  let strength = 0;
+  // The first second only brings the filters to their usual strength.
+  for (let i = -rate; i < raw.length; i++) {
+    let v = next();
+    for (let k = 0; k < smooth.length; k++) v = smooth[k] += (v - smooth[k]) * high;
+    for (let k = 0; k < rest.length; k++) v -= rest[k] += (v - rest[k]) * low;
+    // Noise flutters. Most of that is evened out, so that it flows.
+    strength += (v * v - strength) * even;
+    v /= (strength + 1e-12) ** 0.4;
+    for (let k = 0; k < calm.length; k++) v = calm[k] += (v - calm[k]) * soft;
+    if (i >= 0) raw[i] = v;
   }
   const samples = raw.slice(0, length);
   for (let i = 0; i < fade; i++) samples[i] = raw[i] * Math.sqrt(i / fade) + raw[length + i] * Math.sqrt(1 - i / fade);

@@ -142,3 +142,12 @@ test('two balls click within a few milliseconds, brighter when they meet harder,
   expect(brightness(clicks.at(-1)!)).toBeGreaterThan(brightness(clicks[0]));
   expect(brightness(knock(RECIPES.wall, 3, 0, RATE))).toBeLessThan(brightness(clicks[2]) / 2);
 });
+
+test('the roll is a smooth rush without hiss', () => {
+  const rolling = roll(RATE);
+  expect(brightness(rolling)).toBeLessThan(0.02);
+  // As loud in every tenth of a second, without flutter or crackles.
+  const parts = Array.from({ length: 40 }, (_, i) => rolling.slice(i * 0.1 * RATE, (i + 1) * 0.1 * RATE));
+  const loud = parts.map((part) => Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length));
+  expect(Math.max(...loud) / Math.min(...loud)).toBeLessThan(2.5);
+});
