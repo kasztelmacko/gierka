@@ -149,7 +149,7 @@ of those that players can pick. The key list is in `src/client/settings/keybinds
 Balsamiq Sans, come from Google Fonts, so without a connection the menu falls back to a system font.
 
 The ball sounds like a light ball on solid wood: a hard, short knock on a figure, a duller one on a wall or the pitch, and
-a soft rush like wind, with an echo, that follows its speed as it rolls. Harder hits are louder and brighter. A goal explodes, the same in every
+a soft rush like wind, with an echo, that follows its speed as it rolls. Harder hits are louder and brighter. After a goal the ball swishes into a net, the same in every
 arena, and the countdown has a note for each number and a higher one for the ball. There is no music.
 
 There are no sound files: `src/client/sound` computes all sounds after the first click or key, in a worker, so that the page does

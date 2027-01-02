@@ -1,5 +1,5 @@
 import { type Echo, ECHOES, echoWave, HIT_RECIPES, hitWave, rollWave, SPEEDS, type Surface, SURFACES, VARIANTS } from './ball-waves.ts';
-import { COUNTDOWN_NOTES, type CountdownBeat, countdownWave, explosionWave } from './effect-waves.ts';
+import { COUNTDOWN_NOTES, type CountdownBeat, countdownWave, netWave } from './effect-waves.ts';
 
 type Wave = Float32Array<ArrayBuffer>;
 
@@ -11,7 +11,7 @@ export interface SoundSet {
   /** One for each ear. */
   readonly echoes: Readonly<Record<Echo, [left: Wave, right: Wave]>>;
   readonly countdown: Readonly<Record<CountdownBeat, Wave>>;
-  readonly explosion: Wave;
+  readonly net: Wave;
 }
 
 /** An object with a value for each of these keys. */
@@ -28,6 +28,6 @@ export function makeSounds(rate: number): SoundSet {
     roll: rollWave(rate),
     echoes: each(Object.keys(ECHOES) as Echo[], (of) => [echoWave(of, rate, 0), echoWave(of, rate, 1)]),
     countdown: each(Object.keys(COUNTDOWN_NOTES) as CountdownBeat[], (of) => countdownWave(of, rate)),
-    explosion: explosionWave(rate),
+    net: netWave(rate),
   };
 }

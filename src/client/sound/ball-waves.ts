@@ -163,7 +163,7 @@ export function rollWave(rate: number): Float32Array<ArrayBuffer> {
 }
 
 /**
- * The long echo is for the roll and the explosion, and the short one for hits, which come quickly one after another.
+ * The long echo is for the roll and the net, and the short one for hits, which come quickly one after another.
  * Each has the time in seconds in which it fades to a third, and the time in which it rises, so that nothing comes back
  * as a second sound, which would be like in a tube.
  */

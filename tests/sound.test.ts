@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, step, TICK_RATE, toMm, toUnits } from '../src/core/index.ts';
 import { ECHOES, echoWave, HIT_RECIPES, hitWave, rollWave, SPEEDS, SURFACES, VARIANTS } from '../src/client/sound/ball-waves.ts';
-import { COUNTDOWN_NOTES, type CountdownBeat, countdownWave, explosionWave } from '../src/client/sound/effect-waves.ts';
+import { COUNTDOWN_NOTES, type CountdownBeat, countdownWave, netWave } from '../src/client/sound/effect-waves.ts';
 import { type BallHit, HitFinder } from '../src/client/sound/hit-finder.ts';
 import { CountdownCue, GoalCue } from '../src/client/sound/match-cues.ts';
 import { parseSettings, writeSettings } from '../src/client/settings/settings.ts';
@@ -232,7 +232,7 @@ test('the countdown is heard once for each number and when the ball drops, also 
 });
 
 test('the sounds of the match start and end in silence and never clip', () => {
-  for (const samples of [countdownWave('number', RATE), countdownWave('start', RATE), explosionWave(RATE)]) {
+  for (const samples of [countdownWave('number', RATE), countdownWave('start', RATE), netWave(RATE)]) {
     const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
     expect(peak).toBeCloseTo(0.9, 2);
     expect(Math.abs(samples[0])).toBeLessThan(0.01);
@@ -242,14 +242,19 @@ test('the sounds of the match start and end in silence and never clip', () => {
   expect(COUNTDOWN_NOTES.number[1]).toBeLessThan(0.8);
 });
 
-test('the explosion bangs at once, gets darker and has made room when the countdown starts', () => {
-  const blast = explosionWave(RATE);
-  const part = (from: number, to: number) => blast.slice(from * RATE, to * RATE);
-  const loud = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
-  expect(loud(part(0, 0.1))).toBeGreaterThan(0.3);
-  expect(loud(part(0.6, 0.8))).toBeLessThan(loud(part(0, 0.1)) / 2);
-  expect(brightness(part(0, 0.1))).toBeGreaterThan(2 * brightness(part(0.5, 0.8)));
-  expect(brightness(part(0.5, 2))).toBeLessThan(0.02);
+test('the net catches the ball at once, swishes without hiss and is still when the countdown starts', () => {
+  const net = netWave(RATE);
+  const loud = (from: number, to: number) => {
+    const part = net.slice(from * RATE, to * RATE);
+    return Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length);
+  };
+  expect(loud(0, 0.1)).toBeGreaterThan(0.1);
+  // It swings back once, more softly.
+  expect(loud(0.27, 0.35)).toBeLessThan(loud(0, 0.1) / 2);
+  expect(loud(0.8, 0.95)).toBeLessThan(loud(0, 0.1) / 30);
+  const swish = brightness(net.slice(0.05 * RATE, 0.2 * RATE));
+  expect(swish).toBeGreaterThan(0.1);
+  expect(swish).toBeLessThan(0.5);
 });
 
 test('the ball and the effects each keep their own volume', () => {

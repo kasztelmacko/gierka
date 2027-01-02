@@ -83,10 +83,10 @@ export class Speaker {
     });
   };
 
-  /** The goal that this team scored in explodes. */
+  /** The ball hits the net of the goal that this team scored in. */
   goal(scorer: Team): void {
     const x = attackSign(scorer) * FIELD_HALF_X;
-    if (this.mixer) this.play(this.mixer.explosion, { group: 'effects', loudness: LOUDNESS.goal, echo: 'long', x });
+    if (this.mixer) this.play(this.mixer.net, { group: 'effects', loudness: LOUDNESS.goal, echo: 'long', x });
   }
 
   /** A number of the countdown, or the ball that drops after it. */
@@ -184,7 +184,7 @@ function connect(context: AudioContext, sounds: SoundSet) {
     echoes,
     hits: { row: hitsOn(sounds.hits.row), wall: hitsOn(sounds.hits.wall), ground: hitsOn(sounds.hits.ground) },
     countdown: { number: bufferOf(sounds.countdown.number), start: bufferOf(sounds.countdown.start) },
-    explosion: bufferOf(sounds.explosion),
+    net: bufferOf(sounds.net),
     roll: { source, gain, pan },
   };
 }

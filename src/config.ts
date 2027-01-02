@@ -91,12 +91,12 @@ export const CONFIG = {
     row: 1,
     wall: 0.9,
     ground: 0.6,
-    /** The explosion after a goal, and the countdown to the next ball. */
+    /** The net after a goal, and the countdown to the next ball. */
     goal: 1,
     countdown: 0.5,
     /** The ball rolls, at its loudest. */
     roll: 0.3,
-    /** How strong the long echo is, of the roll and the explosion, and the short one, of the hits and the countdown. 0 is none. */
+    /** How strong the long echo is, of the roll and the net, and the short one, of the hits and the countdown. 0 is none. */
     longEcho: 0.3,
     shortEcho: 0.9,
     /** Hits slower than this, in m/s, make no sound, and from the other speed on they are as loud as can be. */
