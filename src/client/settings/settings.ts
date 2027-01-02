@@ -2,6 +2,7 @@ import { readLook, type TableLook } from '../../net/look.ts';
 import { NAME_LENGTH } from '../../net/seats.ts';
 import { type Keys, KEYS_VERSION, moveOldKeys, readKeys } from './keybinds.ts';
 import { COLOR_LIST } from '../../net/palette.ts';
+import { VOLUMES, type Volume } from '../sound/volume.ts';
 import { readHeight, USUAL_HEIGHT } from './player-height.ts';
 import { type Presets, readPresets } from './presets.ts';
 import { readRowColors, type RowColors } from './row-colors.ts';
@@ -12,8 +13,7 @@ export interface Settings extends TableLook {
   name: string;
   /** From 0, slow and precise, to 1, fast. */
   mouseSensitivity: number;
-  /** Of the sounds of the ball, from 0 for silence to 1. */
-  volume: number;
+  volume: Volume;
   /** How tall the player at the table is, in cm. Sets the height of the camera. */
   playerHeight: number;
   /** For the two rows in this player's hands. Nobody else sees them. */
@@ -34,6 +34,13 @@ export function readShare(value: number): number {
   return Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
 }
 
+/** Older versions saved one number for all sounds. */
+function readVolume(saved: unknown): Volume {
+  const read = (value: unknown) => (Number.isFinite(value) ? readShare(value as number) : 0.8);
+  const each = typeof saved === 'object' && saved !== null ? (saved as Record<string, unknown>) : null;
+  return Object.fromEntries(VOLUMES.map((of) => [of, read(each ? each[of] : saved)])) as unknown as Volume;
+}
+
 /**
  * Reads saved settings, leaving out what this version does not know or cannot use. All colours go
  * back to the defaults if the palette has changed.
@@ -50,7 +57,7 @@ export function parseSettings(text: string | null): Settings {
     ...readLook(palette === PALETTE_NOW ? saved : { ball, arena, spinFoul }),
     name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '',
     mouseSensitivity: Number.isFinite(mouseSensitivity) ? readShare(mouseSensitivity as number) : 0.5,
-    volume: Number.isFinite(volume) ? readShare(volume as number) : 0.8,
+    volume: readVolume(volume),
     playerHeight: Number.isFinite(playerHeight) ? readHeight(playerHeight as number) : USUAL_HEIGHT,
     rowColors: readRowColors(rowColors),
     keys: readKeys(keysVersion === KEYS_VERSION ? keys : moveOldKeys(keys)),

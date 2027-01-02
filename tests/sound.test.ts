@@ -3,6 +3,7 @@ import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, s
 import { Ears, type Sound } from '../src/client/sound/ears.ts';
 import { echo, ECHOES, knock, KNOCKS, RECIPES, roll, SPEEDS, TAKES } from '../src/client/sound/ball-sounds.ts';
 import { type Beat, beat, COUNT, Count, explosion } from '../src/client/sound/match-sounds.ts';
+import { parseSettings, writeSettings } from '../src/client/settings/settings.ts';
 
 const perTick = (metres: number) => toUnits((metres * 1000) / TICK_RATE);
 
@@ -248,4 +249,14 @@ test('the explosion bangs at once, gets darker and has made room when the countd
   expect(loud(part(0.6, 0.8))).toBeLessThan(loud(part(0, 0.1)) / 2);
   expect(brightness(part(0, 0.1))).toBeGreaterThan(2 * brightness(part(0.5, 0.8)));
   expect(brightness(part(0.5, 2))).toBeLessThan(0.02);
+});
+
+test('the ball and the effects each keep their own volume, and the one number of older versions sets both', () => {
+  const usual = parseSettings(null);
+  expect(usual.volume).toEqual({ ball: 0.8, effects: 0.8 });
+  const volume = { ball: 0, effects: 0.35 };
+  expect(parseSettings(writeSettings({ ...usual, volume })).volume).toEqual(volume);
+  expect(parseSettings('{"volume":0.3}').volume).toEqual({ ball: 0.3, effects: 0.3 });
+  expect(parseSettings('{"volume":{"ball":9,"effects":"loud"}}').volume).toEqual({ ball: 1, effects: 0.8 });
+  expect(parseSettings('{"volume":null}').volume).toEqual(usual.volume);
 });

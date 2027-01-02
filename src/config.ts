@@ -85,7 +85,7 @@ export const CONFIG = {
     smoothingDistance: 4,
   },
 
-  /** How loud each sound is, from 0 to 1. The player sets the volume of them all in the settings. */
+  /** How loud each sound is, from 0 to 1. The player sets the volume of the ball and of the effects in the settings. */
   sound: {
     /** The ball hits a figure or a bar, a wall, or falls on the pitch. */
     row: 1,

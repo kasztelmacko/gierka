@@ -1,5 +1,6 @@
 import type { RodControls } from '../input/rod-controls.ts';
 import type { Speaker } from '../sound/speaker.ts';
+import { VOLUMES } from '../sound/volume.ts';
 import type { TableScene } from '../table/scene.ts';
 import { byId } from '../ui/dom.ts';
 import { KeyPicker } from './key-picker.ts';
@@ -15,7 +16,6 @@ const tabsBeside = (tab: HTMLButtonElement) => [
 /** The tabs of the settings. Every change is saved, and counts at once. */
 export class SettingsScreen {
   private readonly sensitivity = byId<HTMLInputElement>('sensitivity');
-  private readonly volume = byId<HTMLInputElement>('volume');
   private readonly height = byId<HTMLInputElement>('height');
   private readonly rowColors: RowColorPicker;
   private readonly keys: KeyPicker;
@@ -36,13 +36,16 @@ export class SettingsScreen {
       saveSettings(settings);
       this.showSensitivity();
     });
-    this.volume.addEventListener('input', () => {
-      settings.volume = readShare(this.volume.valueAsNumber);
-      saveSettings(settings);
-      this.showVolume();
-    });
-    // A kick to hear how loud it is now.
-    this.volume.addEventListener('change', () => speaker.play({ noise: 'row', speed: 3, x: 0 }));
+    for (const of of VOLUMES) {
+      const slider = byId<HTMLInputElement>(`volume-${of}`);
+      slider.addEventListener('input', () => {
+        settings.volume = { ...settings.volume, [of]: readShare(slider.valueAsNumber) };
+        saveSettings(settings);
+        this.showVolume();
+      });
+      // To hear how loud it is now.
+      slider.addEventListener('change', () => speaker.sample(of));
+    }
     this.height.addEventListener('input', () => {
       settings.playerHeight = readHeight(this.height.valueAsNumber);
       saveSettings(settings);
@@ -136,10 +139,12 @@ export class SettingsScreen {
 
   private showVolume(): void {
     const { volume } = this.settings;
-    this.volume.value = String(volume);
-    const knob = byId('volume-value');
-    knob.textContent = volume === 0 ? 'off' : volume.toFixed(2);
-    knob.style.setProperty('--at', String(volume));
+    for (const of of VOLUMES) {
+      byId<HTMLInputElement>(`volume-${of}`).value = String(volume[of]);
+      const knob = byId(`volume-${of}-value`);
+      knob.textContent = volume[of] === 0 ? 'off' : volume[of].toFixed(2);
+      knob.style.setProperty('--at', String(volume[of]));
+    }
     this.speaker.setVolume(volume);
   }
 
