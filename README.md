@@ -62,7 +62,7 @@ rods. The rules are in `src/client/settings/presets.ts`.
 | Tab | Hold it in a match to see the score and what each player did |
 | Ctrl + `I` | Show or hide the frames per second and the ping |
 
-The secondary rod slides from 0.25 m/s up to 1.2 m/s after 0.2 s. With Shift it stays at
+The secondary rod slides from 0.3 m/s up to 1.2 m/s after 0.3 s, and glides after the keys as after the mouse. With Shift it stays at
 0.1 m/s. `A` and `D` turn the leg for as long as they are held, all the way around if need
 be, and it stays where the key is let go. The foot moves at 1 m/s, so that is also the
 speed of a shot, and a short tap is a flick. With Shift it tilts slowly instead, by a few
