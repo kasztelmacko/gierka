@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createInput, createState, I, RAD_PER_UNIT, RODS, S, SPIN_INPUT_SHIFT, step, TICK_RATE, toUnits } from '../src/core/index.ts';
 import { Ears, type Sound } from '../src/client/sound/ears.ts';
-import { knock, RECIPES, roll, SPEEDS } from '../src/client/sound/ball-sounds.ts';
+import { knock, RECIPES, roll, SPEEDS, TAKES } from '../src/client/sound/ball-sounds.ts';
 
 const perTick = (metres: number) => toUnits((metres * 1000) / TICK_RATE);
 
@@ -138,7 +138,7 @@ test('a hit on a figure starts hard, is full and low, and is over at once', () =
   for (const samples of hits) {
     const energy = (from: number, to: number) => samples.slice(from * RATE, to * RATE).reduce((sum, v) => sum + v * v, 0);
     expect(samples.slice(0, 0.003 * RATE).reduce((max, v) => Math.max(max, Math.abs(v)), 0)).toBeGreaterThan(0.6);
-    expect(energy(0, 0.04) / energy(0, 1)).toBeGreaterThan(0.97);
+    expect(energy(0, 0.04) / energy(0, 1)).toBeGreaterThan(0.99);
     expect(brightness(samples)).toBeLessThan(0.15);
   }
   expect(brightness(hits.at(-1)!)).toBeGreaterThan(brightness(hits[0]));
@@ -151,4 +151,26 @@ test('the roll is a smooth rush without hiss', () => {
   const parts = Array.from({ length: 40 }, (_, i) => rolling.slice(i * 0.1 * RATE, (i + 1) * 0.1 * RATE));
   const loud = parts.map((part) => Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length));
   expect(Math.max(...loud) / Math.min(...loud)).toBeLessThan(2.5);
+});
+
+test('a hit on a figure is solid: no tone stands out, and none is missing, as in a hollow thing', () => {
+  for (const speed of SPEEDS) {
+    for (let take = 0; take < TAKES; take++) {
+      const samples = knock(RECIPES.row, speed, take, RATE);
+      // How strong each tone is, in dB, in steps of a semitone up to 2 kHz.
+      const tones = Array.from({ length: 56 }, (_, i) => {
+        const turn = (2 * Math.PI * 80 * 2 ** (i / 12)) / RATE;
+        let [a, b] = [0, 0];
+        for (let t = 0; t < samples.length; t++) {
+          a += samples[t] * Math.cos(turn * t);
+          b += samples[t] * Math.sin(turn * t);
+        }
+        return 10 * Math.log10(a * a + b * b);
+      });
+      for (let i = 3; i < tones.length - 3; i++) {
+        const around = tones.slice(i - 3, i + 4).reduce((sum, v) => sum + v, 0) / 7;
+        expect(Math.abs(tones[i] - around)).toBeLessThan(6);
+      }
+    }
+  }
 });

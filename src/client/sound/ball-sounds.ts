@@ -21,13 +21,13 @@ interface Recipe {
   readonly size?: number;
   /** How much the click grows beside the body with the speed: 0 is not at all. It makes hard hits snap. */
   readonly snap?: number;
-  /** The body starts this many times higher, and falls to its place in about this many ms, which gives it a punch. */
-  readonly punch?: readonly [times: number, ms: number];
+  /** A solid thud below the click: how loud, and how many swings each of its tones lives. About one leaves no note. */
+  readonly thud?: readonly [loud: number, swings: number];
   /** Above 0 it is pressed together, which makes it fuller. */
   readonly press?: number;
-  /** The wood or stone that is hit. */
+  /** The tones of the wood or stone that is hit. Few of them sound hollow. */
   readonly body: readonly Tone[];
-  /** How loud the room answers. */
+  /** How loud the room answers. With 0 there are no echoes at all. */
   readonly room: number;
   /** Times in ms at which the ball hits, and how loud. */
   readonly beats?: readonly (readonly [ms: number, loud: number])[];
@@ -38,11 +38,8 @@ export const KNOCKS = ['row', 'wall', 'ground', 'goal'] as const;
 export type Knock = (typeof KNOCKS)[number];
 
 export const RECIPES: Readonly<Record<Knock, Recipe>> = {
-  /** A big, heavy ball on something solid: low and full, with a hard start, and over at once. */
-  row: {
-    seconds: 0.16, contact: 1.5, size: 1.6, punch: [1.5, 4], press: 1.4, snap: 0.25,
-    body: [[115, 0.45, 20], [215, 0.6, 14], [390, 0.5, 8], [680, 0.35, 5]], room: 0.012,
-  },
+  /** A big, heavy ball on something solid all through: a hard start, a thud without a note, and over at once. */
+  row: { seconds: 0.12, contact: 1.5, size: 1.6, thud: [0.7, 0.7], press: 1.4, snap: 0.18, body: [], room: 0 },
   /** The wooden edge of the table. */
   wall: { seconds: 0.35, contact: 3, body: [[145, 0.5, 30], [290, 0.45, 18], [560, 0.3, 10], [980, 0.15, 5]], room: 0.045 },
   /** The stone under the cloth. */
@@ -106,9 +103,22 @@ function click(contactMs: number, radius: number, apart: number, rate: number): 
   return level(samples, 1);
 }
 
+/** The tones of a thud, in Hz. */
+const THUD = [110, 180, 300, 490, 800, 1300] as const;
+
+/** Each tone is gone before the ear can find a note in it, and together they leave no gap, which would sound hollow. */
+function solid(loud: number, swings: number, next: () => number): number[][] {
+  if (loud === 0) return [];
+  return THUD.map((usual) => {
+    const hz = usual * (1 + 0.05 * next());
+    // Turned around, because the click would cancel a part of it otherwise.
+    return [hz, -loud * (THUD[0] / usual) ** 0.12, (1000 * swings) / hz];
+  });
+}
+
 /** The sound of one hit at this speed in m/s. */
 export function knock(recipe: Recipe, speed: number, take: number, rate: number): Float32Array<ArrayBuffer> {
-  const { seconds, contact, size = 1, punch: [higher, fallMs] = [1, 1], press = 0, snap = 0, body, room, beats = [[0, 1]] } = recipe;
+  const { seconds, contact, size = 1, thud: [thudLoud, swings] = [0, 1], press = 0, snap = 0, body, room, beats = [[0, 1]] } = recipe;
   const samples = new Float32Array(Math.ceil(seconds * rate));
   const next = random(take + 1);
   const dull = below(3200, rate);
@@ -122,17 +132,15 @@ export function knock(recipe: Recipe, speed: number, take: number, rate: number)
     };
     add(0, 1);
     // The table throws it back at once, the walls of the room later.
-    for (const [ms, loud] of [[1.3, 0.3], [3.4, -0.16], [7.9, 0.1], [12.7, -0.07], [19.1, 0.05]]) add(ms * (1 + 0.15 * next()), loud);
-    const tones = body.map(([hz, loud, ms]) => [hz * (1 + 0.03 * next()), loud, ms]);
+    if (room > 0) for (const [ms, loud] of [[1.3, 0.3], [3.4, -0.16], [7.9, 0.1], [12.7, -0.07], [19.1, 0.05]]) add(ms * (1 + 0.15 * next()), loud);
+    const tones = [...body.map(([hz, loud, ms]) => [hz * (1 + 0.03 * next()), loud, ms]), ...solid(thudLoud, swings, next)];
     let echo = 0;
     for (let i = at; i < samples.length; i++) {
       const ms = ((i - at) / rate) * 1000;
       echo += (next() - echo) * dull;
       let v = echo * room * Math.min(1, ms / 6) * Math.exp(-ms / 55);
-      // The time as a tone that falls has lived it.
-      const lived = ms + (higher - 1) * fallMs * (1 - Math.exp(-ms / fallMs));
       // The push gets through to the table as quickly as the balls touch.
-      for (const [hz, loud, fade] of tones) v += loud * Math.sin((2 * Math.PI * hz * lived) / 1000) * Math.exp(-ms / fade) * Math.min(1, ms / contactMs);
+      for (const [hz, loud, fade] of tones) v += loud * Math.sin((2 * Math.PI * hz * ms) / 1000) * Math.exp(-ms / fade) * Math.min(1, ms / contactMs);
       samples[i] += v * strength;
     }
   }
