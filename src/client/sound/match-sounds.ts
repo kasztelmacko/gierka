@@ -12,10 +12,10 @@ interface Thump {
   readonly bang: readonly [loud: number, hz: number, fade: number];
 }
 
-/** A heavy thump for 3, 2 and 1, and a bigger, brighter one when the ball drops. */
+/** A light thump for 3, 2 and 1, and a bigger, brighter one when the ball drops. */
 export const COUNT = {
-  number: { seconds: 0.35, fall: [300, 75, 0.035], fade: 0.06, bang: [1, 900, 0.022] },
-  start: { seconds: 0.6, fall: [520, 90, 0.05], fade: 0.11, bang: [1.3, 2000, 0.04] },
+  number: { seconds: 0.25, fall: [620, 170, 0.03], fade: 0.035, bang: [0.9, 1500, 0.016] },
+  start: { seconds: 0.45, fall: [1000, 210, 0.045], fade: 0.065, bang: [1.2, 2600, 0.03] },
 } as const satisfies Record<string, Thump>;
 export type Beat = keyof typeof COUNT;
 
