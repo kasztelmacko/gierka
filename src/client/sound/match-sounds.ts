@@ -3,11 +3,11 @@ import { below, ending, level, random } from './samples.ts';
 // The sounds of the match around the ball: the countdown and the explosion after a goal. They are the same in every arena.
 
 /** The note of 3, 2 and 1 in Hz, and the one an octave higher when the ball drops, each with the seconds it lasts. */
-export const COUNT = { number: [392, 0.35], start: [784, 0.8] } as const;
+export const COUNT = { number: [262, 0.4], start: [523, 0.85] } as const;
 export type Beat = keyof typeof COUNT;
 
-/** What a wooden bar sounds with: how many times as high, how loud, and how much quicker it is gone. */
-const BAR = [[1, 1, 1], [2, 0.3, 2], [3.93, 0.14, 8]] as const;
+/** What a heavy wooden bar sounds with: how many times as high, how loud, and how much quicker it is gone. */
+const BAR = [[0.5, 0.6, 1.5], [1, 1, 1], [2, 0.3, 2], [3.93, 0.14, 8]] as const;
 
 /** A struck wooden bar. It has a clear note, unlike the ball, so that nobody takes one for the other. */
 export function beat(of: Beat, rate: number): Float32Array<ArrayBuffer> {
@@ -20,7 +20,8 @@ export function beat(of: Beat, rate: number): Float32Array<ArrayBuffer> {
     for (const [higher, loud, quicker] of BAR) {
       samples[i] += loud * Math.sin(2 * Math.PI * higher * turns) * Math.exp((-s * quicker * 4.5) / seconds);
     }
-    samples[i] *= Math.min(1, s / 0.0015);
+    // Pressed together, which makes it fuller.
+    samples[i] = Math.tanh(1.5 * samples[i]) * Math.min(1, s / 0.0015);
   }
   return ending(level(samples, 0.9), 0.05, rate);
 }
