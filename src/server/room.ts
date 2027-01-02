@@ -316,8 +316,9 @@ export class TableRoom extends Room<{ state: RoomState; input: HandsInput }> {
   /** A new match from 0:0. */
   private begin(): void {
     this.world = new World();
-    const { arena, spinFoul } = readLook(JSON.parse(this.state.look));
+    const { arena, spinFoul, rowLimit } = readLook(JSON.parse(this.state.look));
     this.world.arena = arena;
+    this.world.rowLimit = rowLimit;
     this.spinFoul = spinFoul;
     this.scorers = new Scorers();
     this.spins = new Spins();

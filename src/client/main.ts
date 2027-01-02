@@ -2,7 +2,7 @@ import { createState, S, START_LAYOUT } from '../core/index.ts';
 import { colorOfBall, readLook, type TableLook } from '../net/look.ts';
 import { type Seat, WHOLE } from '../net/seats.ts';
 import { freePlace, isSolo, type RoomState } from '../net/state.ts';
-import { isOver } from '../net/world.ts';
+import { isOver, rowTime } from '../net/world.ts';
 import { Countdown } from './hud/countdown.ts';
 import { byId } from './ui/dom.ts';
 import { Ending, rainCubes } from './field/ending.ts';
@@ -360,8 +360,8 @@ function frame(): void {
   followEnd();
   const field = onField();
   const shown = inMatch && !(field && ended) ? online.state : table;
-  scene.setHeld(watching() ? [] : controls.held(), shown, controls.strength);
   const match = inMatch ? online.settled : null;
+  scene.setHeld(watching() ? [] : controls.held(), shown, controls.strength, match && rowTime(match));
   if (match) announcer.noticeOut(match);
   announcer.playEffects(match, shown[S.goalTimer]);
   speaker.followBall(inMatch && !room!.waiting && !ended ? online.state : null);
@@ -370,7 +370,7 @@ function frame(): void {
   scene.setField(field ? (inMatch ? ending : lobby).margins : null, inMatch);
   lobby.frame(now, field && !inMatch);
   ending.frame(now, field && inMatch);
-  scene.showBall(shown === table || !online.opening);
+  scene.showBall(shown === table || !online.noBall);
   scene.render(shown);
   if (room && stats.shown) stats.render(room, online.id!, online.settled);
   if (ended) ending.update(room!, online.id!);

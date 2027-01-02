@@ -34,6 +34,16 @@ export const CONFIG = {
     ballForRow: 3,
   },
 
+  /** The rule in the game settings that takes the ball away from a row that has it for too long. */
+  rowLimit: {
+    /** A row may have the ball this long. Then there is a new one. */
+    seconds: 15,
+    /** The bar under the row number is red for this long before the end. */
+    warning: 3,
+    /** The bar only appears after this long, so that it does not flicker while the ball flies past the rows. */
+    shownAfter: 1,
+  },
+
   /** How the hands tire when they turn a row over and over. Each hand has its own strength. */
   tiredHand: {
     /** Speed of the foot that is left when the strength is used up. */

@@ -1,5 +1,6 @@
 import { GOAL_PAUSE_TICKS, ROWS_STAY_TICKS, S, type Team } from '../../core/index.ts';
-import { ballAfterFoul, isWon } from '../../net/world.ts';
+import { CONFIG } from '../../config.ts';
+import { ballAfterFoul, isTimeUp, isWon } from '../../net/world.ts';
 import { verdict } from '../field/verdict.ts';
 import { CountdownCue, GoalCue } from '../sound/match-cues.ts';
 import type { Speaker } from '../sound/speaker.ts';
@@ -43,6 +44,7 @@ export class Announcer {
     if (paused && !this.wasPaused) {
       const team = ballAfterFoul(match);
       if (team !== null) toast(`Full spin, no goal. Team ${team + 1} gets the ball`, false, FOUL_NOTE_MS);
+      else if (isTimeUp(match)) toast(`${CONFIG.rowLimit.seconds} seconds at one row, new ball`);
       else if (goals === this.lastGoals) toast('Out of play');
     }
     this.lastGoals = goals;
@@ -52,7 +54,8 @@ export class Announcer {
   /** Shows the big text over the table. True in the moment when it tells this team, or someone who watches, of a win. */
   showText(match: ArrayLike<number> | null, ticksLeft: number, team: Team | null): boolean {
     const { countdown } = this;
-    if (match && ballAfterFoul(match) !== null && ticksLeft > 0 && countAt(ticksLeft) === 0) countdown.show('Foul');
+    const why = match && (ballAfterFoul(match) !== null ? 'Foul' : isTimeUp(match) ? 'Too long' : null);
+    if (why && ticksLeft > 0 && countAt(ticksLeft) === 0) countdown.show(why);
     else if (!match || !isWon(match)) countdown.count(ticksLeft);
     else if (match[S.goalTimer] <= GOAL_PAUSE_TICKS - ROWS_STAY_TICKS) {
       const text = verdict(match, team);

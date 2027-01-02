@@ -1,6 +1,6 @@
 import type { InputHandle, Predict, Room } from '@colyseus/sdk';
 import {
-  type ArenaId, createInput, createState, I, R, rodBase, S, type SimState, SPIN_INPUT_SHIFT, GOAL_PAUSE_TICKS,
+  createInput, createState, I, R, rodBase, S, type SimState, SPIN_INPUT_SHIFT, GOAL_PAUSE_TICKS,
   START_LAYOUT, TEAM_RODS, TICK_RATE, type TickInput,
 } from '../core/index.ts';
 import { clearRows, type HandsInput, packStep, unpackStep } from '../net/hands.ts';
@@ -43,11 +43,11 @@ interface Listener {
 }
 
 let lastLook = '';
-let lastArena: ArenaId = 'standard';
-/** The arena in the look of a room, which is only read again when it changed. */
-function arenaIn(look: string): ArenaId {
-  if (look !== lastLook) [lastLook, lastArena] = [look, readLook(JSON.parse(look)).arena];
-  return lastArena;
+let lastRead = readLook(null);
+/** The look of a room, which is only read again when it changed. */
+function lookIn(look: string): TableLook {
+  if (look !== lastLook) [lastLook, lastRead] = [look, readLook(JSON.parse(look))];
+  return lastRead;
 }
 
 type TableRoom = Room<unknown, RoomState>;
@@ -127,11 +127,16 @@ export class Online {
     return this.visit?.room.state.world ?? this.state;
   }
 
+  /** Whether there is no ball on the table, as before the first one and after one that a row had for too long. */
+  get noBall(): boolean {
+    return this.opening || (this.visit?.world.timeUp ?? false);
+  }
+
   /**
    * Whether the first ball is still to come, so that none is drawn. The server knows, but this browser plays
    * ahead of it and throws the ball in a little earlier. At first its own numbers are not those of this match yet.
    */
-  get opening(): boolean {
+  private get opening(): boolean {
     const tick = this.visit?.world.state[S.tick] ?? 0;
     const thrown = tick >= GOAL_PAUSE_TICKS && tick < GOAL_PAUSE_TICKS + TICK_RATE;
     return isOpening(this.settled) && !thrown;
@@ -210,7 +215,7 @@ export class Online {
       world: { match: world },
       step: (_, { match }, message) => this.play(match, message, room.state),
       adopt: ({ match }) => {
-        match.arena = arenaIn(room.state.look);
+        ({ arena: match.arena, rowLimit: match.rowLimit } = lookIn(room.state.look));
         if (room.state.world.length > 0) match.read(room.state.world);
       },
       pose: ({ match }) => poseOf(match.state),

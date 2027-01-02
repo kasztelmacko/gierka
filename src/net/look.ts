@@ -18,6 +18,8 @@ export interface TableLook {
   arena: ArenaId;
   /** Whether a goal by a row that spins all the way around is a foul. */
   spinFoul: boolean;
+  /** Whether a row that has the ball for too long loses it. */
+  rowLimit: boolean;
 }
 
 export const DEFAULT_TEAM_COLORS: readonly [string, string] = mostContrast(VIVID, LOOK.pitch);
@@ -46,7 +48,7 @@ export function freeBallColor(look: BallLook, wanted: unknown, teams: readonly s
 
 /** The look in anything that was saved or sent. What is missing or not allowed gets its default. */
 export function readLook(from: unknown): TableLook {
-  const { colors: wanted, ball, ballColor, diceColor, arena, spinFoul } = (from ?? {}) as Record<string, unknown>;
+  const { colors: wanted, ball, ballColor, diceColor, arena, spinFoul, rowLimit } = (from ?? {}) as Record<string, unknown>;
   const [one, two] = Array.isArray(wanted) ? wanted : [];
   const colors: [string, string] =
     forTeams(one) && forTeams(two) && one !== two ? [one, two] : [...DEFAULT_TEAM_COLORS];
@@ -57,6 +59,7 @@ export function readLook(from: unknown): TableLook {
     diceColor: freeBallColor('dice', diceColor, colors),
     arena: ARENA_IDS.find((id) => id === arena) ?? 'standard',
     spinFoul: spinFoul === true,
+    rowLimit: rowLimit === true,
   };
 }
 

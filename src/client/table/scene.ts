@@ -3,6 +3,7 @@ import { type ArenaId, ARENAS, attackSign, BALL_R, isOutside, POS_ONE, S, type T
 import { type BallLook, DEFAULT_TEAM_COLORS } from '../../net/look.ts';
 import { LOOK } from '../../net/palette.ts';
 import type { Seat } from '../../net/seats.ts';
+import type { RowTime } from '../../net/world.ts';
 import type { HeldRod, Strength } from '../input/rod-controls.ts';
 import type { RowColors } from '../settings/row-colors.ts';
 import { ArenaView } from './arena-view.ts';
@@ -177,9 +178,9 @@ export class TableScene {
     this.rows.setTeamColors(colors);
   }
 
-  /** The rows that this player holds, and how strong the hands still are. */
-  setHeld(held: readonly HeldRod[], state: ArrayLike<number>, strength: Strength): void {
-    this.rows.show(held, state, strength);
+  /** The rows that this player holds, how strong the hands still are, and how long a row has had the ball, if that is limited. */
+  setHeld(held: readonly HeldRod[], state: ArrayLike<number>, strength: Strength, time: RowTime | null): void {
+    this.rows.show(held, state, strength, time);
   }
 
   private resize(): void {

@@ -1,8 +1,9 @@
 import { CONFIG } from '../config.ts';
 import {
-  type ArenaId, attackSign, createInput, createState, GOAL_PAUSE_TICKS, I, MAX_SCORE, R, ROD_COUNT, rodBase, RODS, S,
+  type ArenaId, attackSign, BALL_R, createInput, createState, GOAL_PAUSE_TICKS, I, MAX_SCORE, R, ROD_COUNT, rodBase, RODS, S,
   type SimState, START_LAYOUT, step, type Team, team_1, team_2, TEAM_RODS, TICK_RATE, type TickInput, tossBall, toUnits,
 } from '../core/index.ts';
+import { RowClock } from './row-limit.ts';
 
 // The match as the server and the browsers play it. Both run this same code.
 
@@ -18,6 +19,9 @@ const MOVES = STATE_SIZE;
 const SEED = MOVES + ROD_COUNT * 2;
 /** The team that gets the ball after a foul of the other one, plus 1, until it has it. Else 0. */
 const FOUL = SEED + 1;
+/** The row that has the ball, plus 1, and since which tick, if the time of the rows is limited. Else 0. */
+const ROW = FOUL + 1;
+const ROW_SINCE = ROW + 1;
 
 /** The row that gets the ball after a foul, and how far in front of it the ball lies, in mm. */
 const FOUL_SLOT = CONFIG.spinFoul.ballForRow - 1;
@@ -45,12 +49,30 @@ export const isOpening = (numbers: ArrayLike<number>): boolean =>
 export const ballAfterFoul = (numbers: ArrayLike<number>): Team | null =>
   numbers[FOUL] ? ((numbers[FOUL] - 1) as Team) : null;
 
+/** How long a row has had the ball, in seconds. */
+export interface RowTime {
+  readonly rod: number;
+  readonly seconds: number;
+}
+
+/** The row that has the ball, going by the numbers of a match, or null if there is none or its time does not count. */
+export const rowTime = (numbers: ArrayLike<number>): RowTime | null =>
+  numbers[ROW] && numbers[S.goalTimer] === 0
+    ? { rod: numbers[ROW] - 1, seconds: (numbers[S.tick] - numbers[ROW_SINCE]) / TICK_RATE }
+    : null;
+
+/** Whether the match waits for a new ball because a row had the last one for too long, going by its numbers. */
+export const isTimeUp = (numbers: ArrayLike<number>): boolean => numbers[S.goalTimer] > 0 && numbers[ROW] > 0;
+
 /** A match: the state of the physics and what is needed to play it ahead of the server. */
 export class World {
   readonly state: SimState = createState(START_LAYOUT);
   seed = 0;
   arena: ArenaId = 'standard';
+  /** Whether the rows have the ball for a limited time. */
+  rowLimit = false;
   private foul = 0;
+  private readonly clock = new RowClock();
   private readonly moves = new Float64Array(ROD_COUNT * 2);
   private readonly guess = createInput();
   private readonly waiting = createInput();
@@ -64,6 +86,8 @@ export class World {
     this.moves.forEach((value, i) => put(MOVES + i, Math.round(value * MOVE_ONE)));
     put(SEED, this.seed);
     put(FOUL, this.foul);
+    put(ROW, this.clock.row);
+    put(ROW_SINCE, this.clock.since);
   }
 
   read(from: ArrayLike<number>): void {
@@ -71,6 +95,8 @@ export class World {
     this.moves.forEach((_, i) => (this.moves[i] = from[MOVES + i] / MOVE_ONE));
     this.seed = from[SEED];
     this.foul = from[FOUL] ?? 0;
+    this.clock.row = from[ROW] ?? 0;
+    this.clock.since = from[ROW_SINCE] ?? 0;
   }
 
   /** Takes back the goal that this team has just scored. After the pause the other team gets the ball. */
@@ -83,6 +109,29 @@ export class World {
     return this.foul !== 0;
   }
 
+  /** Whether the last row had the ball for too long, and the new one is still to come. */
+  get timeUp(): boolean {
+    return this.state[S.goalTimer] > 0 && this.clock.row > 0;
+  }
+
+  /** Measures the time of the row with the ball, and takes the ball away when it is up. */
+  private followRow(): void {
+    const { state, clock } = this;
+    if (!this.rowLimit || state[S.goalTimer] > 0) clock.stop();
+    else if (clock.follow(state)) {
+      this.hideBall();
+      // The rows go back to the middle, as after any ball.
+      state[S.stranded] = 1;
+      state[S.goalTimer] = GOAL_PAUSE_TICKS;
+    }
+  }
+
+  /** Puts the ball at rest in the middle, where no figure reaches it, while it is not shown. */
+  private hideBall(): void {
+    for (const word of [S.ballX, S.ballY, S.ballVX, S.ballVY, S.ballVZ, S.ballWX, S.ballWY, S.ballWZ]) this.state[word] = 0;
+    this.state[S.ballZ] = toUnits(BALL_R);
+  }
+
   /** Lays the ball in front of the middle figure of the third row of the team that did not foul. */
   private giveBall(): void {
     const team = (this.foul - 1) as Team;
@@ -91,14 +140,15 @@ export class World {
     this.state[S.ballY] = 0;
   }
 
-  /** Counts down to the first toss, which is made from the seed. Until then the ball is not shown, and lies in the middle, where no figure reaches it. */
+  /** Counts down to the first toss, which is made from the seed. Until then the ball is not shown. */
   open(): void {
-    this.state[S.ballX] = this.state[S.ballY] = 0;
+    this.hideBall();
     this.state[S.goalTimer] = GOAL_PAUSE_TICKS;
   }
 
   toss(seed: number): void {
     this.foul = 0;
+    this.clock.stop();
     tossBall(this.state, seed);
   }
 
@@ -109,6 +159,7 @@ export class World {
     const kept = [S.tick, S.score_team_1, S.score_team_2].map((word) => [word, state[word]]);
     state.set(createState({ ...START_LAYOUT, ball: [team === team_1 ? x : -x, y] }));
     for (const [word, value] of kept) state[word] = value;
+    this.clock.stop();
   }
 
   /** One step of the physics. True if there is a new ball, which uses up the seed. */
@@ -121,11 +172,13 @@ export class World {
       }
     }
     const paused = this.state[S.goalTimer] > 0;
+    const { timeUp } = this;
     step(this.state, this.foul ? this.still(input) : input, this.arena);
     // The pause after a goal or a foul, or after the ball left play, is over.
     const thrown = paused && this.state[S.goalTimer] === 0;
     if (thrown && this.foul) this.giveBall();
     else if (thrown) this.toss(this.seed);
+    if (!timeUp) this.followRow();
     return thrown;
   }
 

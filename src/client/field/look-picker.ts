@@ -1,3 +1,4 @@
+import { CONFIG } from '../../config.ts';
 import { ARENA_IDS, type ArenaId } from '../../core/index.ts';
 import { BALL_LOOKS, type BallLook, colorOfBall, readLook, type TableLook, takenBallColors, TEAM_COLORS } from '../../net/look.ts';
 import { block, element, radio, radioGroup, swatch } from '../ui/dom.ts';
@@ -12,7 +13,7 @@ export class LookPicker {
   private readonly swatches: { owner: Owner; hex: string; input: HTMLInputElement }[] = [];
   private readonly balls: { ball: BallLook; input: HTMLInputElement; preview: HTMLElement }[];
   private readonly arenas: { arena: ArenaId; input: HTMLInputElement }[];
-  private readonly rules: { spinFoul: boolean; input: HTMLInputElement }[];
+  private readonly rules: { rule: 'spinFoul' | 'rowLimit'; on: boolean; input: HTMLInputElement }[] = [];
   private readonly ballColors: HTMLElement;
 
   constructor(private readonly host: HTMLElement, private readonly choose: (look: TableLook) => void) {
@@ -47,18 +48,24 @@ export class LookPicker {
       arenas.append(label);
       return { arena, input };
     });
-    const rules = radioGroup('arenas', 'Goals with a full 360° spin');
-    this.rules = ([[false, 'goal'], [true, 'foul']] as const).map(([spinFoul, name]) => {
-      const input = radio(rules, () => this.change({ spinFoul }));
-      const label = block('label', 'dark');
-      label.append(input, element('span', '', name));
-      rules.append(label);
-      return { spinFoul, input };
-    });
     host.append(
       element('h2', '', 'ball'), line, element('h2', '', 'arena'), arenas,
-      element('h2', '', 'goals with a full 360° spin'), rules,
+      ...this.rule('spinFoul', 'goals with a full 360° spin', 'goal', 'foul'),
+      ...this.rule('rowLimit', 'ball at one row', 'no limit', `${CONFIG.rowLimit.seconds} seconds`),
     );
+  }
+
+  /** A rule that is off or on, with the names of both. */
+  private rule(rule: 'spinFoul' | 'rowLimit', title: string, off: string, on: string): HTMLElement[] {
+    const group = radioGroup('arenas rule', title);
+    for (const [value, name] of [[false, off], [true, on]] as const) {
+      const input = radio(group, () => this.change({ [rule]: value }));
+      const label = block('label', 'dark');
+      label.append(input, element('span', '', name));
+      group.append(label);
+      this.rules.push({ rule, on: value, input });
+    }
+    return [element('h2', '', title), group];
   }
 
   private colors(owner: Owner, label: string): HTMLElement {
@@ -95,7 +102,7 @@ export class LookPicker {
       preview.dataset.color = colorOfBall(other, look);
     }
     for (const { arena, input } of this.arenas) input.checked = arena === look.arena;
-    for (const { spinFoul, input } of this.rules) input.checked = spinFoul === look.spinFoul;
+    for (const { rule, on, input } of this.rules) input.checked = on === look[rule];
     this.ballColors.hidden = ball !== 'plain' && ball !== 'dice';
     this.host.inert = !mayChange;
   }

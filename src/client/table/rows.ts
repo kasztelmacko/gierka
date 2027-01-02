@@ -4,6 +4,7 @@ import {
 } from '../../core/index.ts';
 import { ENEMY_ROW, LOOK, mix } from '../../net/palette.ts';
 import { type Seat, WHOLE } from '../../net/seats.ts';
+import type { RowTime } from '../../net/world.ts';
 import type { HeldRod, Strength } from '../input/rod-controls.ts';
 import { DEFAULT_ROW_COLORS, type RowColors } from '../settings/row-colors.ts';
 import { TITLE_FONT } from '../ui/fonts.ts';
@@ -12,6 +13,7 @@ import { MARKS, MOVING, PLAY } from './comic/printer.ts';
 import { addFigure, trimOf } from './figure.ts';
 import { calm, fall } from './motion.ts';
 import { FILL_STEPS, labelTexture } from './row-label.ts';
+import { RowTimer } from './row-timer.ts';
 import { colored, joinParts, roundedBox } from './shapes.ts';
 
 // The eight rows with their players, and the numbers beside them.
@@ -35,6 +37,7 @@ interface RodView {
 export class Rows {
   private readonly rods: readonly RodView[];
   private readonly labels = new Map<string, THREE.Texture>();
+  private readonly timer = new RowTimer();
   private team: Team = team_1;
   /** The rows that this player can pick. */
   private slots: readonly number[] = WHOLE[0].slots;
@@ -46,6 +49,8 @@ export class Rows {
   constructor(private readonly scene: THREE.Scene) {
     this.rods = RODS.map((_, i) => this.addRod(i));
     for (const { root } of this.rods) root.traverse((part) => part.layers.set(MOVING));
+    this.timer.sprite.layers.set(MARKS);
+    scene.add(this.timer.sprite);
     // The numbers are drawn again once their font has arrived.
     document.fonts.load(`92px ${TITLE_FONT}`).then(() => this.labels.clear(), () => {});
   }
@@ -140,9 +145,9 @@ export class Rows {
    * Numbers the rows this player can pick, with colours for the two in hand, and those the other
    * team holds, without telling which of them is the primary one. The number of each of the
    * two empties as the hand there tires. The bars of the two in hand have the colours of their numbers,
-   * and nobody else sees that.
+   * and nobody else sees that. Everyone sees the time of the row that has the ball, if that is limited.
    */
-  show(held: readonly HeldRod[], state: ArrayLike<number>, strength: Strength): void {
+  show(held: readonly HeldRod[], state: ArrayLike<number>, strength: Strength, time: RowTime | null): void {
     this.rods.forEach(({ label, team, bar }, index) => {
       const slot = TEAM_RODS[team].indexOf(index);
       const own = team === this.team;
@@ -163,6 +168,7 @@ export class Rows {
         label.material.needsUpdate = true;
       }
     });
+    this.timer.show(time, time ? this.rods[time.rod].label : undefined, this.ink);
   }
 
   /** Lets the rows come down this long after the camera has left the field. Their numbers appear at the table only. */
@@ -173,6 +179,7 @@ export class Rows {
       root.position.y = ROD_HEIGHT + fall(falling);
       if (!atTable) label.visible = false;
     });
+    if (!atTable) this.timer.sprite.visible = false;
   }
 
   /** Puts the rows where they are in the match. */

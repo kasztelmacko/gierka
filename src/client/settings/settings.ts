@@ -51,9 +51,9 @@ export function parseSettings(text: string | null): Settings {
   } catch {
     // Broken text; the defaults stay.
   }
-  const { name, mouseSensitivity, volume, playerHeight, rowColors, keys, keysVersion, presets, ball, arena, spinFoul, palette } = saved;
+  const { name, mouseSensitivity, volume, playerHeight, rowColors, keys, keysVersion, presets, ball, arena, spinFoul, rowLimit, palette } = saved;
   return {
-    ...readLook(palette === PALETTE_NOW ? saved : { ball, arena, spinFoul }),
+    ...readLook(palette === PALETTE_NOW ? saved : { ball, arena, spinFoul, rowLimit }),
     name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '',
     mouseSensitivity: Number.isFinite(mouseSensitivity) ? readShare(mouseSensitivity as number) : 0.5,
     volume: readVolumes(volume),

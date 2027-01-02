@@ -1,6 +1,6 @@
 import type { InputEvent } from '../src/client/input/queue.ts';
 import { RodControls } from '../src/client/input/rod-controls.ts';
-import { createInput, createState, I, rodBase, type SimState, step, type Team, TEAM_RODS } from '../src/core/index.ts';
+import { createInput, createState, I, rodBase, S, type SimState, step, type Team, TEAM_RODS } from '../src/core/index.ts';
 
 // The controls of a player, played by hand in the tests.
 
@@ -32,6 +32,8 @@ export function setUp(team: Team = 0, ballX = 0) {
       },
       input,
     );
+    // The ball waits where no figure reaches it, and would soon be out of play, which moves the rows.
+    s[S.stranded] = 0;
     step(s, input);
   };
   const run = (ticks: number, ...events: InputEvent[]) => {
