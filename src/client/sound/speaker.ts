@@ -16,12 +16,6 @@ const DRY = 0.7;
 const LIFTED = 1;
 /** From this speed on, in m/s, the roll is at its loudest. */
 const FAST_ROLL = 4;
-/** To hear in the settings what the game sounds like. */
-export const SAMPLES = ['soft hit', 'hard hit', 'wall', 'rolling', 'countdown', 'goal'] as const;
-export type Sample = (typeof SAMPLES)[number];
-/** The ball of the sample rolls out from this speed, in m/s, in this many seconds. */
-const SAMPLE_ROLL = 2.5;
-const SAMPLE_SECONDS = 2.5;
 
 interface Output {
   readonly context: AudioContext;
@@ -42,8 +36,6 @@ export class Speaker {
   private volume = 0;
   /** 1 if team 1 is on the left of the screen, else -1. */
   private side = 1;
-  /** When the rolling sample is over, on the clock of the output. */
-  private sampleEnd = 0;
 
   constructor() {
     const wake = () => {
@@ -70,20 +62,6 @@ export class Speaker {
     this.side = team === 0 ? 1 : -1;
   }
 
-  sample(sample: Sample): void {
-    this.sampleEnd = 0;
-    if (sample === 'soft hit') this.play({ noise: 'row', speed: 0.5, x: 0 });
-    else if (sample === 'hard hit') this.play({ noise: 'row', speed: 5, x: 0 });
-    else if (sample === 'wall') this.play({ noise: 'wall', speed: 2.5, x: 0 });
-    else if (sample === 'goal') this.goal(0);
-    else if (sample === 'countdown') {
-      const { countFrom, countStep } = CONFIG.match;
-      for (let i = 0; i < countFrom; i++) this.count('number', i * countStep);
-      this.count('start', countFrom * countStep);
-    }
-    else if (this.output) this.sampleEnd = this.output.context.currentTime + SAMPLE_SECONDS;
-  }
-
   play = ({ noise, speed, x }: Sound): void => {
     const hard = Math.min(1, (speed - quietest) / (loudest - quietest));
     // The ear needs much more speed to hear twice as loud a hit.
@@ -96,10 +74,10 @@ export class Speaker {
     if (output) this.start(output.blast, 1, CONFIG.sound.goal, x, output.longEcho);
   }
 
-  /** A number of the countdown, or the ball that drops after it, in this many seconds. */
-  count(beat: Beat, wait = 0): void {
+  /** A number of the countdown, or the ball that drops after it. */
+  count(beat: Beat): void {
     const { output } = this;
-    if (output) this.start(output.beats[beat], 1, CONFIG.sound.countdown, 0, null, wait);
+    if (output) this.start(output.beats[beat], 1, CONFIG.sound.countdown, 0, output.hitEcho);
   }
 
   private knock(name: Knock, speed: number, loud: number, x: number): void {
@@ -112,15 +90,15 @@ export class Speaker {
     this.start(buffer, 0.97 + Math.random() * 0.06, loud * CONFIG.sound[name], x, hitEcho);
   }
 
-  /** Plays a sound at this place of the table, in mm from the middle, and sends it into an echo, if it has one. */
-  private start(buffer: AudioBuffer, playbackRate: number, loud: number, x: number, echo: AudioNode | null, wait = 0): void {
+  /** Plays a sound at this place of the table, in mm from the middle, and sends it into the echo. */
+  private start(buffer: AudioBuffer, playbackRate: number, loud: number, x: number, echo: AudioNode): void {
     if (document.hidden || this.volume === 0) return;
     const { context, master } = this.output!;
     const source = new AudioBufferSourceNode(context, { buffer, playbackRate });
     const gain = new GainNode(context, { gain: loud });
     source.connect(gain).connect(new StereoPannerNode(context, { pan: this.panOf(x) })).connect(master);
-    if (echo) gain.connect(echo);
-    source.start(context.currentTime + wait);
+    gain.connect(echo);
+    source.start();
   }
 
   private panOf(x: number): number {
@@ -132,14 +110,13 @@ export class Speaker {
     if (!this.output) return;
     const { context, roll } = this.output;
     const now = context.currentTime;
-    const sample = Math.max(0, this.sampleEnd - now) / SAMPLE_SECONDS;
-    const speed = sample > 0 ? SAMPLE_ROLL * sample : state ? rollingSpeed(state) : 0;
+    const speed = state ? rollingSpeed(state) : 0;
     const share = Math.min(1, speed / FAST_ROLL);
     const loud = CONFIG.sound.roll * share ** 0.8;
     roll.gain.gain.setTargetAtTime(loud, now, loud > roll.gain.gain.value ? SWELL : FADE);
     if (speed === 0) return;
     roll.source.playbackRate.setTargetAtTime(0.75 + 0.6 * share, now, SWELL);
-    roll.pan.pan.setTargetAtTime(sample > 0 ? 0 : this.panOf(toMm(state![S.ballX])), now, SWELL);
+    roll.pan.pan.setTargetAtTime(this.panOf(toMm(state![S.ballX])), now, SWELL);
   }
 }
 

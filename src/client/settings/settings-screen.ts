@@ -1,7 +1,7 @@
 import type { RodControls } from '../input/rod-controls.ts';
-import { SAMPLES, type Speaker } from '../sound/speaker.ts';
+import type { Speaker } from '../sound/speaker.ts';
 import type { TableScene } from '../table/scene.ts';
-import { block, byId, element } from '../ui/dom.ts';
+import { byId } from '../ui/dom.ts';
 import { KeyPicker } from './key-picker.ts';
 import { readHeight, SHORTEST, TALLEST } from './player-height.ts';
 import { PresetPicker } from './preset-picker.ts';
@@ -48,13 +48,6 @@ export class SettingsScreen {
       saveSettings(settings);
       this.showHeight();
     });
-    for (const sample of SAMPLES) {
-      const button = block('button', 'dark') as HTMLButtonElement;
-      button.type = 'button';
-      button.append(element('span', '', sample));
-      button.addEventListener('click', () => speaker.sample(sample));
-      byId('samples').append(button);
-    }
     this.rowColors = new RowColorPicker(byId('row-colors'), (colors) => {
       settings.rowColors = colors;
       saveSettings(settings);

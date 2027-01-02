@@ -93,7 +93,7 @@ export const CONFIG = {
     ground: 0.6,
     /** The explosion after a goal, and the countdown to the next ball. */
     goal: 1,
-    countdown: 0.7,
+    countdown: 0.5,
     /** The ball rolls, at its loudest. */
     roll: 0.3,
     /** How strong the echo of the rolling ball is, and that of every hit. 0 is none. */

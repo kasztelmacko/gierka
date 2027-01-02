@@ -132,7 +132,7 @@ A row can turn a full 360 degrees in one swing. A row that is let go keeps movin
 its bearings stop it.
 
 The page opens with a start menu: create a game or open the settings.
-The settings have four tabs: the keybinds (split into row movement, presets and other), the mouse sensitivity from 0 to 1, the view, and the sound, with its volume and a button to listen to each. The view has the height of
+The settings have four tabs: the keybinds (split into row movement, presets and other), the mouse sensitivity from 0 to 1, the view, and the sound, with its volume. The view has the height of
 the player, from 150 to 210 cm, which raises or lowers the camera (`src/client/settings/player-height.ts`), and the colours of
 the two rows in hand (`src/client/settings/row-colors.ts`), which are none of the team colours. The team colours, the
 ball and the arena are picked in the lobby of a game, and the next game you create looks the same. A
@@ -151,7 +151,7 @@ Balsamiq Sans, come from Google Fonts, so without a connection the menu falls ba
 The ball sounds like a light ball on solid wood: a hard, short knock on a figure, a duller one on a wall or the pitch, and
 a soft rush like wind, with an echo, that follows its speed as it rolls. Harder hits are louder and brighter. `src/client/sound` finds the hits in the steps of the
 physics (`ears.ts`) and makes the sounds without sound files (`ball-sounds.ts`). A goal explodes, the same in every
-arena, and the countdown has a light thump for each number and a bigger one for the ball (`match-sounds.ts`). There is no music.
+arena, and the countdown has a note for each number and a higher one for the ball (`match-sounds.ts`). There is no music.
 
 Sensitivity changes how far the foot goes for a mouse movement, and nothing else in the
 physics. Every 0.25 more doubles it.
