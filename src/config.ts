@@ -56,10 +56,10 @@ export const CONFIG = {
   keyboard: {
     /** `A` and `D`: speed of the foot, and so of the shot. */
     flick: 1,
-    /** `W` and `S`: speed at first, speed in the end, and how long it takes to get there. */
-    slideStart: 0.25,
+    /** `W` and `S`: speed at first, speed in the end, and how long it takes to get there. The row glides after it like after the mouse. */
+    slideStart: 0.3,
     slideFull: 1.2,
-    slideRamp: 0.2,
+    slideRamp: 0.3,
     /** The same with Shift, always at one speed. */
     slowSlide: 0.1,
     /** `A` and `D` with Shift: speed at first, speed in the end, and how long it takes to get there. */

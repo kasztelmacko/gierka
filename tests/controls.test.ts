@@ -298,6 +298,7 @@ describe('secondary rod', () => {
       expect(command(ATTACK, I.slide)).toBe(0);
       run(23);
       tick(up('KeyW'));
+      run(60);
       const y = toMm(rod(MIDFIELD, R.y)) * upwards;
       // A tap of 50 ms places the foot by about its own width.
       expect(y).toBeGreaterThan(10);
@@ -307,6 +308,41 @@ describe('secondary rod', () => {
       tick(down('KeyS'));
       expect(Math.sign(command(MIDFIELD, I.slide))).toBe(-upwards);
     }
+  });
+
+  test('a slide starts and stops softly, and a long one stops within half a ball', () => {
+    const { tick, run, rod } = setUp(0, 300);
+    tick(down('Digit2'), down('Digit3'));
+    run(50);
+    const speeds: number[] = [];
+    const slide = (ticks: number, event: InputEvent) => {
+      for (let i = 0; i < ticks; i++) {
+        const from = toMm(rod(DEFENCE, R.y));
+        tick(...(i === 0 ? [event] : []));
+        speeds.push(Math.abs(toMm(rod(DEFENCE, R.y)) - from));
+      }
+    };
+    slide(120, down('KeyW'));
+    const y = toMm(rod(DEFENCE, R.y));
+    slide(120, up('KeyW'));
+    expect(Math.abs(toMm(rod(DEFENCE, R.y)) - y)).toBeLessThan(17.5);
+    // In m/s: no jump to a speed, and none back to a stop.
+    const jumps = speeds.slice(1).map((speed, i) => (Math.abs(speed - speeds[i]) * TICK_RATE) / 1000);
+    expect(Math.max(...jumps)).toBeLessThan(0.5);
+    expect(speeds.at(-1)).toBe(0);
+  });
+
+  test('a row that is no longer secondary ends its slide, and the next one does not take it over', () => {
+    const { tick, run, rod } = setUp(0, 300);
+    tick(down('KeyW'));
+    run(40);
+    tick(up('KeyW'), down('KeyQ'));
+    run(ARRIVED);
+    const y = rod(MIDFIELD, R.y);
+    expect(toMm(y)).toBeLessThan(-15);
+    expect(rod(DEFENCE, R.y)).toBe(0);
+    run(50);
+    expect(rod(MIDFIELD, R.y)).toBe(y);
   });
 
   test('both rods move at once in opposite directions', () => {
@@ -328,12 +364,13 @@ describe('secondary rod', () => {
       tick(down(shift));
       expect(slid(48)).toBe(0);
       tick(down('KeyW'));
+      run(120);
       // 0.1 m/s for 50 ms.
       expect(slid(TICK_RATE / 20)).toBeCloseTo(5, 1);
       tick(up(shift));
       expect(slid(TICK_RATE / 20)).toBeGreaterThan(10);
       tick(down(shift));
-      run(10);
+      run(120);
       expect(slid(TICK_RATE / 20)).toBeCloseTo(5, 1);
     }
   });

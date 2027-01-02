@@ -72,13 +72,17 @@ function followed(mm: number): number {
   return Math.sign(mm) * Math.min(Math.abs(mm), step);
 }
 
-/** Mouse movement meant for one rod that the rod has not made yet, in mm. */
+/** Movement meant for one rod that the rod has not made yet, in mm. */
 class Pending {
   private counts = 0;
   private mm = 0;
 
   add(counts: number): void {
     this.counts += counts;
+  }
+
+  addMm(mm: number): void {
+    this.mm += mm;
   }
 
   /** The distance asked of the rod in this tick. */
@@ -218,7 +222,8 @@ export class RodControls {
     // From the player's point of view: moving the mouse up slides up the screen,
     // and moving it right kicks to the right, for both teams.
     const sign = attackSign(team);
-    const keySlid = this.keySlide();
+    // The row glides after the keys as it does after the mouse, so that it starts and stops softly.
+    this.slides[this.secondary].addMm(this.keySlide());
     const keyTurned = this.keyTurn();
     this.spins.forEach((turning, slot) => {
       const rod = TEAM_RODS[team][slot];
@@ -237,10 +242,9 @@ export class RodControls {
       if (this.mouseTurn.tired && turnByMouse !== wanted) turning.clear();
 
       const sliding = this.slides[slot];
-      const slideByKey = slot === this.secondary ? keySlid : 0;
-      const asked = sign * (sliding.ask(mmPerCount) + slideByKey);
+      const asked = sign * sliding.ask(mmPerCount);
       const slide = wholeUnits(asked / SLIDE_UNIT, SLIDE_INPUT_ONE);
-      sliding.done(sign * slide * SLIDE_UNIT - slideByKey);
+      sliding.done(sign * slide * SLIDE_UNIT);
 
       const held = slot === this.primary || slot === this.secondary;
       out[base + I.spin] = spin;
