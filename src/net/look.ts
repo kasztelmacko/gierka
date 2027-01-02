@@ -1,3 +1,4 @@
+import { CONFIG } from '../config.ts';
 import { ARENA_IDS, type ArenaId } from '../core/index.ts';
 import { ACCENTS, COLOR_LIST, contrast, LOOK, mostContrast, VIVID } from './palette.ts';
 
@@ -18,8 +19,8 @@ export interface TableLook {
   arena: ArenaId;
   /** Whether a goal by a row that spins all the way around is a foul. */
   spinFoul: boolean;
-  /** Whether a row that has the ball for too long loses it. */
-  rowLimit: boolean;
+  /** A row that has the ball for this many seconds loses it. With 0 it may keep it. */
+  rowLimit: number;
 }
 
 export const DEFAULT_TEAM_COLORS: readonly [string, string] = mostContrast(VIVID, LOOK.pitch);
@@ -46,6 +47,12 @@ export function freeBallColor(look: BallLook, wanted: unknown, teams: readonly s
   return (free as string | undefined) ?? LOOK.dark;
 }
 
+/** Whole seconds from 0 to the longest time. */
+const readLimit = (value: unknown): number =>
+  Number.isFinite(value)
+    ? Math.round(Math.min(CONFIG.rowLimit.longest, Math.max(0, value as number)))
+    : CONFIG.rowLimit.seconds;
+
 /** The look in anything that was saved or sent. What is missing or not allowed gets its default. */
 export function readLook(from: unknown): TableLook {
   const { colors: wanted, ball, ballColor, diceColor, arena, spinFoul, rowLimit } = (from ?? {}) as Record<string, unknown>;
@@ -59,7 +66,7 @@ export function readLook(from: unknown): TableLook {
     diceColor: freeBallColor('dice', diceColor, colors),
     arena: ARENA_IDS.find((id) => id === arena) ?? 'standard',
     spinFoul: spinFoul === true,
-    rowLimit: rowLimit === true,
+    rowLimit: readLimit(rowLimit),
   };
 }
 

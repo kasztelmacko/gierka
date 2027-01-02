@@ -217,7 +217,7 @@ describe('a room', () => {
     enter('a', 'b');
     const look = () => JSON.parse(room.state.look);
     const usual = look();
-    const wanted = { ...usual, ball: 'dice', spinFoul: true, rowLimit: true, colors: [...usual.colors].reverse() };
+    const wanted = { ...usual, ball: 'dice', spinFoul: true, rowLimit: 20, colors: [...usual.colors].reverse() };
     say('b', 'look', wanted);
     expect(look()).toEqual(usual);
     say('a', 'look', wanted);

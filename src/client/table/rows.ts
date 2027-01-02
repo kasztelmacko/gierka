@@ -147,7 +147,7 @@ export class Rows {
    * two empties as the hand there tires. The bars of the two in hand have the colours of their numbers,
    * and nobody else sees that. Everyone sees the time of the row that has the ball, if that is limited.
    */
-  show(held: readonly HeldRod[], state: ArrayLike<number>, strength: Strength, time: RowTime | null): void {
+  show(held: readonly HeldRod[], state: ArrayLike<number>, strength: Strength, time: RowTime | null, limit: number): void {
     this.rods.forEach(({ label, team, bar }, index) => {
       const slot = TEAM_RODS[team].indexOf(index);
       const own = team === this.team;
@@ -168,7 +168,7 @@ export class Rows {
         label.material.needsUpdate = true;
       }
     });
-    this.timer.show(time, time ? this.rods[time.rod].label : undefined, this.ink);
+    this.timer.show(time, limit, time ? this.rods[time.rod].label : undefined, this.ink);
   }
 
   /** Lets the rows come down this long after the camera has left the field. Their numbers appear at the table only. */

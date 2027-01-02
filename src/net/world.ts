@@ -69,8 +69,8 @@ export class World {
   readonly state: SimState = createState(START_LAYOUT);
   seed = 0;
   arena: ArenaId = 'standard';
-  /** Whether the rows have the ball for a limited time. */
-  rowLimit = false;
+  /** How many seconds a row may have the ball, or 0 for no limit. */
+  rowLimit = 0;
   private foul = 0;
   private readonly clock = new RowClock();
   private readonly moves = new Float64Array(ROD_COUNT * 2);
@@ -117,8 +117,8 @@ export class World {
   /** Measures the time of the row with the ball, and takes the ball away when it is up. */
   private followRow(): void {
     const { state, clock } = this;
-    if (!this.rowLimit || state[S.goalTimer] > 0) clock.stop();
-    else if (clock.follow(state)) {
+    if (this.rowLimit === 0 || state[S.goalTimer] > 0) clock.stop();
+    else if (clock.follow(state, this.rowLimit)) {
       this.hideBall();
       // The rows go back to the middle, as after any ball.
       state[S.stranded] = 1;

@@ -179,8 +179,8 @@ export class TableScene {
   }
 
   /** The rows that this player holds, how strong the hands still are, and how long a row has had the ball, if that is limited. */
-  setHeld(held: readonly HeldRod[], state: ArrayLike<number>, strength: Strength, time: RowTime | null): void {
-    this.rows.show(held, state, strength, time);
+  setHeld(held: readonly HeldRod[], state: ArrayLike<number>, strength: Strength, time: RowTime | null, limit: number): void {
+    this.rows.show(held, state, strength, time, limit);
   }
 
   private resize(): void {

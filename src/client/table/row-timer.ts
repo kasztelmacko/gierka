@@ -12,7 +12,7 @@ const HIGH = (LONG * HEIGHT) / WIDTH;
 /** From the middle of the number to the middle of the bar. */
 const BELOW = 0.47 + 0.04 + HIGH / 2;
 
-const { seconds: LIMIT, warning: WARNING, shownAfter: SHOWN_AFTER } = CONFIG.rowLimit;
+const { warning: WARNING, shownAfter: SHOWN_AFTER } = CONFIG.rowLimit;
 
 /** The bar under a row number that fills up while the row has the ball, and turns red shortly before the limit. */
 export class RowTimer {
@@ -31,15 +31,15 @@ export class RowTimer {
     this.sprite.visible = false;
   }
 
-  /** Shows the time of the row whose number is at this place. */
-  show(time: RowTime | null, label: THREE.Sprite | undefined, ink: string): void {
+  /** Shows the time of the row whose number is at this place, out of this many seconds. */
+  show(time: RowTime | null, limit: number, label: THREE.Sprite | undefined, ink: string): void {
     this.sprite.visible = time !== null && label !== undefined && time.seconds >= SHOWN_AFTER;
     if (!this.sprite.visible) return;
     this.sprite.position.copy(label!.position);
     const size = label!.scale.x;
     this.sprite.scale.set(size * LONG, size * HIGH, 1);
-    const color = time!.seconds >= LIMIT - WARNING ? MENU.leave : MENU.second;
-    this.draw(Math.round((WIDTH - 2 * LINE) * Math.min(1, time!.seconds / LIMIT)), color, ink);
+    const color = time!.seconds >= limit - WARNING ? MENU.leave : MENU.second;
+    this.draw(Math.round((WIDTH - 2 * LINE) * Math.min(1, time!.seconds / limit)), color, ink);
   }
 
   private draw(filled: number, color: string, ink: string): void {

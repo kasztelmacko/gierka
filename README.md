@@ -186,10 +186,11 @@ not added up. Turning back or resting for 0.25 s ends a turn, so quick taps of `
 one. After the foul the rows go back to the middle, and after the countdown the ball lies at the third row of
 the other team. An own goal always counts. The rule is off by default and is in `src/server/spins.ts`.
 
-With "ball at one row" on "15 seconds", a row that has the ball for longer loses it: the rows go back to the
+With "ball at one row", from 1 to 30 seconds, a row that has the ball for longer loses it: the rows go back to the
 middle, and a new ball is thrown in after the countdown. The ball belongs to the row it is closest to, touched or
 not, and the time starts again when it gets to another row. A bar under the number of the row fills up meanwhile
-and is red for the last 3 seconds. This rule is off by default too and is in `src/net/row-limit.ts`.
+and is red for the last 3 seconds. The limit is 15 seconds
+by default, 0 turns it off, and the rule is in `src/net/row-limit.ts`.
 
 The first team with ten goals wins. Its players see "Victory" and the others "Defeat", and then the
 players stand on the pitch as cards again (`src/client/field/result-cards.ts`), the winners higher. Each card has

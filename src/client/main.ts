@@ -361,8 +361,8 @@ function frame(): void {
   const field = onField();
   const shown = inMatch && !(field && ended) ? online.state : table;
   const match = inMatch ? online.settled : null;
-  scene.setHeld(watching() ? [] : controls.held(), shown, controls.strength, match && rowTime(match));
-  if (match) announcer.noticeOut(match);
+  scene.setHeld(watching() ? [] : controls.held(), shown, controls.strength, match && rowTime(match), online.rowLimit);
+  if (match) announcer.noticeOut(match, online.rowLimit);
   announcer.playEffects(match, shown[S.goalTimer]);
   speaker.followBall(inMatch && !room!.waiting && !ended ? online.state : null);
   const score = match ?? table;

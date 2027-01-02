@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
 import { CONFIG } from '../src/config.ts';
 import { createInput, FIELD_HALF_X, R, rodBase, RODS, S, TEAM_RODS, TICK_RATE, toMm, toUnits } from '../src/core/index.ts';
+import { readLook } from '../src/net/look.ts';
 import { isTimeUp, rowTime, World } from '../src/net/world.ts';
 
 const ROW = TEAM_RODS[0][2];
 const { seconds: LIMIT } = CONFIG.rowLimit;
 
 /** A match with the ball at rest at the third row of team 1, 27 mm in front of its middle figure. */
-function match(rowLimit = true) {
+function match(rowLimit: number = LIMIT) {
   const world = new World();
   world.rowLimit = rowLimit;
   world.toss(1);
@@ -66,8 +67,19 @@ test('a goal ends it, and is not mistaken for a row that took too long', () => {
   expect([world.timeUp, isTimeUp(numbers()), rowTime(numbers())]).toEqual([false, false, null]);
 });
 
+test('the limit is as long as the game settings say, and 15 seconds if they do not', () => {
+  const { world, run } = match(4);
+  run(3.9);
+  expect(world.timeUp).toBe(false);
+  run(0.2);
+  expect(world.timeUp).toBe(true);
+  for (const [saved, read] of [[undefined, LIMIT], [true, LIMIT], [false, LIMIT], [0, 0], [7.4, 7], [-3, 0], [99, 30]]) {
+    expect(readLook({ rowLimit: saved }).rowLimit).toBe(read as number);
+  }
+});
+
 test('without the rule a row keeps the ball', () => {
-  const { world, run, numbers } = match(false);
+  const { world, run, numbers } = match(0);
   run(LIMIT + 2);
   expect(world.state[S.goalTimer]).toBe(0);
   expect(rowTime(numbers())).toBeNull();
@@ -77,7 +89,7 @@ test('a browser that reads the numbers of the server plays on the same', () => {
   const { world, run, numbers } = match();
   run(LIMIT - 1);
   const browser = new World();
-  browser.rowLimit = true;
+  browser.rowLimit = LIMIT;
   browser.read(numbers());
   for (let i = 0; i < 2 * TICK_RATE; i++) for (const one of [world, browser]) one.step(createInput());
   expect(browser.timeUp).toBe(true);

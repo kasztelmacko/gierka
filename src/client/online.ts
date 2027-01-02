@@ -127,6 +127,11 @@ export class Online {
     return this.visit?.room.state.world ?? this.state;
   }
 
+  /** How many seconds a row may have the ball in this room, or 0 for no limit. */
+  get rowLimit(): number {
+    return this.visit ? lookIn(this.visit.room.state.look).rowLimit : 0;
+  }
+
   /** Whether there is no ball on the table, as before the first one and after one that a row had for too long. */
   get noBall(): boolean {
     return this.opening || (this.visit?.world.timeUp ?? false);

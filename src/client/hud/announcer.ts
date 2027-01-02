@@ -1,5 +1,4 @@
 import { GOAL_PAUSE_TICKS, ROWS_STAY_TICKS, S, type Team } from '../../core/index.ts';
-import { CONFIG } from '../../config.ts';
 import { ballAfterFoul, isTimeUp, isWon } from '../../net/world.ts';
 import { verdict } from '../field/verdict.ts';
 import { CountdownCue, GoalCue } from '../sound/match-cues.ts';
@@ -41,14 +40,14 @@ export class Announcer {
   }
 
   /** Notices why the ball is out of play without a goal, and explains the rules in a note. */
-  noticeOut(match: ArrayLike<number>): void {
+  noticeOut(match: ArrayLike<number>, rowLimit: number): void {
     const goals = match[S.score_team_1] + match[S.score_team_2];
     const paused = match[S.goalTimer] > 0;
     if (!paused) this.out = false;
     else if (!this.wasPaused) {
       const team = ballAfterFoul(match);
       if (team !== null) toast(`Full spin, no goal. Team ${team + 1} gets the ball`, false, FOUL_NOTE_MS);
-      else if (isTimeUp(match)) toast(`${CONFIG.rowLimit.seconds} seconds at one row, new ball`);
+      else if (isTimeUp(match)) toast(`${rowLimit} ${rowLimit === 1 ? 'second' : 'seconds'} at one row, new ball`);
       else this.out = goals === this.lastGoals;
     }
     this.lastGoals = goals;
