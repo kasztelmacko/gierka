@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ArenaLook } from './scenery.ts';
 import { INK, spread } from './ink-scenery.ts';
+import { BLUR, COPY, FRAGMENT, GLOWS, LINE_REACH, MAP, MOVES, NEAR, NEAR_BLOCK, NEAR_SLACK, PLAYERS, SCREEN, VERTEX } from './printer-shaders.ts';
 
 // Draws the scene like a comic, in two steps.
 //
@@ -8,6 +9,8 @@ import { INK, spread } from './ink-scenery.ts';
 // the number of the thing and of the part in each pixel, and the light of the sun with all shadows. From
 // those come ink lines between things, two flat tones of light and a pale distance. At night, neon and lit
 // windows shine by themselves with a halo around them, and what is deep below is lost in mist.
+//
+// When a small part of the map changes, such as a score cube, only the places around it are drawn again.
 //
 // In each frame, only the rows, the players and the ball are drawn on that picture, with the shadows they
 // throw. They have a thin line in a dark shade of their own colour, and three tones. After a goal, what moves
@@ -26,249 +29,21 @@ export const MOVING = 3;
 /** The same for what throws no shadow. */
 export const UNSHADED = 4;
 
-const VERTEX = `
-  uniform vec2 own; uniform float loose; uniform mat3 uvTurn;
-  #ifdef PARTS
-    attribute vec2 ids;
-  #endif
-  varying vec2 vUv; varying vec2 vId; varying vec3 vN; varying vec3 vC;
-  void main() {
-    vUv = (uvTurn * vec3(uv, 1.0)).xy;
-    vId = own;
-    #ifdef PARTS
-      vId = ids;
-    #endif
-    vId.x += loose;
-    vC = vec3(1.0);
-    #ifdef USE_COLOR
-      vC = color;
-    #endif
-    vec4 p = vec4(position, 1.0);
-    vec3 n = normal;
-    #ifdef USE_INSTANCING
-      p = instanceMatrix * p;
-      n = mat3(instanceMatrix) * n;
-    #endif
-    #ifdef USE_INSTANCING_COLOR
-      vC *= instanceColor.rgb;
-    #endif
-    vN = normalMatrix * n;
-    gl_Position = projectionMatrix * modelViewMatrix * p;
-  }`;
-
-const FRAGMENT = `
-  layout(location = 0) out vec4 oColor;
-  layout(location = 1) out vec4 oNormal;
-  uniform sampler2D map, lights; uniform vec3 paint, power;
-  varying vec2 vUv; varying vec2 vId; varying vec3 vN; varying vec3 vC;
-  void main() {
-    vec3 c = vC * paint;
-    #ifdef PICTURE
-      c *= texture(map, vUv).rgb;
-    #endif
-    oColor = vec4(c, vId.x);
-    // What gives light has a part number below 0. A printed picture, which has no shadow on it, has one above 2.
-    float glow = 1.0;
-    #ifdef GLOW
-      glow = -1.0;
-    #endif
-    #ifdef LIGHTS
-      vec3 e = texture(lights, vUv).rgb;
-      if (max(e.r, max(e.g, e.b)) > 0.12) { oColor.rgb = e * power; glow = -1.0; }
-    #endif
-    #ifdef PRINTED
-      glow = 1.0;
-      oNormal = vec4(normalize(vN) * 0.5 + 0.5, vId.y + 2.0);
-      return;
-    #endif
-    oNormal = vec4(normalize(vN) * 0.5 + 0.5, vId.y * glow);
-  }`;
-
-const SCREEN = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-
-/** How much of the air is in front of something: far away, and deep below. */
-const AIR = `
-  uniform vec2 deep, air;
-  float farAir(float dist) { return smoothstep(air.x, air.y, dist); }
-  float lowAir(float y) { return deep.x > deep.y ? 1.0 - smoothstep(deep.y, deep.x, y) : 0.0; }`;
-
-/** What gives light, small and smooth, for the halo around it. */
-const GLOWS = `
-  uniform sampler2D tC, tN, tD; uniform vec2 size; uniform float near, far; uniform mat4 toWorld;
-  varying vec2 vUv;
-  ${AIR}
-  void main() {
-    vec3 sum = vec3(0.0);
-    for (int i = 0; i < 16; i++) {
-      vec2 p = vUv + (vec2(float(i % 4), float(i / 4)) - 1.5) / size;
-      if (texture2D(tN, p).a < 0.0) sum += min(texture2D(tC, p).rgb, vec3(1.6));
-    }
-    float depth = texture2D(tD, vUv).x;
-    vec4 world = toWorld * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0); world /= world.w;
-    float dist = far * near / (far - depth * (far - near));
-    gl_FragColor = vec4(sum / 16.0 * (1.0 - 0.75 * farAir(dist)) * (1.0 - 0.9 * lowAir(world.y)), 1.0);
-  }`;
-const BLUR = `
-  uniform sampler2D page; uniform vec2 way; varying vec2 vUv;
-  void main() {
-    vec3 sum = vec3(0.0); float all = 0.0;
-    for (int i = -10; i <= 10; i++) { float k = exp(-float(i * i) / 36.0); sum += texture2D(page, vUv + way * float(i)).rgb * k; all += k; }
-    gl_FragColor = vec4(sum / all, 1.0);
-  }`;
-
-const MAP = `
-  layout(location = 0) out vec4 oSunny;
-  layout(location = 1) out vec4 oShade;
-  layout(location = 2) out vec4 oDepth;
-  uniform sampler2D tC, tN, tD, tL;
-  uniform vec2 size; uniform float unit, near, far; uniform mat4 toWorld;
-  uniform vec3 haze, dark, farInk, low; uniform sampler2D tGlow, tWide; uniform float halo;
-  varying vec2 vUv;
-  ${AIR}
-  // One divided by the distance.
-  float w(vec2 p) { return (far - texture(tD, p).x * (far - near)) / (far * near); }
-  float h(vec2 p) { return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5453); }
-  float cloud(vec2 p) {
-    vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(h(p), h(p + vec2(1, 0)), f.x), mix(h(p + vec2(0, 1)), h(p + vec2(1, 1)), f.x), f.y);
-  }
-  void main() {
-    vec2 px = 1.0 / size;
-    vec4 c = texture(tC, vUv), n = texture(tN, vUv);
-    float depth = texture(tD, vUv).x, wc = w(vUv), dist = 1.0 / wc, bare = step(0.9999, depth);
-    vec4 world = toWorld * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0); world /= world.w;
-    // The pen is pressed harder here and there, and more for what is near.
-    float press = (0.72 + 0.62 * cloud(world.xz * 0.028 + world.y * 0.05)) * clamp(1450.0 / dist, 0.5, 1.45) * unit;
-    float thick = 0.0, thin = 0.0;
-    for (int i = 0; i < 12; i++) {
-      float a = float(i) * 0.5236;
-      vec2 dir = vec2(cos(a), sin(a)) * px;
-      vec2 p = vUv + dir * press * 1.5, q = vUv + dir * press * 0.62;
-      if (abs(texture(tC, p).a - c.a) > 0.0006) thick = 1.0;
-      if (abs(texture(tC, q).a - c.a) < 0.0006) {
-        vec4 nq = texture(tN, q);
-        if (abs(abs(nq.a) - abs(n.a)) > 0.0006 || dot(nq.xyz * 2.0 - 1.0, n.xyz * 2.0 - 1.0) < 0.62) thin = 1.0;
-        else if (abs(2.0 * wc - w(q) - w(vUv - dir * press * 0.62)) * dist * dist > 16.0) thin = 1.0;
-      }
-    }
-    float away = farAir(dist), under = lowAir(world.y) * (1.0 - smoothstep(2600.0, 5600.0, dist));
-    bool glows = n.a < 0.0;
-    // A line beside a light is drawn on the other thing, so that thin tubes stay whole.
-    if (glows) thick = thin = 0.0;
-    vec3 shine = (texture(tGlow, vUv).rgb * 0.5 + texture(tWide, vUv).rgb * 0.75) * halo;
-    vec3 pen = mix(dark, farInk, smoothstep(1300.0, 3000.0, dist));
-    // Once as it is, and once as it looks in the shadow of something that moves.
-    vec3 tones[2];
-    tones[1] = c.rgb * vec3(0.44, 0.42, 0.74) + vec3(0.012, 0.01, 0.045);
-    tones[0] = mix(tones[1], c.rgb * vec3(1.05, 1.02, 0.97), smoothstep(0.30, 0.36, texture(tL, vUv).r));
-    if (glows) tones[0] = tones[1] = c.rgb;
-    if (n.a > 1.5) tones[0] = tones[1] = c.rgb * vec3(1.05, 1.02, 0.97);
-    for (int i = 0; i < 2; i++) {
-      // A little warmer to the top left, as if painted over with a wide brush.
-      vec3 col = tones[i] * mix(vec3(0.93, 0.95, 1.08), vec3(1.06, 1.03, 0.96), clamp(0.5 + (vUv.y - vUv.x) * 0.5, 0.0, 1.0));
-      col = mix(col, haze, max(away * 0.62, smoothstep(air.y, air.y * 1.697, dist)));
-      col = mix(col, low, under);
-      pen = mix(pen, low * 0.55, under);
-      col = mix(col, mix(pen, col * 0.4, 0.3), thin * (0.92 - away * 0.35));
-      col = mix(col, pen, thick * (1.0 - away * 0.3) * (1.0 - under * 0.6));
-      col += shine * (glows ? 0.35 : 1.0);
-      tones[i] = sqrt(clamp(mix(col, haze, bare), 0.0, 1.0));
-    }
-    // Also what can flash, and where there is a line.
-    oSunny = vec4(tones[0], glows ? 0.0 : 1.0);
-    oShade = vec4(tones[1], 1.0 - max(thin, thick));
-    oDepth = vec4(depth);
-  }`;
-
-const PLAYERS = `
-  uniform sampler2D tSunny, tShade, tMap, tC, tN, tD, tL, tShadow;
-  uniform vec2 size; uniform float unit, near, far, shadowSize; uniform mat4 toWorld, toShadow; uniform mat3 turn; uniform vec3 toSun, ink; uniform float flash;
-  varying vec2 vUv;
-  float w(float depth) { return (far - depth * (far - near)) / (far * near); }
-  float open(vec2 p, float z) { return step(z, texture2D(tShadow, p).x); }
-  // 1 in the light, 0 in the shadow of a row, a player or the ball.
-  float sunAt(vec3 world) {
-    vec4 s = toShadow * vec4(world, 1.0);
-    if (any(lessThan(s.xyz, vec3(0.0))) || any(greaterThan(s.xyz, vec3(1.0)))) return 1.0;
-    vec2 at = s.xy * shadowSize - 0.5, f = fract(at), p = (floor(at) + 0.5) / shadowSize;
-    float e = 1.0 / shadowSize;
-    return mix(mix(open(p, s.z), open(p + vec2(e, 0.0), s.z), f.x), mix(open(p + vec2(0.0, e), s.z), open(p + vec2(e, e), s.z), f.x), f.y);
-  }
-  void main() {
-    float still = texture2D(tMap, vUv).x, moving = texture2D(tD, vUv).x;
-    vec4 c = texture2D(tC, vUv), n4 = texture2D(tN, vUv);
-    // A part of the arena, which may be in the map as well, at the same place.
-    bool loose = moving < 1.0 && c.a > 3.9, same = loose && abs(moving - still) < 1e-6;
-    bool play = moving < still || same;
-    float depth = min(still, moving), wc = w(depth);
-    float edge = 0.0, thin = 0.0;
-    vec3 paint = vec3(0.0);
-    for (int i = 0; i < 12; i++) {
-      float a = float(i) * 0.5236;
-      // Where something in play is in front, its line is drawn on what is behind.
-      vec2 e = vUv + vec2(cos(a), sin(a)) / size * unit * 1.9;
-      vec4 ce = texture2D(tC, e);
-      if (ce.a < 1.5) continue;
-      float de = texture2D(tD, e).x;
-      if (de < texture2D(tMap, e).x && (!play || (abs(ce.a - c.a) > 0.004 && w(de) > wc * 1.0015))) { edge = ce.a > 3.9 ? 2.0 : 1.0; paint = ce.rgb; }
-      if (play && loose && ce.a > 3.9) {
-        vec4 ne = texture2D(tN, vUv + (e - vUv) * 0.4);
-        if (abs(abs(ne.a) - abs(n4.a)) > 0.0006 || dot(ne.xyz * 2.0 - 1.0, n4.xyz * 2.0 - 1.0) < 0.62) thin = 1.0;
-      }
-    }
-    // As in the map, a line beside a light is drawn on the other thing.
-    if (edge > 1.5 && play && loose && n4.a < 0.0) edge = 0.0;
-    vec3 col;
-    if (edge > 1.5) col = sqrt(ink);
-    else if (edge > 0.5) col = sqrt(paint * vec3(0.075, 0.05, 0.12) + vec3(0.008, 0.006, 0.02));
-    else {
-      vec4 world = toWorld * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0); world /= world.w;
-      if (play) {
-        // The top, the side and the shadow.
-        vec3 n = normalize(turn * (n4.xyz * 2.0 - 1.0));
-        float lit = smoothstep(0.30, 0.36, texture2D(tL, vUv).r * sunAt(world.xyz + n * 2.0 + toSun * 2.0));
-        if (loose) {
-          // As in the map.
-          vec3 sunny = c.rgb * vec3(1.05, 1.02, 0.97), shade = c.rgb * vec3(0.44, 0.42, 0.74) + vec3(0.012, 0.01, 0.045);
-          col = n4.a < 0.0 ? c.rgb : n4.a > 1.5 ? sunny : mix(shade, sunny, lit);
-          col *= mix(vec3(0.93, 0.95, 1.08), vec3(1.06, 1.03, 0.96), clamp(0.5 + (vUv.y - vUv.x) * 0.5, 0.0, 1.0));
-          col = mix(col, mix(ink, col * 0.4, 0.3), n4.a < 0.0 || same ? 0.0 : thin * 0.92);
-          col = sqrt(min(col, vec3(1.0)));
-          if (same) col = mix(texture2D(tSunny, vUv).rgb, col, texture2D(tShade, vUv).a);
-        } else {
-          col = mix(c.rgb * vec3(0.36, 0.31, 0.6) + vec3(0.008, 0.007, 0.03), c.rgb * vec3(0.86, 0.8, 0.86), lit);
-          col = mix(col, min(c.rgb * 1.1 + 0.029, vec3(1.0)), smoothstep(0.74, 0.78, dot(n, toSun)) * lit);
-          col = sqrt(col);
-        }
-      } else {
-        float lit = smoothstep(0.3, 0.7, sunAt(world.xyz + toSun * 2.0));
-        vec4 sunny = texture2D(tSunny, vUv);
-        col = mix(texture2D(tShade, vUv).rgb, sunny.rgb, lit);
-        // The map keeps the roots of its colours.
-        if (sunny.a < 0.5) col = min(col * sqrt(flash), vec3(1.0));
-      }
-    }
-    gl_FragColor = vec4(col, 1.0);
-  }`;
-
-const COPY = `
-  uniform sampler2D page, tMap, tD, tC; uniform bool seeBall; varying vec2 vUv;
-  void main() {
-    vec3 c = texture2D(page, vUv).rgb;
-    gl_FragColor = vec4(c * c, 1.0);
-    #include <colorspace_fragment>
-    // The outline of a hidden ball is only for walls, so it must not see the rows and the players.
-    float still = texture2D(tMap, vUv).x, moving = texture2D(tD, vUv).x;
-    gl_FragDepth = seeBall && moving < still && texture2D(tC, vUv).a < 3.9 ? 1.0 : min(still, moving);
-  }`;
-
 /** The most pixels to draw. Lines are smooth because they are drawn finer than the screen, if it is not too large. */
 const MOST_PIXELS = 3840 * 2160;
 /** How much finer than the screen, from the best look to the fastest. A slow computer goes down step by step. */
 const FINER = [2, 1.5, 1.25];
-/** Slower than this, in ms for a frame, is a step down. The usual one of so many frames counts, not a single hitch. */
-const SLOW_MS = 19;
+/** While the camera flies or cards fall, the map is drawn again in every frame, and nobody sees fine lines. */
+const FINER_IN_MOTION = 1;
+/** A frame that took longer than this, in ms, is late. More than this many of so many are a step down, but not a single hitch. */
+const LATE_MS = 20;
+const MOST_LATE = 2;
 const FRAMES_TO_JUDGE = 60;
+/** What is drawn again around a part of the map that changed, in units of the pen: its lines, and what they are found from. */
+const PATCH_LINES = 4;
+const PATCH_PARTS = 8;
+/** How far below the pitch the shadow of such a part may fall, in mm. */
+const SHADOW_DEPTH = 700;
 /** With this light, the edge of the shadow on a round thing is where LINES expects it. */
 const SUN = 3;
 
@@ -276,8 +51,22 @@ const SUN = 3;
 const SHADOW_BOX = [1100, 900] as const;
 const SHADOW_PIXELS = 2048;
 
+/** Lets only this place of a picture change, and so many pixels around it. */
+function cut(picture: THREE.WebGLRenderTarget, { min, max }: THREE.Box2, around: number): void {
+  const [x, y] = [Math.max(0, Math.floor(min.x - around)), Math.max(0, Math.floor(min.y - around))];
+  picture.scissor.set(x, y, Math.max(0, Math.ceil(max.x + around) - x), Math.max(0, Math.ceil(max.y + around) - y));
+  picture.scissorTest = true;
+}
+
 const target = (count: number, type: THREE.TextureDataType, filter: THREE.MagnificationTextureFilter, depthBuffer = true) =>
   new THREE.WebGLRenderTarget(1, 1, { count, type, minFilter: filter, magFilter: filter, depthBuffer });
+
+/** A part of the map that changes by itself. */
+export interface Patch {
+  /** Tells one state of it from another. */
+  readonly state: string;
+  readonly box: THREE.Box3;
+}
 
 export class ComicPrinter {
   private readonly plain = new WeakMap<THREE.Material, THREE.ShaderMaterial>();
@@ -299,15 +88,32 @@ export class ComicPrinter {
   /** The halo of the lights, narrow and wide. */
   private readonly glow = [0, 1].map(() => target(1, THREE.HalfFloatType, THREE.LinearFilter, false));
   private readonly wide = [0, 1].map(() => target(1, THREE.HalfFloatType, THREE.LinearFilter, false));
+  /** The squares of the screen with something that moves, and those around them. Lines are looked for only there. */
+  private readonly moves = target(1, THREE.UnsignedByteType, THREE.NearestFilter, false);
+  private readonly near = target(1, THREE.UnsignedByteType, THREE.NearestFilter, false);
+  private readonly drawMoves: THREE.ShaderMaterial;
+  private readonly drawNear: THREE.ShaderMaterial;
   private readonly drawPlayers: THREE.ShaderMaterial;
   /** The step in FINER, and how long the last frames took. */
   private step = 0;
   private lastDraw = 0;
-  private frameTimes: number[] = [];
+  /** Whether the last frame drew the whole map. */
+  private redrawn = false;
+  private judged = 0;
+  private late = 0;
   private readonly copy: THREE.ShaderMaterial;
   /** What the kept map looks like, and from where. */
   private kept = '';
-  private readonly keptView = new THREE.Matrix4();
+  private keptPatches: readonly string[] = [];
+  /** Whether its pictures are as good as new, because their size changed. */
+  private empty = true;
+  /** Whether it was drawn in the middle of a goal, whose light must not stay in it. */
+  private festive = false;
+  /** Where the camera was in the last frame, what it saw, and whether either has changed since. */
+  private readonly lastView = new THREE.Matrix4();
+  private lastLook = '';
+  private inMotion = false;
+  private readonly view = new THREE.Matrix4();
   private count = 0;
 
   /** `play` has a number from PLAY on for each material of what moves. What has the same one has no line in between. */
@@ -334,10 +140,12 @@ export class ComicPrinter {
     });
     this.drawGlow = new THREE.ShaderMaterial({ ...screen, fragmentShader: GLOWS, uniforms: { ...view, tC, tN, tD, deep: this.drawMap.uniforms.deep, air: this.drawMap.uniforms.air } });
     this.blur = new THREE.ShaderMaterial({ ...screen, fragmentShader: BLUR, uniforms: { page: { value: null }, way: { value: new THREE.Vector2() } } });
+    this.drawMoves = new THREE.ShaderMaterial({ ...screen, fragmentShader: MOVES, uniforms: { tC } });
+    this.drawNear = new THREE.ShaderMaterial({ ...screen, fragmentShader: NEAR, uniforms: { tMoves: { value: this.moves.texture }, reach: { value: 1 } } });
     this.drawPlayers = new THREE.ShaderMaterial({
       ...screen, fragmentShader: PLAYERS,
       uniforms: {
-        ...view, tSunny, tShade, tMap, tC, tN, tD, tL, tShadow: { value: this.shadow.depthTexture }, shadowSize: { value: SHADOW_PIXELS },
+        ...view, tSunny, tShade, tMap, tC, tN, tD, tL, tNear: { value: this.near.texture }, tShadow: { value: this.shadow.depthTexture }, shadowSize: { value: SHADOW_PIXELS },
         toShadow: { value: new THREE.Matrix4() }, turn: { value: new THREE.Matrix3() }, toSun: { value: new THREE.Vector3() }, ink: { value: new THREE.Color(INK) }, flash: { value: 1 },
       },
     });
@@ -392,29 +200,31 @@ export class ComicPrinter {
     return plain;
   }
 
-  /** Goes a step down if the last frames were slow. */
+  /** Goes a step down if too many of the last frames were late. */
   private judgeSpeed(): void {
     const now = performance.now();
     const took = now - this.lastDraw;
     this.lastDraw = now;
-    // A hidden tab stands still, which says nothing about the computer.
-    if (took > 250 || this.step === FINER.length - 1) return;
-    this.frameTimes.push(took);
-    if (this.frameTimes.length < FRAMES_TO_JUDGE) return;
-    const usual = this.frameTimes.sort((a, b) => a - b)[FRAMES_TO_JUDGE / 2];
-    this.frameTimes = [];
-    if (usual > SLOW_MS) this.step++;
+    const { redrawn } = this;
+    this.redrawn = false;
+    // A hidden tab stands still, and a new map takes its time. Neither says anything about the usual frame.
+    if (took > 250 || redrawn || this.step === FINER.length - 1) return;
+    if (took > LATE_MS) this.late++;
+    const slow = this.late > MOST_LATE;
+    if (slow) this.step++;
+    if (slow || ++this.judged === FRAMES_TO_JUDGE) this.judged = this.late = 0;
   }
 
   private resize(): [number, number] {
     const { width, height } = this.renderer.domElement;
-    const finer = Math.min(FINER[this.step], Math.max(1, Math.sqrt(MOST_PIXELS / (width * height))));
+    const finer = Math.min(this.inMotion ? FINER_IN_MOTION : FINER[this.step], Math.max(1, Math.sqrt(MOST_PIXELS / (width * height))));
     const [w, h] = [Math.round(width * finer), Math.round(height * finer)];
     if (this.page.width !== w || this.page.height !== h) {
       for (const t of [this.colors, this.light, this.map, this.page]) t.setSize(w, h);
       for (const t of this.glow) t.setSize(w >> 2, h >> 2);
       for (const t of this.wide) t.setSize(w >> 4, h >> 4);
-      this.kept = '';
+      for (const t of [this.moves, this.near]) t.setSize(Math.ceil(w / NEAR_BLOCK), Math.ceil(h / NEAR_BLOCK));
+      this.empty = true;
     }
     return [w, h];
   }
@@ -467,12 +277,52 @@ export class ComicPrinter {
     for (const [mesh, material] of meshes) mesh.material = material;
   }
 
+  /** Draws the whole map. */
+  private drawWhole(scene: THREE.Scene, camera: THREE.Camera): void {
+    this.drawParts(scene, camera, 0, CARDS, [0]);
+    if (this.drawMap.uniforms.halo.value) this.drawHalo();
+    this.print(this.drawMap, this.map);
+  }
+
+  /** Draws the map again around these boxes. The halo of the lights stays as it is. */
+  private drawPatches(scene: THREE.Scene, camera: THREE.Camera, boxes: readonly THREE.Box3[], toSun: THREE.Vector3): void {
+    const unit = this.drawMap.uniforms.unit.value;
+    const places = boxes.map((box) => this.placeOf(box, toSun));
+    const all = places.reduce((sum, place) => sum.union(place), new THREE.Box2());
+    for (const t of [this.colors, this.light]) cut(t, all, PATCH_PARTS * unit);
+    this.drawParts(scene, camera, 0, CARDS, [0]);
+    for (const t of [this.colors, this.light]) t.scissorTest = false;
+    for (const place of places) {
+      cut(this.map, place, PATCH_LINES * unit);
+      this.print(this.drawMap, this.map);
+    }
+    this.map.scissorTest = false;
+  }
+
+  /** Where a box and its shadow are on the screen, in pixels. */
+  private placeOf({ min, max }: THREE.Box3, toSun: THREE.Vector3): THREE.Box2 {
+    const place = new THREE.Box2();
+    const { width, height } = this.page;
+    for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
+      for (const fallen of [0, (y + SHADOW_DEPTH) / toSun.y]) {
+        const at = new THREE.Vector3(x, y, z).addScaledVector(toSun, -fallen).applyMatrix4(this.view);
+        place.expandByPoint(new THREE.Vector2(((at.x + 1) / 2) * width, ((at.y + 1) / 2) * height));
+      }
+    }
+    return place;
+  }
+
   /**
    * `look` tells one state of the map from another. The map is drawn again when it changes, or the camera moves.
+   * When only a patch changes, the map is drawn again around it. `goal` is true during the effect of a goal.
    * `seeBall` draws the outline of a hidden ball through walls, but not through rows and players.
    */
-  draw(scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, look: string, seeBall: boolean): void {
-    const { renderer, sunEye } = this;
+  draw(scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, look: string, patches: readonly Patch[], goal: boolean, seeBall: boolean): void {
+    const { renderer, sunEye, view } = this;
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.inMotion = look !== this.lastLook || !view.equals(this.lastView);
+    this.lastLook = look;
+    this.lastView.copy(view);
     this.judgeSpeed();
     const [w, h] = this.resize();
     const strength = sun.intensity;
@@ -485,16 +335,21 @@ export class ComicPrinter {
     u.size.value.set(w, h);
     this.drawMap.uniforms.unit.value = u.unit.value = Math.max(1, Math.min(h / 810, w / 1240));
     for (const { uniforms } of [this.drawMap, this.drawPlayers]) [uniforms.near.value, uniforms.far.value] = [camera.near, camera.far];
-    const view = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (look !== this.kept || !view.equals(this.keptView)) {
+    u.toSun.value.copy(sun.position).normalize();
+    const changed = patches.filter(({ state }, i) => state !== this.keptPatches[i]);
+    const whole = look !== this.kept || this.inMotion || this.empty || (this.festive && !goal);
+    if (whole || changed.length > 0) {
+      // It throws its shadows once, and so do the cards. They stay the same when only the camera moves.
+      renderer.shadowMap.autoUpdate = look !== this.kept || changed.length > 0;
       this.kept = look;
-      this.keptView.copy(view);
-      // It throws its shadows once, and so do the cards.
-      renderer.shadowMap.autoUpdate = true;
-      this.drawParts(scene, camera, 0, CARDS, [0]);
+      this.keptPatches = patches.map(({ state }) => state);
+      this.empty = false;
       u.toWorld.value.copy(view).invert();
-      if (this.drawMap.uniforms.halo.value) this.drawHalo();
-      this.print(this.drawMap, this.map);
+      if (whole) {
+        this.festive = goal;
+        this.redrawn = true;
+        this.drawWhole(scene, camera);
+      } else this.drawPatches(scene, camera, changed.map(({ box }) => box), u.toSun.value);
     }
 
     // What moves throws its shadow into a picture of its own. The shadows of the map on it are still there.
@@ -508,7 +363,9 @@ export class ComicPrinter {
     this.drawParts(scene, camera, MOVING, UNSHADED, [MOVING, UNSHADED]);
     u.toShadow.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(sunEye.projectionMatrix).multiply(sunEye.matrixWorldInverse);
     u.turn.value.setFromMatrix4(camera.matrixWorld);
-    u.toSun.value.copy(sun.position).normalize();
+    this.print(this.drawMoves, this.moves);
+    this.drawNear.uniforms.reach.value = Math.ceil((LINE_REACH * u.unit.value + NEAR_SLACK) / NEAR_BLOCK);
+    this.print(this.drawNear, this.near);
     this.print(this.drawPlayers, this.page);
     this.copy.uniforms.seeBall.value = seeBall;
     this.print(this.copy, null);

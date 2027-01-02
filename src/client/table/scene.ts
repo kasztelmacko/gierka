@@ -120,6 +120,10 @@ interface ArenaView {
   readonly paint: Paint;
   readonly root: THREE.Group;
   readonly scenery: ArenaScenery;
+  /** The map changes here when the effect of a goal starts or ends. */
+  readonly goalBoxes: readonly THREE.Box3[];
+  /** And here when a goal is counted, for each team. */
+  readonly scoreBoxes: readonly THREE.Box3[];
 }
 
 export class TableScene {
@@ -325,7 +329,11 @@ export class TableScene {
     root.add(pitch);
     this.addScoreSticks(root, arena, paint);
     this.scene.add(root);
-    return { paint, root, scenery };
+    this.showGoal(scenery, Infinity);
+    // Most effects cannot be seen between goals, so nothing is missing from the map while they are on.
+    const goalBoxes = scenery.moving.filter((thing) => thing.visible).map((thing) => new THREE.Box3().setFromObject(thing));
+    const scoreBoxes = [team_1, team_2].map((team) => this.scoreBox(arena, team));
+    return { paint, root, scenery, goalBoxes, scoreBoxes };
   }
 
   /** The sticks behind the goals that the score cubes slide on. */
@@ -368,6 +376,13 @@ export class TableScene {
     const left = team === team_1 ? 1 : -1;
     if (scored) return left * (SCORE_SPAN / 2 - SCORE_CUBE / 2 - slot * step);
     return -left * (SCORE_SPAN / 2 - SCORE_CUBE / 2 - (unused - 1 - slot) * step);
+  }
+
+  /** Around all cubes of a team. */
+  private scoreBox(arena: ArenaId, team: Team): THREE.Box3 {
+    const { scoreX, scoreHeight } = ARENAS[arena];
+    const at = new THREE.Vector3((team === team_1 ? -1 : 1) * scoreX, scoreHeight, 0);
+    return new THREE.Box3().setFromCenterAndSize(at, new THREE.Vector3(SCORE_CUBE, SCORE_CUBE, SCORE_SPAN));
   }
 
   private placeScoreCubes(): void {
@@ -638,9 +653,15 @@ export class TableScene {
     // What can be seen through is drawn on top of the ink. All else is a part of the drawing.
     for (const guest of this.guests) guest.traverse((part) => part.layers.set(part instanceof THREE.Mesh && part.material.transparent ? CARDS : 0));
     const atTable = this.menu === null && this.margins === null;
-    // The map changes when a goal effect or the slide of a score cube starts or ends, and while cards fall.
-    const sliding = this.scoreSlide.map((share) => share < 1);
-    const look = [this.arena, this.scoreShown, sliding, this.colors, this.goalAt !== -Infinity, this.guestState()].join();
-    this.comic.draw(this.scene, this.camera, this.sun, look, atTable);
+    // The map changes while cards fall, and in a few places when a goal effect or the slide of a score cube starts or ends.
+    const look = [this.arena, this.colors, this.guestState()].join();
+    const { goalBoxes, scoreBoxes } = this.view;
+    const goal = this.goalAt !== -Infinity;
+    const patches = [
+      // The goal beside the cubes shines during the effect, so this place is drawn again after it.
+      ...scoreBoxes.map((box, team) => ({ box, state: `${this.scoreShown[team]} ${this.scoreSlide[team] < 1} ${goal}` })),
+      ...goalBoxes.map((box) => ({ box, state: String(goal) })),
+    ];
+    this.comic.draw(this.scene, this.camera, this.sun, look, patches, goal, atTable);
   }
 }
