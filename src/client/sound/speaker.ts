@@ -64,11 +64,11 @@ export class Speaker {
 
   /** A short sound of this group, to hear how loud it is. */
   preview(group: SoundGroup): void {
-    if (group === 'ball') this.hit({ surface: 'row', speed: 3, x: 0 });
+    if (group === 'ball') this.hit({ surface: 'row', speed: 3, at: [0, 0, 0] });
     else this.countdown('number');
   }
 
-  hit = ({ surface, speed, x }: BallHit): void => {
+  hit = ({ surface, speed, at: [x] }: Pick<BallHit, 'surface' | 'speed' | 'at'>): void => {
     if (!this.mixer) return;
     const off = SPEEDS.map((other) => Math.abs(Math.log(speed / other)));
     const variants = this.mixer.hits[surface][off.indexOf(Math.min(...off))];

@@ -117,6 +117,22 @@ export const CONFIG = {
     loudest: 5,
   },
 
+  /** The small marks that the ball leaves for a moment, as in a comic. The player sets how strong they are in the settings. */
+  marks: {
+    /** Hits slower than this, in m/s, leave none, and from the other speed on they are as large as can be. */
+    hitFrom: 1,
+    hitFull: 6,
+    /** The same for the dust behind a rolling ball. */
+    dustFrom: 1.6,
+    dustFull: 6,
+    /** One puff of dust for every so many mm. */
+    dustEvery: 75,
+    /** How long the lines of a hit, the dust and the star at a post are seen, in seconds. */
+    lines: 0.17,
+    dust: 0.3,
+    star: 0.32,
+  },
+
   /** PHYSICS. The weight of the rows. */
   row: {
     /** How quickly a held foot speeds up, in m/s every second. Lower makes hard shots need a longer wind-up. */

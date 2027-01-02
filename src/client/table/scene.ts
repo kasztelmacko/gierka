@@ -7,6 +7,8 @@ import type { RowTime } from '../../net/world.ts';
 import type { HeldRod, Strength } from '../input/rod-controls.ts';
 import type { RowColors } from '../settings/row-colors.ts';
 import { ArenaView } from './arena-view.ts';
+import type { BallHit } from '../sound/hit-finder.ts';
+import { BallMarks } from './ball-marks.ts';
 import { ballGeometry, ballTexture, outlineMaterial } from './ball-look.ts';
 import { CARDS, ComicPrinter, MARKS, MOVING, PLAY } from './comic/printer.ts';
 import { GOAL_SECONDS } from './comic/scenery.ts';
@@ -33,6 +35,7 @@ export class TableScene {
   private readonly ballMaterial = colored();
   private readonly ballOutline: THREE.Mesh;
   private readonly score = new ScoreBoard(this.scene);
+  private readonly marks = new BallMarks();
   /** Simulated time last drawn, in ticks. */
   private lastTime = 0;
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1.9);
@@ -64,7 +67,7 @@ export class TableScene {
     this.ballOutline.layers.set(MARKS);
     this.ball.layers.set(MOVING);
     this.ball.add(this.ballOutline);
-    this.scene.add(this.ball);
+    this.scene.add(this.ball, this.marks.mesh);
 
     this.comic = new ComicPrinter(this.renderer, new Map([[this.ballMaterial, PLAY + 1.7], ...this.rows.inkNumbers()]));
     this.arenaView = this.enter('standard');
@@ -208,6 +211,20 @@ export class TableScene {
     return state;
   }
 
+  /** How strong the marks that the ball leaves are, from 0 for none to 1. */
+  setMarks(strength: number): void {
+    this.marks.strength = strength;
+  }
+
+  showHit(hit: BallHit): void {
+    this.marks.hit(hit);
+  }
+
+  /** What the marks look like: a hit on the ball that lies on its spot. */
+  previewMarks(): void {
+    this.marks.preview();
+  }
+
   showBall(there: boolean): void {
     this.ball.visible = there;
   }
@@ -215,6 +232,7 @@ export class TableScene {
   render(state: ArrayLike<number>): void {
     this.rows.place(state);
     this.placeBall(state);
+    this.marks.follow(this.ball.visible && this.view.atTable ? state : null);
     this.celebrate();
     const now = performance.now();
     this.rows.drop(this.view.sinceField(now), this.view.onField, this.view.atTable);

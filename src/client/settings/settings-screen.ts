@@ -17,6 +17,7 @@ const tabsBeside = (tab: HTMLButtonElement) => [
 export class SettingsScreen {
   private readonly sensitivity = byId<HTMLInputElement>('sensitivity');
   private readonly height = byId<HTMLInputElement>('height');
+  private readonly marks = byId<HTMLInputElement>('marks');
   private readonly rowColors: RowColorPicker;
   private readonly keys: KeyPicker;
   private readonly presets: PresetPicker;
@@ -51,6 +52,12 @@ export class SettingsScreen {
       saveSettings(settings);
       this.showHeight();
     });
+    this.marks.addEventListener('input', () => {
+      settings.marks = readShare(this.marks.valueAsNumber);
+      saveSettings(settings);
+      this.showMarks();
+      scene.previewMarks();
+    });
     this.rowColors = new RowColorPicker(byId('row-colors'), (colors) => {
       settings.rowColors = colors;
       saveSettings(settings);
@@ -84,6 +91,7 @@ export class SettingsScreen {
     this.showSensitivity();
     this.showVolumes();
     this.showHeight();
+    this.showMarks();
     this.showKeys();
     this.showRowColors();
     this.showPresets();
@@ -155,6 +163,15 @@ export class SettingsScreen {
     knob.textContent = String(playerHeight);
     knob.style.setProperty('--at', String((playerHeight - SHORTEST) / (TALLEST - SHORTEST)));
     this.scene.setPlayerHeight(playerHeight);
+  }
+
+  private showMarks(): void {
+    const { marks } = this.settings;
+    this.marks.value = String(marks);
+    const knob = byId('marks-value');
+    knob.textContent = marks === 0 ? 'off' : marks.toFixed(2);
+    knob.style.setProperty('--at', String(marks));
+    this.scene.setMarks(marks);
   }
 
   private showRowColors(): void {

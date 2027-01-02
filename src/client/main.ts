@@ -44,7 +44,10 @@ const table = createState(START_LAYOUT);
 // The ball lies on its spot.
 table[S.ballX] = table[S.ballY] = 0;
 /** The room, and its match if one is on. */
-const online: Online = new Online(queue, settings, controls, new HitFinder(speaker.hit), {
+const online: Online = new Online(queue, settings, controls, new HitFinder((hit) => {
+  speaker.hit(hit);
+  scene.showHit(hit);
+}), {
   room: followRoom,
   tossed: (by) => toast(`${by} threw the ball in`),
   lost() {

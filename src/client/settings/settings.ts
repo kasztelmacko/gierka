@@ -14,6 +14,8 @@ export interface Settings extends TableLook {
   /** From 0, slow and precise, to 1, fast. */
   mouseSensitivity: number;
   volume: Volumes;
+  /** How strong the marks that the ball leaves are, from 0 for none to 1. */
+  marks: number;
   /** How tall the player at the table is, in cm. Sets the height of the camera. */
   playerHeight: number;
   /** For the two rows in this player's hands. Nobody else sees them. */
@@ -51,12 +53,13 @@ export function parseSettings(text: string | null): Settings {
   } catch {
     // Broken text; the defaults stay.
   }
-  const { name, mouseSensitivity, volume, playerHeight, rowColors, keys, keysVersion, presets, ball, arena, spinFoul, rowLimit, palette } = saved;
+  const { name, mouseSensitivity, volume, marks, playerHeight, rowColors, keys, keysVersion, presets, ball, arena, spinFoul, rowLimit, palette } = saved;
   return {
     ...readLook(palette === PALETTE_NOW ? saved : { ball, arena, spinFoul, rowLimit }),
     name: typeof name === 'string' ? name.slice(0, NAME_LENGTH) : '',
     mouseSensitivity: Number.isFinite(mouseSensitivity) ? readShare(mouseSensitivity as number) : 0.5,
     volume: readVolumes(volume),
+    marks: Number.isFinite(marks) ? readShare(marks as number) : 0.5,
     playerHeight: Number.isFinite(playerHeight) ? readHeight(playerHeight as number) : USUAL_HEIGHT,
     rowColors: readRowColors(rowColors),
     keys: readKeys(keysVersion === KEYS_VERSION ? keys : moveOldKeys(keys)),

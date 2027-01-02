@@ -112,7 +112,7 @@ function swing(metres: number, finder?: HitFinder, sounds: BallHit[] = [], from 
 }
 
 /** The kicks of that row, and not the hits on the ones that the ball flies to. */
-const atRow = (sounds: BallHit[]) => sounds.filter(({ surface, x }) => surface === 'row' && Math.abs(x - RODS[5].x) < 50);
+const atRow = (sounds: BallHit[]) => sounds.filter(({ surface, at }) => surface === 'row' && Math.abs(at[0] - RODS[5].x) < 50);
 
 test('a shot from a foot that touches the ball is as loud as the ball gets fast, and heard once', () => {
   for (const metres of [1, 3, 5]) {

@@ -9,9 +9,13 @@ export interface BallHit {
   readonly surface: Surface;
   /** In m/s. */
   readonly speed: number;
-  /** Where on the table, in mm from the middle. */
-  readonly x: number;
+  /** Where the ball was, in mm from the middle of the pitch. */
+  readonly at: Place;
+  /** Which way the ball was pushed, along and across the pitch. Shorter than 1 if it was pushed up or down as well. */
+  readonly push: readonly [x: number, y: number];
 }
+
+type Place = readonly [x: number, y: number, z: number];
 
 /** The same hit this close to one that was heard is that one, which a correction has moved a little. */
 const SAME_TICKS = 0.05 * TICK_RATE;
@@ -32,15 +36,23 @@ const KICK_TICKS = 0.035 * TICK_RATE;
 interface Kick {
   readonly start: number;
   /** Where the ball was. It can be far away by the time the kick is heard. */
-  readonly x: number;
+  readonly at: Place;
   /** Velocity of the ball before it. */
-  readonly from: readonly [x: number, y: number, z: number];
+  readonly from: Place;
   last: number;
   heard: boolean;
 }
 
-const velocity = (state: SimState) =>
-  [metres(toMm(state[S.ballVX])), metres(toMm(state[S.ballVY])), metres(toMm(state[S.ballVZ]))] as const;
+const placeOf = (state: SimState): Place => [toMm(state[S.ballX]), toMm(state[S.ballY]), toMm(state[S.ballZ])];
+
+const velocity = (state: SimState): Place =>
+  [metres(toMm(state[S.ballVX])), metres(toMm(state[S.ballVY])), metres(toMm(state[S.ballVZ]))];
+
+/** How the velocity of the ball has changed since. */
+const changeFrom = (from: Place, state: SimState): Place => {
+  const [x, y, z] = velocity(state);
+  return [x - from[0], y - from[1], z - from[2]];
+};
 
 const metres = (perTick: number) => (perTick * TICK_RATE) / 1000;
 
@@ -78,18 +90,19 @@ export class HitFinder {
     }
     this.newest = Math.max(this.newest, tick);
     if (tick < this.newest - LATE_TICKS) return;
-    const x = toMm(state[S.ballX]);
-    this.followKick(state, tick, x);
+    const at = placeOf(state);
+    this.followKick(state, tick, at);
     // A foot that holds the ball down presses it against the pitch or a wall, which is no hit as long as the ball stays.
-    const change = Math.hypot(...velocity(state).map((v, i) => v - this.ball[i]));
-    for (const surface of ['wall', 'post', 'ground'] as const) this.hear(surface, tick, Math.min(metres(lastHits[surface]), change), x);
+    const change = changeFrom(this.ball, state);
+    const most = Math.hypot(...change);
+    for (const surface of ['wall', 'post', 'ground'] as const) this.hear(surface, tick, Math.min(metres(lastHits[surface]), most), at, change);
   }
 
-  private followKick(state: SimState, tick: number, x: number): void {
+  private followKick(state: SimState, tick: number, at: Place): void {
     const pushed = metres(lastHits.row) >= KICK_STEP;
     if (pushed) {
       // After a correction this may be the middle of a kick that was heard.
-      if (!this.kick) this.kick = { start: tick, x, from: this.ball, last: tick, heard: this.wasKicked(tick) };
+      if (!this.kick) this.kick = { start: tick, at, from: this.ball, last: tick, heard: this.wasKicked(tick) };
       this.kick.last = tick;
       this.kicked[tick % TICK_RATE] = tick;
     }
@@ -98,8 +111,8 @@ export class HitFinder {
     const over = tick - kick.last >= KICK_GAP;
     if (!kick.heard && (over || tick - kick.start >= KICK_TICKS)) {
       kick.heard = true;
-      const now = velocity(state);
-      this.hear('row', kick.start, Math.hypot(...now.map((v, i) => v - kick.from[i])), kick.x);
+      const change = changeFrom(kick.from, state);
+      this.hear('row', kick.start, Math.hypot(...change), kick.at, change);
     }
     if (over) this.kick = null;
   }
@@ -109,7 +122,7 @@ export class HitFinder {
     return false;
   }
 
-  private hear(surface: Surface, tick: number, speed: number, x: number): void {
+  private hear(surface: Surface, tick: number, speed: number, at: Place, change: Place): void {
     if (speed < CONFIG.sound.quietest) return;
     const known = this.heard.some(
       (other) => other.surface === surface && Math.abs(other.tick - tick) < SAME_TICKS && speed < other.speed * HARDER,
@@ -117,6 +130,7 @@ export class HitFinder {
     if (known) return;
     this.heard = this.heard.filter((other) => other.tick > this.newest - LATE_TICKS - SAME_TICKS);
     this.heard.push({ surface, tick, speed });
-    this.found({ surface, speed, x });
+    const size = Math.hypot(...change) || 1;
+    this.found({ surface, speed, at, push: [change[0] / size, change[1] / size] });
   }
 }
