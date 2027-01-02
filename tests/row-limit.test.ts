@@ -5,7 +5,8 @@ import { readLook } from '../src/net/look.ts';
 import { isTimeUp, rowTime, World } from '../src/net/world.ts';
 
 const ROW = TEAM_RODS[0][2];
-const { seconds: LIMIT } = CONFIG.rowLimit;
+const LIMIT = 15;
+const { seconds: USUAL } = CONFIG.rowLimit;
 
 /** A match with the ball at rest at the third row of team 1, 27 mm in front of its middle figure. */
 function match(rowLimit: number = LIMIT) {
@@ -67,13 +68,14 @@ test('a goal ends it, and is not mistaken for a row that took too long', () => {
   expect([world.timeUp, isTimeUp(numbers()), rowTime(numbers())]).toEqual([false, false, null]);
 });
 
-test('the limit is as long as the game settings say, and 15 seconds if they do not', () => {
+test('the limit is as long as the game settings say, and off if they do not', () => {
   const { world, run } = match(4);
   run(3.9);
   expect(world.timeUp).toBe(false);
   run(0.2);
   expect(world.timeUp).toBe(true);
-  for (const [saved, read] of [[undefined, LIMIT], [true, LIMIT], [false, LIMIT], [0, 0], [7.4, 7], [-3, 0], [99, 30]]) {
+  expect(USUAL).toBe(0);
+  for (const [saved, read] of [[undefined, USUAL], [true, USUAL], [false, USUAL], [0, 0], [15, 15], [7.4, 7], [-3, 0], [99, 30]]) {
     expect(readLook({ rowLimit: saved }).rowLimit).toBe(read as number);
   }
 });

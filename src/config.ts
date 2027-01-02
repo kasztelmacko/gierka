@@ -36,9 +36,9 @@ export const CONFIG = {
 
   /** The rule in the game settings that takes the ball away from a row that has it for too long. */
   rowLimit: {
-    /** A row may have the ball this long, unless the game settings say otherwise. Then there is a new one. */
-    seconds: 15,
-    /** The longest time in the game settings. 0 there means no limit. */
+    /** A row may have the ball this long, unless the game settings say otherwise. Then there is a new one. 0 means no limit. */
+    seconds: 0,
+    /** The longest time in the game settings. */
     longest: 30,
     /** The bar under the row number is red for this long before the end. */
     warning: 3,
